@@ -4,6 +4,15 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "gradle/libs.versions.toml"
+      - "gradle/wrapper/gradle-wrapper.properties"
+      - "gradle.properties"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - "**/build.gradle.kts"
+      - "**/*.gradle"
+      - ".github/workflows/dependency-submission.yml"
   workflow_dispatch:
 
 permissions:
@@ -11,7 +20,7 @@ permissions:
 
 concurrency:
   group: dependency-submission-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   submit:

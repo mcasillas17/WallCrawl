@@ -4,43 +4,58 @@ on:
   pull_request:
     branches:
       - main
+    paths:
+      - "**"
+      - "!README.md"
+      - "!ROADMAP.md"
+      - "!LICENSE"
+      - "!docs/**"
+      - "docs/research/**"
+      - "docs/reviewed-exercise-metadata-human-signoff.md"
+      - "docs/reviewed-exercise-metadata-review.md"
+      - "!tools/workout-guide/authoring/README.md"
+      - "!.github/dependabot.yml"
+      - "!.github/workflows/dependency-submission.yml"
+      - "!.github/workflows/release.yml"
   push:
     branches:
       - main
+    paths:
+      - "**"
+      - "!README.md"
+      - "!ROADMAP.md"
+      - "!LICENSE"
+      - "!docs/**"
+      - "docs/research/**"
+      - "docs/reviewed-exercise-metadata-human-signoff.md"
+      - "docs/reviewed-exercise-metadata-review.md"
+      - "!tools/workout-guide/authoring/README.md"
+      - "!.github/dependabot.yml"
+      - "!.github/workflows/dependency-submission.yml"
+      - "!.github/workflows/release.yml"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Checks, unit tests and lint run as separate jobs so they finish in parallel
-  # instead of one after another.
-  checks:
-    name: Catalog, tooling, and schema checks
+  # Run Python checks, Room schema verification, JVM unit tests, Android Lint, and APK
+  # assembly in one job so Gradle compiles once and only main writes the complete cache.
+  # Instrumentation jobs download the prebuilt APKs instead of rebuilding them per emulator.
+  build:
+    name: Checks, unit tests, lint, and APKs
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          cache-provider: basic
-          # Only the build job saves the Gradle cache; see its setup step.
-          cache-read-only: true
 
       - name: Check catalog against pinned upstream source
         run: python3 tools/workout-guide/check_pinned_catalog.py
@@ -59,115 +74,58 @@ jobs:
           python3 tools/workout-guide/validate_catalog_supplement.py
           python3 tools/workout-guide/package_illustrations.py --check-bundled
 
-      - name: Run release tooling tests
-        run: python3 -m unittest discover -s tools/release -p 'test_*.py' -v
+      - name: Run release and CI tooling tests
+        run: |
+          python3 -m unittest discover -s tools/release -p 'test_*.py' -v
+          python3 -m unittest discover -s tools/ci -p 'test_*.py' -v
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      # Only main saves the shared Gradle cache, after running KSP, unit tests, lint, and
+      # assembling both APKs so every dependency jar is captured in one complete cache.
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Check Room schema artifacts
         run: |
           python3 -m unittest discover -s tools/room -p 'test_*.py' -v
           python3 tools/room/check_schemas.py
 
-  build:
-    name: Unit tests and debug build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+      - name: Run unit tests, lint, and build debug and test APKs
+        run: ./gradlew test lint assembleDebug assembleDebugAndroidTest --stacktrace --no-daemon
 
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Upload debug and test APKs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          persist-credentials: false
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      # The Gradle cache has one key shared by every job, and the first job to finish on
-      # main writes it. A job that skips part of the build would save a cache missing those
-      # jars, and every later job would download them from Maven Central, which rate-limits
-      # a dozen parallel jobs. So only this job saves, after building everything the other
-      # jobs need except lint's own tools.
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          cache-provider: basic
-
-      - name: Run unit tests and build the app and test APKs
-        run: ./gradlew test assembleDebug assembleDebugAndroidTest --stacktrace --no-daemon
-
-  lint:
-    name: Lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          cache-provider: basic
-          # Only the build job saves the Gradle cache; see its setup step.
-          cache-read-only: true
-
-      - name: Run lint
-        run: ./gradlew lint --stacktrace --no-daemon
+          name: debug-apks
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
 
   instrumentation:
-    name: Instrumentation tests (API ${{ matrix.api-level }}${{ matrix.shard && format(', shard {0}', matrix.shard) || '' }})
+    name: Instrumentation tests (API ${{ matrix.api-level }})
+    needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    # The matrix and its limits are explained in docs/android-target-sdk-37.md.
+    timeout-minutes: 30
+    # Pull requests verify targetSdk (37.0, full suite) and minSdk (26, app package);
+    # pushes to main verify the API 36 regression baseline (full suite); manual
+    # workflow_dispatch runs all three and warms all emulator image caches on main.
+    # Release tags in release.yml still gate publication on all three API levels.
+    # See docs/android-target-sdk-37.md for matrix details and Android 17 AVD requirements.
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # The full suite runs on 36 and 37 split in four parts, one emulator each, so
-          # the slowest leg takes about a quarter as long. AndroidJUnitRunner assigns every
-          # test to exactly one shard, so the four parts together are the whole suite.
-          # Regression baseline the suite has always run on.
-          - api-level: "36"
-            shard: "1/4"
-            instrumentation-args: "-Pandroid.testInstrumentationRunnerArguments.numShards=4 -Pandroid.testInstrumentationRunnerArguments.shardIndex=0"
-          - api-level: "36"
-            shard: "2/4"
-            instrumentation-args: "-Pandroid.testInstrumentationRunnerArguments.numShards=4 -Pandroid.testInstrumentationRunnerArguments.shardIndex=1"
-          - api-level: "36"
-            shard: "3/4"
-            instrumentation-args: "-Pandroid.testInstrumentationRunnerArguments.numShards=4 -Pandroid.testInstrumentationRunnerArguments.shardIndex=2"
-          - api-level: "36"
-            shard: "4/4"
-            instrumentation-args: "-Pandroid.testInstrumentationRunnerArguments.numShards=4 -Pandroid.testInstrumentationRunnerArguments.shardIndex=3"
-          # targetSdk. Android 17's SDK packages are versioned 37.0, not 37.
-          - api-level: "37.0"
-            shard: "1/4"
-            instrumentation-args: "-Pandroid.testInstrumentationRunnerArguments.numShards=4 -Pandroid.testInstrumentationRunnerArguments.shardIndex=0"
-          - api-level: "37.0"
-            shard: "2/4"
-            instrumentation-args: "-Pandroid.testInstrumentationRunnerArguments.numShards=4 -Pandroid.testInstrumentationRunnerArguments.shardIndex=1"
-          - api-level: "37.0"
-            shard: "3/4"
-            instrumentation-args: "-Pandroid.testInstrumentationRunnerArguments.numShards=4 -Pandroid.testInstrumentationRunnerArguments.shardIndex=2"
-          - api-level: "37.0"
-            shard: "4/4"
-            instrumentation-args: "-Pandroid.testInstrumentationRunnerArguments.numShards=4 -Pandroid.testInstrumentationRunnerArguments.shardIndex=3"
-          # minSdk boundary: only the app-level suites (installed SDK levels, packaged
-          # backup rules, launcher icon, and real navigation, Back, recreation and
-          # restore), so the matrix stays bounded. A package, not a class list: AGP keeps
-          # only the first class of a comma-separated `class` argument.
-          - api-level: "26"
-            instrumentation-args: "-Pandroid.testInstrumentationRunnerArguments.package=wallcrawl.elopenmike.com.app"
+        api-level: ${{ fromJSON(github.event_name == 'pull_request' && '["37.0", "26"]' || github.event_name == 'push' && '["36"]' || '["37.0", "36", "26"]') }}
 
     steps:
       - name: Check out repository
@@ -175,31 +133,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      - name: Download debug and test APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-        with:
-          cache-provider: basic
-          # Only the build job saves the Gradle cache; see its setup step.
-          cache-read-only: true
-
-      # Build both APKs before the emulator starts, so compiling does not compete with a
-      # running emulator for the runner's CPUs. The connected test task then finds them
-      # up to date.
-      - name: Build app and test APKs
-        run: ./gradlew assembleDebug assembleDebugAndroidTest --stacktrace --no-daemon
+          name: debug-apks
+          path: app/build/outputs/apk
 
       - name: Locate Android SDK
         id: sdk
         run: echo "dir=${ANDROID_HOME:?}" >> "$GITHUB_OUTPUT"
 
-      # The system image is the biggest download (40 s to two minutes for 37.0). The
-      # emulator action's sdkmanager install finds it already present and skips it.
       # Only main saves images: the three are about 4.8 GB, so a copy per pull request
       # would overflow the repository's 10 GB cache and evict the Gradle cache. Pull
       # requests read main's copy. Bump the key's trailing version to force a fresh download.
@@ -239,14 +182,13 @@ jobs:
       # Room migrations from every supported starting schema to the current version,
       # exported-schema validation, and the weekly ledger DAO/repository are
       # only covered here: the JVM suite cannot run Room's real migration or its runtime
-      # schema validation. Without this job a Room, AGP, or Gradle bump can pass every
-      # other check while leaving the migration chain broken.
-      # AGP's connected-test runner can log an APK install failure and still exit 0
-      # without a report, so a leg passes only if its report recorded at least one test.
+      # schema validation. Running the prebuilt APKs via adb avoids recompiling them on
+      # every emulator leg while still failing on APK install errors, process crashes,
+      # zero/incomplete tests, or any test failure.
       - name: Run instrumentation tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
-          INSTRUMENTATION_ARGS: ${{ matrix.instrumentation-args }}
+          API_LEVEL: ${{ matrix.api-level }}
         with:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
@@ -254,7 +196,21 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            ./gradlew connectedDebugAndroidTest $INSTRUMENTATION_ARGS --stacktrace --no-daemon
+            set -eu
+            if [ "$API_LEVEL" = "26" ]; then
+              python3 tools/ci/run_instrumentation.py \
+                --app-apk app/build/outputs/apk/debug/app-debug.apk \
+                --test-apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+                --runner wallcrawl.elopenmike.com.test/androidx.test.runner.AndroidJUnitRunner \
+                --output-dir app/build/outputs/androidTest-results/connected/debug \
+                --arg package=wallcrawl.elopenmike.com.app
+            else
+              python3 tools/ci/run_instrumentation.py \
+                --app-apk app/build/outputs/apk/debug/app-debug.apk \
+                --test-apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
+                --runner wallcrawl.elopenmike.com.test/androidx.test.runner.AndroidJUnitRunner \
+                --output-dir app/build/outputs/androidTest-results/connected/debug
+            fi
             grep -q 'tests="[1-9]' app/build/outputs/androidTest-results/connected/debug/TEST-*.xml
             python3 tools/ci/instrumentation_summary.py
 
@@ -269,8 +225,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: instrumentation-report-api-${{ matrix.api-level }}${{ matrix.shard && format('-shard-{0}', strategy.job-index) || '' }}
-          path: |
-            app/build/reports/androidTests/connected/
-            app/build/outputs/androidTest-results/connected/
+          name: instrumentation-report-api-${{ matrix.api-level }}
+          path: app/build/outputs/androidTest-results/connected/
           retention-days: 7
