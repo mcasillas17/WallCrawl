@@ -143,18 +143,21 @@ noted:
 
 ## CI
 
-Pull requests, `main` and tag releases each run the instrumentation job three times (in
-[`ci.yml`](../.github/workflows/ci.yml) and [`release.yml`](../.github/workflows/release.yml)).
-A tag cannot publish unless all three pass. In `ci.yml` only, the API 36 and API `37.0` legs
-each run as four shards on separate emulators (`numShards=4`, `shardIndex` 0 to 3), so a pull
-request finishes sooner; together the four shards run the full suite. That job also builds both
-APKs before the emulator starts and restores each emulator system image from a cache that only `main` writes.
+In [`ci.yml`](../.github/workflows/ci.yml), a single `build` job runs the Python checks, Room
+schema verification, unit tests, lint, and APK assembly once, then uploads `app-debug.apk` and
+`app-debug-androidTest.apk` for the `instrumentation` job. Running the prebuilt APKs directly via
+`adb` (`tools/ci/run_instrumentation.py`) avoids recompiling them on every emulator leg and lets
+each API level run unsharded on a single emulator. Pull requests run API `37.0` (full suite) and
+API `26` (`wallcrawl.elopenmike.com.app`), pushes to `main` run the API `36` regression baseline
+(full suite), and `workflow_dispatch` runs all three (and refreshes all three cached emulator
+images on `main`). Tag releases in [`release.yml`](../.github/workflows/release.yml) still run all
+three legs and cannot publish unless every leg passes.
 
 | Leg | Runs | Why |
 | --- | --- | --- |
-| API 36 | Full suite | Existing regression baseline |
-| API `37.0` | Full suite | The target level. Android 17's SDK packages are versioned `37.0` |
-| API 26 | The `wallcrawl.elopenmike.com.app` package | The minSdk boundary, kept short. It covers installed SDK levels, the packaged backup policy, the launcher icon, and real navigation, Back, recreation and restore |
+| API 36 | Full suite (`push` to `main`, `workflow_dispatch`, tags) | Existing regression baseline |
+| API `37.0` | Full suite (`pull_request`, `workflow_dispatch`, tags) | The target level. Android 17's SDK packages are versioned `37.0` |
+| API 26 | The `wallcrawl.elopenmike.com.app` package (`pull_request`, `workflow_dispatch`, tags) | The minSdk boundary, kept short. It covers installed SDK levels, the packaged backup policy, the launcher icon, and real navigation, Back, recreation and restore |
 
 The API 26 leg selects a package because AGP 9.4.0 keeps only the first class of a
 comma-separated `class` argument. Each leg also fails when its JUnit report recorded no test.

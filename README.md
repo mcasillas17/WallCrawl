@@ -865,10 +865,11 @@ capability-control semantics, template/session snapshot behavior, and the local-
 its round trip from app-written state across supported format versions 1–6, every rejection
 path for untrusted documents, transactional restore and deletion, and the destructive
 confirmation at a large font scale. It parses the
-packaged 302-exercise catalog and opens every one of its 906 SVG paths. Pull-request/main
-CI and tagged-release publication both run this connected suite on API 36 and API 37
-emulators, and its `wallcrawl.elopenmike.com.app` package on an API 26 (`minSdk`) emulator;
-a tag cannot publish its prerelease unless every instrumentation run succeeds.
+packaged 302-exercise catalog and opens every one of its 906 SVG paths. Pull-request CI runs
+this connected suite on an API 37 emulator plus its `wallcrawl.elopenmike.com.app` package on an
+API 26 (`minSdk`) emulator, pushes to `main` run the API 36 regression baseline, and manual
+`workflow_dispatch` as well as tagged-release publication run all three; a tag cannot publish its
+prerelease unless every instrumentation run succeeds.
 
 `WorkoutHistoryRepositoryTest` exercises coherent Room reads, all measurement shapes,
 historical boundaries and more than 500 later/unrelated sessions. History ViewModel,
