@@ -188,7 +188,7 @@ jobs:
       - name: Run instrumentation tests
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
-          API_LEVEL: ${{ matrix.api-level }}
+          INSTRUMENTATION_ARGS: ${{ matrix.api-level == '26' && '--arg package=wallcrawl.elopenmike.com.app' || '' }}
         with:
           api-level: ${{ matrix.api-level }}
           arch: x86_64
@@ -196,21 +196,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           script: |
-            set -eu
-            if [ "$API_LEVEL" = "26" ]; then
-              python3 tools/ci/run_instrumentation.py \
-                --app-apk app/build/outputs/apk/debug/app-debug.apk \
-                --test-apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
-                --runner wallcrawl.elopenmike.com.test/androidx.test.runner.AndroidJUnitRunner \
-                --output-dir app/build/outputs/androidTest-results/connected/debug \
-                --arg package=wallcrawl.elopenmike.com.app
-            else
-              python3 tools/ci/run_instrumentation.py \
-                --app-apk app/build/outputs/apk/debug/app-debug.apk \
-                --test-apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk \
-                --runner wallcrawl.elopenmike.com.test/androidx.test.runner.AndroidJUnitRunner \
-                --output-dir app/build/outputs/androidTest-results/connected/debug
-            fi
+            python3 tools/ci/run_instrumentation.py --app-apk app/build/outputs/apk/debug/app-debug.apk --test-apk app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk --runner wallcrawl.elopenmike.com.test/androidx.test.runner.AndroidJUnitRunner --output-dir app/build/outputs/androidTest-results/connected/debug $INSTRUMENTATION_ARGS
             grep -q 'tests="[1-9]' app/build/outputs/androidTest-results/connected/debug/TEST-*.xml
             python3 tools/ci/instrumentation_summary.py
 
