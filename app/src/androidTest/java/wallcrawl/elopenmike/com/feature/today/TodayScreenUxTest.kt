@@ -119,7 +119,7 @@ class TodayScreenUxTest {
         compose.onNodeWithText(expectedFact).assertIsDisplayed()
 
         val firstExerciseRow = compose.onNode(
-            hasText("exercise-1", substring = true) and hasAnyAncestor(hasTestTag("workout-preview-sheet"))
+            hasText("Exercise 1") and hasAnyAncestor(hasTestTag("workout-preview-sheet"))
         )
         assertThat(firstExerciseRow.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
             .isEqualTo(context.getString(R.string.guided_train_state_collapsed))
