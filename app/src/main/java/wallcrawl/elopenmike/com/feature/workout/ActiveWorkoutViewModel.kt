@@ -16,14 +16,24 @@ import wallcrawl.elopenmike.com.core.ai.WorkoutHistoryAnalyzer
 import wallcrawl.elopenmike.com.core.database.repository.UserProfileRepository
 import wallcrawl.elopenmike.com.core.database.repository.WorkoutRepository
 import wallcrawl.elopenmike.com.core.exercise.ExerciseCatalog
+import wallcrawl.elopenmike.com.core.exercise.ExerciseSearchIndex
+import wallcrawl.elopenmike.com.core.exercise.localization.ExerciseLocalization
+import wallcrawl.elopenmike.com.core.exercise.localization.ExerciseLocalizationSource
 import wallcrawl.elopenmike.com.core.model.Exercise
 import wallcrawl.elopenmike.com.core.model.ExerciseType
+import wallcrawl.elopenmike.com.core.model.LiveWorkoutEditException
+import wallcrawl.elopenmike.com.core.model.LiveWorkoutEditFailure
 import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
 import wallcrawl.elopenmike.com.core.model.SessionStatus
 import wallcrawl.elopenmike.com.core.model.SetPerformanceInput
 import wallcrawl.elopenmike.com.core.model.SetStopReason
 import wallcrawl.elopenmike.com.core.model.SetValuesDraft
+import wallcrawl.elopenmike.com.core.model.SubstitutionCandidate
+import wallcrawl.elopenmike.com.core.model.SubstitutionCandidatesResult
+import wallcrawl.elopenmike.com.core.model.SubstitutionConflictReason
+import wallcrawl.elopenmike.com.core.model.SubstitutionStaleReason
 import wallcrawl.elopenmike.com.core.model.WorkoutExercise
+import wallcrawl.elopenmike.com.core.model.WorkoutOrigin
 import wallcrawl.elopenmike.com.core.model.WorkoutSession
 import wallcrawl.elopenmike.com.core.model.WorkoutSet
 import wallcrawl.elopenmike.com.core.model.WorkoutSummary
@@ -61,6 +71,7 @@ class ActiveWorkoutViewModel(
     elapsedRealtimeClock: ElapsedRealtimeClock = ElapsedRealtimeClock.System,
     private val programRepository: wallcrawl.elopenmike.com.core.database.repository.ProgramRepository? = null,
     private val userProfileRepository: UserProfileRepository? = null,
+    private val exerciseLocalizationSource: ExerciseLocalizationSource? = null,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle()
 ) : ViewModel() {
 
@@ -85,6 +96,9 @@ class ActiveWorkoutViewModel(
     private val restTimerFlow = MutableStateFlow(RestTimerUiState.Idle)
 
     private val confirmationFlow = MutableStateFlow(ConfirmationState())
+    private val liveEditFlow = MutableStateFlow(LiveEditState())
+    private var swapLoadJob: kotlinx.coroutines.Job? = null
+    private var exerciseSearchIndex: ExerciseSearchIndex? = null
     // A second tap cannot interleave with an uncommitted write to the same set.
     private val writesInFlight = mutableSetOf<String>()
     // The outcome most recently written for a set, held only until the observed session
@@ -151,14 +165,17 @@ class ActiveWorkoutViewModel(
         val error: Int? = null
     )
     private val errorStateFlow = combine(
-        errorFlow,
-        setUpdateErrorFlow,
-        restTimerFlow,
-        confirmationFlow,
-        programFinishUnsupportedFlow
-    ) { error, setUpdateError, restTimerState, confirmations, programFinishUnsupported ->
-        ScreenState(error, setUpdateError, restTimerState, confirmations, programFinishUnsupported)
-    }
+        combine(
+            errorFlow,
+            setUpdateErrorFlow,
+            restTimerFlow,
+            confirmationFlow,
+            programFinishUnsupportedFlow
+        ) { error, setUpdateError, restTimerState, confirmations, programFinishUnsupported ->
+            ScreenState(error, setUpdateError, restTimerState, confirmations, programFinishUnsupported)
+        },
+        liveEditFlow
+    ) { screen, liveEdit -> screen.copy(liveEdit = liveEdit) }
 
     // An unavailable profile or reassessment read leaves manual logging available.
     private val guidanceProfile = userProfileRepository?.getUserProfile()?.flatMapLatest { profile ->
@@ -249,7 +266,10 @@ class ActiveWorkoutViewModel(
                 currentExerciseIndex = safeExerciseIndex,
                 currentCatalogExercise = catalogEx,
                 firstWeightGuidance = guidance,
-                isSaving = screenState.confirmations.saving || screenState.confirmations.ending || outcomesAwaitingObservation.isNotEmpty(),
+                isSaving = screenState.confirmations.saving ||
+                    screenState.confirmations.ending ||
+                    screenState.liveEdit.saving ||
+                    outcomesAwaitingObservation.isNotEmpty(),
                 weightUnit = session.weightUnit,
                 previousSets = previousPerformance?.sets.orEmpty(),
                 previousSessionTimestamp = previousPerformance?.sessionCompletedAtTimestamp,
@@ -261,7 +281,10 @@ class ActiveWorkoutViewModel(
                 programAssociation = associationState.association,
                 programReadError = associationState.error,
                 programFinishUnsupported = screenState.programFinishUnsupported,
-                painExclusionOffer = screenState.confirmations.painExclusionOffer
+                painExclusionOffer = screenState.confirmations.painExclusionOffer,
+                swapSheet = screenState.liveEdit.swapSheet,
+                addExerciseSheet = screenState.liveEdit.addExerciseSheet,
+                pendingSelectedSetId = screenState.liveEdit.pendingSelectedSetId
             )
         }
     }.stateIn(
@@ -612,7 +635,343 @@ class ActiveWorkoutViewModel(
         }
     }
 
-    private fun writePending() = confirmationFlow.value.ending || writesInFlight.isNotEmpty() || outcomesAwaitingObservation.isNotEmpty()
+    fun openSwapSheet() {
+        val active = uiState.value as? ActiveWorkoutUiState.Active ?: return
+        val current = active.currentExercise ?: return
+        if (writePending()) return
+        loadSwapCandidates(current.id, current.exerciseId)
+    }
+
+    fun reloadSwapCandidates() {
+        val currentSheet = liveEditFlow.value.swapSheet
+        val (workoutExerciseId, sourceExerciseId) = when (currentSheet) {
+            is SwapSheetUiState.Ready -> currentSheet.workoutExerciseId to currentSheet.sourceExerciseId
+            is SwapSheetUiState.Empty -> currentSheet.workoutExerciseId to currentSheet.sourceExerciseId
+            is SwapSheetUiState.Conflict -> currentSheet.workoutExerciseId to currentSheet.sourceExerciseId
+            is SwapSheetUiState.StaleSession -> currentSheet.workoutExerciseId to currentSheet.sourceExerciseId
+            is SwapSheetUiState.PersistenceError -> currentSheet.workoutExerciseId to currentSheet.sourceExerciseId
+            is SwapSheetUiState.Loading, is SwapSheetUiState.Applying, SwapSheetUiState.Closed -> return
+        }
+        val active = uiState.value as? ActiveWorkoutUiState.Active
+        val exercise = active?.session?.exercises?.firstOrNull { it.id == workoutExerciseId }
+            ?: active?.currentExercise
+        loadSwapCandidates(exercise?.id ?: workoutExerciseId, exercise?.exerciseId ?: sourceExerciseId)
+    }
+
+    private fun loadSwapCandidates(workoutExerciseId: String, sourceExerciseId: String) {
+        swapLoadJob?.cancel()
+        liveEditFlow.update {
+            it.copy(swapSheet = SwapSheetUiState.Loading(workoutExerciseId, sourceExerciseId))
+        }
+        swapLoadJob = viewModelScope.launch {
+            val nextState = try {
+                when (val result = workoutRepository.loadSubstitutionCandidates(sessionId, workoutExerciseId)) {
+                    is SubstitutionCandidatesResult.Ready -> SwapSheetUiState.Ready(
+                        workoutExerciseId = result.sourceWorkoutExerciseId,
+                        sourceExerciseId = result.sourceExerciseId,
+                        openSetIds = result.openSetIds,
+                        preservedResolvedSetCount = result.preservedResolvedSetCount,
+                        expectedProfileRevision = result.expectedProfileRevision,
+                        candidates = result.candidates
+                    )
+                    is SubstitutionCandidatesResult.Empty -> SwapSheetUiState.Empty(
+                        workoutExerciseId = workoutExerciseId,
+                        sourceExerciseId = sourceExerciseId,
+                        reason = result.reason
+                    )
+                    is SubstitutionCandidatesResult.Conflict -> SwapSheetUiState.Conflict(
+                        workoutExerciseId = workoutExerciseId,
+                        sourceExerciseId = sourceExerciseId,
+                        reasons = result.reasons
+                    )
+                    is SubstitutionCandidatesResult.StaleSession -> SwapSheetUiState.StaleSession(
+                        workoutExerciseId = workoutExerciseId,
+                        sourceExerciseId = sourceExerciseId,
+                        reason = result.reason
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                SwapSheetUiState.Conflict(
+                    workoutExerciseId = workoutExerciseId,
+                    sourceExerciseId = sourceExerciseId,
+                    reasons = listOf(SubstitutionConflictReason.VALIDATION_FAILED)
+                )
+            }
+            liveEditFlow.update { it.copy(swapSheet = nextState) }
+        }
+    }
+
+    fun applySubstitution(candidate: SubstitutionCandidate) {
+        if (writePending()) return
+        val ready = when (val sheet = liveEditFlow.value.swapSheet) {
+            is SwapSheetUiState.Ready -> sheet
+            is SwapSheetUiState.PersistenceError -> SwapSheetUiState.Ready(
+                workoutExerciseId = sheet.workoutExerciseId,
+                sourceExerciseId = sheet.sourceExerciseId,
+                openSetIds = sheet.openSetIds,
+                preservedResolvedSetCount = sheet.preservedResolvedSetCount,
+                expectedProfileRevision = sheet.expectedProfileRevision,
+                candidates = sheet.candidates
+            )
+            else -> return
+        }
+        liveEditFlow.update {
+            it.copy(
+                saving = true,
+                swapSheet = SwapSheetUiState.Applying(
+                    workoutExerciseId = ready.workoutExerciseId,
+                    sourceExerciseId = ready.sourceExerciseId,
+                    selectedExerciseId = candidate.exercise.id
+                )
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val result = workoutRepository.substituteExercise(
+                    sessionId = sessionId,
+                    workoutExerciseId = ready.workoutExerciseId,
+                    expectedOpenSetIds = ready.openSetIds,
+                    expectedProfileRevision = ready.expectedProfileRevision,
+                    candidateExerciseId = candidate.exercise.id
+                )
+                requestedExerciseId = null
+                savedStateHandle["exerciseIndex"] = result.activeExerciseIndex
+                setUpdateErrorFlow.value = null
+                liveEditFlow.update { it.copy(saving = false, swapSheet = SwapSheetUiState.Closed) }
+            } catch (cancelled: CancellationException) {
+                liveEditFlow.update { it.copy(saving = false) }
+                throw cancelled
+            } catch (error: LiveWorkoutEditException) {
+                val failureSheet = when (error.failure) {
+                    LiveWorkoutEditFailure.STALE_SESSION -> SwapSheetUiState.StaleSession(
+                        workoutExerciseId = ready.workoutExerciseId,
+                        sourceExerciseId = ready.sourceExerciseId,
+                        reason = SubstitutionStaleReason.PROFILE_OR_SESSION_CHANGED
+                    )
+                    LiveWorkoutEditFailure.CONFLICT,
+                    LiveWorkoutEditFailure.UNSUPPORTED_FOR_SESSION,
+                    LiveWorkoutEditFailure.LIMIT_REACHED -> SwapSheetUiState.Conflict(
+                        workoutExerciseId = ready.workoutExerciseId,
+                        sourceExerciseId = ready.sourceExerciseId,
+                        reasons = listOf(SubstitutionConflictReason.VALIDATION_FAILED)
+                    )
+                }
+                liveEditFlow.update { it.copy(saving = false, swapSheet = failureSheet) }
+            } catch (_: Exception) {
+                liveEditFlow.update {
+                    it.copy(
+                        saving = false,
+                        swapSheet = SwapSheetUiState.PersistenceError(
+                            workoutExerciseId = ready.workoutExerciseId,
+                            sourceExerciseId = ready.sourceExerciseId,
+                            openSetIds = ready.openSetIds,
+                            preservedResolvedSetCount = ready.preservedResolvedSetCount,
+                            expectedProfileRevision = ready.expectedProfileRevision,
+                            candidates = ready.candidates,
+                            failedCandidateExerciseId = candidate.exercise.id
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun retryFailedSubstitution() {
+        val failed = liveEditFlow.value.swapSheet as? SwapSheetUiState.PersistenceError ?: return
+        val candidate = failed.candidates.firstOrNull { it.exercise.id == failed.failedCandidateExerciseId }
+            ?: return reloadSwapCandidates()
+        applySubstitution(candidate)
+    }
+
+    fun dismissSwapSheet() {
+        if (liveEditFlow.value.swapSheet is SwapSheetUiState.Applying) return
+        swapLoadJob?.cancel()
+        liveEditFlow.update { it.copy(swapSheet = SwapSheetUiState.Closed) }
+    }
+
+    fun addWorkingSet() {
+        addLiveSet(warmup = false)
+    }
+
+    fun addWarmupSet() {
+        addLiveSet(warmup = true)
+    }
+
+    private fun addLiveSet(warmup: Boolean) {
+        val active = uiState.value as? ActiveWorkoutUiState.Active ?: return
+        val current = active.currentExercise ?: return
+        if (writePending() || !active.canAddSetsToCurrentExercise) return
+        liveEditFlow.update { it.copy(saving = true) }
+        setUpdateErrorFlow.value = null
+        viewModelScope.launch {
+            try {
+                val result = if (warmup) {
+                    workoutRepository.addWarmupSet(sessionId, current.id)
+                } else {
+                    workoutRepository.addWorkingSet(sessionId, current.id)
+                }
+                liveEditFlow.update { it.copy(saving = false, pendingSelectedSetId = result.addedSetId) }
+            } catch (cancelled: CancellationException) {
+                liveEditFlow.update { it.copy(saving = false) }
+                throw cancelled
+            } catch (error: LiveWorkoutEditException) {
+                setUpdateErrorFlow.value = when (error.failure) {
+                    LiveWorkoutEditFailure.LIMIT_REACHED -> R.string.live_edit_error_limit
+                    LiveWorkoutEditFailure.UNSUPPORTED_FOR_SESSION -> R.string.live_edit_error_unsupported
+                    LiveWorkoutEditFailure.STALE_SESSION,
+                    LiveWorkoutEditFailure.CONFLICT -> R.string.live_edit_error_generic
+                }
+                liveEditFlow.update { it.copy(saving = false) }
+            } catch (_: Exception) {
+                setUpdateErrorFlow.value = R.string.live_edit_error_generic
+                liveEditFlow.update { it.copy(saving = false) }
+            }
+        }
+    }
+
+    fun consumeSelectedSetRequest() {
+        if (liveEditFlow.value.pendingSelectedSetId != null) {
+            liveEditFlow.update { it.copy(pendingSelectedSetId = null) }
+        }
+    }
+
+    fun openAddExerciseSheet() {
+        val active = uiState.value as? ActiveWorkoutUiState.Active ?: return
+        if (writePending() || !active.canAppendExerciseToSession) return
+        val cached = exerciseSearchIndex
+        if (cached != null) {
+            liveEditFlow.update {
+                it.copy(
+                    addExerciseSheet = AddExerciseSheetUiState(
+                        isOpen = true,
+                        query = "",
+                        results = cached.all
+                    )
+                )
+            }
+            return
+        }
+        liveEditFlow.update {
+            it.copy(addExerciseSheet = AddExerciseSheetUiState(isOpen = true, isLoading = true))
+        }
+        viewModelScope.launch {
+            try {
+                val all = exerciseCatalog.getAllExercises().first()
+                val localization = try {
+                    exerciseLocalizationSource?.localization() ?: ExerciseLocalization.EMPTY
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    ExerciseLocalization.EMPTY
+                }
+                val index = ExerciseSearchIndex(all, localization)
+                exerciseSearchIndex = index
+                liveEditFlow.update { state ->
+                    if (!state.addExerciseSheet.isOpen) state
+                    else state.copy(
+                        addExerciseSheet = state.addExerciseSheet.copy(
+                            isLoading = false,
+                            results = index.matching(state.addExerciseSheet.query),
+                            errorRes = null
+                        )
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                liveEditFlow.update { state ->
+                    state.copy(
+                        addExerciseSheet = state.addExerciseSheet.copy(
+                            isLoading = false,
+                            errorRes = R.string.workout_catalog_error
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateAddExerciseQuery(query: String) {
+        val index = exerciseSearchIndex
+        liveEditFlow.update { state ->
+            state.copy(
+                addExerciseSheet = state.addExerciseSheet.copy(
+                    query = query,
+                    results = index?.matching(query) ?: state.addExerciseSheet.results,
+                    errorRes = null
+                )
+            )
+        }
+    }
+
+    fun appendExercise(exerciseId: String) {
+        val active = uiState.value as? ActiveWorkoutUiState.Active ?: return
+        if (writePending() || !active.canAppendExerciseToSession) return
+        liveEditFlow.update { state ->
+            state.copy(
+                saving = true,
+                addExerciseSheet = state.addExerciseSheet.copy(isSaving = true, errorRes = null)
+            )
+        }
+        viewModelScope.launch {
+            try {
+                val result = workoutRepository.appendExercise(sessionId, exerciseId)
+                requestedExerciseId = null
+                savedStateHandle["exerciseIndex"] = result.exerciseIndex
+                setUpdateErrorFlow.value = null
+                liveEditFlow.update {
+                    it.copy(
+                        saving = false,
+                        addExerciseSheet = AddExerciseSheetUiState()
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                liveEditFlow.update {
+                    it.copy(
+                        saving = false,
+                        addExerciseSheet = it.addExerciseSheet.copy(isSaving = false)
+                    )
+                }
+                throw cancelled
+            } catch (error: LiveWorkoutEditException) {
+                val msg = when (error.failure) {
+                    LiveWorkoutEditFailure.LIMIT_REACHED -> R.string.live_edit_error_limit
+                    LiveWorkoutEditFailure.UNSUPPORTED_FOR_SESSION -> R.string.live_edit_error_unsupported
+                    LiveWorkoutEditFailure.STALE_SESSION,
+                    LiveWorkoutEditFailure.CONFLICT -> R.string.live_edit_error_generic
+                }
+                liveEditFlow.update { state ->
+                    state.copy(
+                        saving = false,
+                        addExerciseSheet = state.addExerciseSheet.copy(isSaving = false, errorRes = msg)
+                    )
+                }
+            } catch (_: Exception) {
+                liveEditFlow.update { state ->
+                    state.copy(
+                        saving = false,
+                        addExerciseSheet = state.addExerciseSheet.copy(
+                            isSaving = false,
+                            errorRes = R.string.live_edit_error_generic
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun dismissAddExerciseSheet() {
+        if (liveEditFlow.value.addExerciseSheet.isSaving) return
+        liveEditFlow.update { it.copy(addExerciseSheet = AddExerciseSheetUiState()) }
+    }
+
+    private fun writePending() =
+        confirmationFlow.value.ending ||
+            writesInFlight.isNotEmpty() ||
+            liveEditFlow.value.saving ||
+            outcomesAwaitingObservation.isNotEmpty()
 
     private fun startRestFor(setId: String) {
         val restSeconds = exerciseContaining(setId)?.prescription?.restSeconds ?: return
@@ -667,12 +1026,14 @@ class ActiveWorkoutViewModel(
             exerciseCatalog: ExerciseCatalog,
             workoutHistoryAnalyzer: WorkoutHistoryAnalyzer,
             programRepository: wallcrawl.elopenmike.com.core.database.repository.ProgramRepository? = null,
-            userProfileRepository: UserProfileRepository
+            userProfileRepository: UserProfileRepository,
+            exerciseLocalizationSource: ExerciseLocalizationSource? = null
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ActiveWorkoutViewModel(
                     sessionId, workoutRepository, exerciseCatalog, workoutHistoryAnalyzer,
                     programRepository = programRepository, userProfileRepository = userProfileRepository,
+                    exerciseLocalizationSource = exerciseLocalizationSource,
                     savedStateHandle = createSavedStateHandle()
                 )
             }
@@ -717,12 +1078,20 @@ class ActiveWorkoutViewModel(
         )
     }
 
+    private data class LiveEditState(
+        val saving: Boolean = false,
+        val swapSheet: SwapSheetUiState = SwapSheetUiState.Closed,
+        val addExerciseSheet: AddExerciseSheetUiState = AddExerciseSheetUiState(),
+        val pendingSelectedSetId: String? = null
+    )
+
     private data class ScreenState(
         @StringRes val error: Int?,
         @StringRes val setUpdateError: Int?,
         val restTimer: RestTimerUiState,
         val confirmations: ConfirmationState,
-        val programFinishUnsupported: Boolean
+        val programFinishUnsupported: Boolean,
+        val liveEdit: LiveEditState = LiveEditState()
     )
 
 }

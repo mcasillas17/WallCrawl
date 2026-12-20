@@ -254,6 +254,22 @@ fun ActiveWorkoutScreen(
                         onDismiss = { viewModel.dismissCancelConfirmation() }
                     )
                 }
+
+                SwapExerciseSheet(
+                    state = state.swapSheet,
+                    weightUnit = state.weightUnit,
+                    onSelectCandidate = viewModel::applySubstitution,
+                    onRetryFailedSwap = viewModel::retryFailedSubstitution,
+                    onReload = viewModel::reloadSwapCandidates,
+                    onDismiss = viewModel::dismissSwapSheet
+                )
+
+                AddExerciseSheet(
+                    state = state.addExerciseSheet,
+                    onQueryChange = viewModel::updateAddExerciseQuery,
+                    onSelectExercise = viewModel::appendExercise,
+                    onDismiss = viewModel::dismissAddExerciseSheet
+                )
             }
         }
     }
@@ -293,12 +309,26 @@ private fun ActiveWorkoutContent(
             val nextOpen = sets.firstOrNull { !it.isResolved }
             var selectedId by rememberSaveable { mutableStateOf(nextOpen?.id) }
             var awaitingResolution by rememberSaveable { mutableStateOf<String?>(null) }
-            val selected = sets.firstOrNull { it.id == selectedId }
+            val selected = sets.firstOrNull { it.id == selectedId } ?: nextOpen ?: sets.firstOrNull()
             val draftState = rememberSaveableStateHolder()
             var expanded by rememberSaveable { mutableStateOf(false) }
             val thumbnailFocus = remember { FocusRequester() }
             var returnFocus by remember { mutableStateOf(false) }
             val scroll = rememberScrollState()
+
+            LaunchedEffect(state.pendingSelectedSetId, sets) {
+                val requested = state.pendingSelectedSetId
+                if (requested != null && sets.any { it.id == requested }) {
+                    selectedId = requested
+                    awaitingResolution = null
+                    viewModel.consumeSelectedSetRequest()
+                }
+            }
+            LaunchedEffect(selectedId, sets) {
+                if (selectedId != null && sets.none { it.id == selectedId }) {
+                    selectedId = nextOpen?.id ?: sets.firstOrNull()?.id
+                }
+            }
 
             LaunchedEffect(awaitingResolution, selected?.isResolved, state.isSaving, state.setUpdateError, state.painExclusionOffer) {
                 if (awaitingResolution != null && !state.isSaving && state.painExclusionOffer == null) {
@@ -361,6 +391,14 @@ private fun ActiveWorkoutContent(
                         tint = Color.White)
                 }
             }) {
+                exercise.substitution?.let { substitution ->
+                    val plannedName = vocabulary.exerciseName(substitution.plannedExerciseId)
+                    Text(
+                        text = stringResource(R.string.swap_banner_swapped_from, plannedName),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
                 if (exercise.notes.isNotBlank() && exercise.notes != state.currentCatalogExercise?.programming?.coachingSummary) {
                     Text(exercise.notes, style = MaterialTheme.typography.bodyMedium)
                 }
@@ -384,25 +422,37 @@ private fun ActiveWorkoutContent(
                 FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp).selectableGroup()
                     .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
                     .padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    var warmupOrdinal = 0
                     sets.forEach { set ->
+                        val isExtraWarmup = set.type == SetType.WARMUP && !exercise.prescription.purpose.isWorkoutPhase
                         val number = LocaleFormatting.formatCount(set.setNumber, locale)
-                        val setLabel = stringResource(R.string.set_number, number)
+                        val chipLabel = if (isExtraWarmup) {
+                            warmupOrdinal += 1
+                            stringResource(R.string.live_warmup_chip, LocaleFormatting.formatCount(warmupOrdinal, locale))
+                        } else {
+                            stringResource(R.string.set_number, number)
+                        }
+                        val setAccessibilityLabel = if (isExtraWarmup) {
+                            stringResource(R.string.live_warmup_set_a11y, LocaleFormatting.formatCount(warmupOrdinal, locale))
+                        } else {
+                            stringResource(R.string.set_number, number)
+                        }
                         val result = recordedResult(set, state.weightUnit.symbol)
                         val status = listOfNotNull(when {
                             set.isCompleted -> stringResource(R.string.set_completed)
                             set.stopReason != null -> stopReasonLabel(set.stopReason)
                             else -> stringResource(R.string.guided_unlogged)
                         }, result).joinToString(", ")
-                        val isSelected = set.id == selectedId
+                        val isSelected = set.id == selected?.id
                         Box(Modifier.weight(1f).sizeIn(minWidth = 64.dp, minHeight = 48.dp)
                             .background(if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
                                 RoundedCornerShape(8.dp))
                             .selectable(isSelected, enabled = !state.isSaving, role = Role.RadioButton, onClick = {
                                 selectedId = set.id
                                 awaitingResolution = null
-                            }).semantics { contentDescription = setLabel; stateDescription = status },
+                            }).semantics { contentDescription = setAccessibilityLabel; stateDescription = status },
                             contentAlignment = Alignment.Center) {
-                            Text(when { set.isCompleted -> "✓ $setLabel"; set.isResolved -> "− $setLabel"; else -> setLabel },
+                            Text(when { set.isCompleted -> "✓ $chipLabel"; set.isResolved -> "− $chipLabel"; else -> chipLabel },
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
                         }
@@ -456,6 +506,45 @@ private fun ActiveWorkoutContent(
                             onRecordFeltManageable = { viewModel.recordFeltManageable(set.id, it) },
                             saving = state.isSaving
                         )
+                    }
+                }
+
+                if (state.canSwapCurrentExercise || state.canAddSetsToCurrentExercise || state.canAppendExerciseToSession) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (state.canSwapCurrentExercise) {
+                            TextButton(
+                                onClick = viewModel::openSwapSheet,
+                                enabled = !state.isSaving
+                            ) {
+                                Text(stringResource(R.string.swap_action), color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                        if (state.canAddSetsToCurrentExercise) {
+                            TextButton(
+                                onClick = viewModel::addWorkingSet,
+                                enabled = !state.isSaving
+                            ) {
+                                Text(stringResource(R.string.live_add_set), color = MaterialTheme.colorScheme.onSurface)
+                            }
+                            TextButton(
+                                onClick = viewModel::addWarmupSet,
+                                enabled = !state.isSaving
+                            ) {
+                                Text(stringResource(R.string.live_add_warmup), color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                        if (state.canAppendExerciseToSession) {
+                            TextButton(
+                                onClick = viewModel::openAddExerciseSheet,
+                                enabled = !state.isSaving
+                            ) {
+                                Text(stringResource(R.string.live_add_exercise), color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
                     }
                 }
 

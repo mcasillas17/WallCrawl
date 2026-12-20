@@ -709,26 +709,34 @@ accidentally lifts the complexity ceiling.
 
 ### 10. Add validated in-session substitutions
 
-**Status:** Not started; the reviewed substitution graph contains only limited authored edges.
+**Status:** Implemented for the reviewed substitution graph and live set flexibility.
 
 **Depends on:** Packages 3-4 and enough reviewed substitution edges for supported personas.
 
-**Implementation tasks:**
+**Implemented:**
 
-1. Generate candidates only from approved, equipment-compatible, constraint-compatible,
-   type-compatible graph edges.
-2. Rank candidates within the configured remaining-duration and weekly-dose allowances,
-   preserving the intended session/program constraints and emitting structured reasons.
-   Follow Package 4's accounting contract for completed versus unperformed work; do not sum
-   legacy fatigue labels or infer recovery from recency.
-3. Re-run whole-program validation before applying a substitution.
-4. Replace only unperformed work and preserve completed sets under the performed exercise.
-5. Store planned versus performed IDs and targets in the immutable session snapshot.
-6. Add an active-workout selection flow with empty, conflict, stale-session, and persistence
-   failure states.
-
-**Likely surfaces:** reviewed metadata graph, a substitution policy, workout models and Room
-mapping, active-workout ViewModel/UI, repositories, and migration tests if storage changes.
+1. `InSessionSubstitutionPolicy` generates candidates strictly from accepted reviewed
+   `approvedSubstitutions` graph edges whose targets independently pass `acceptedMetadata()`,
+   equipment, constraint, capability, condition, type, and prescription-shape checks.
+2. Candidates are ranked deterministically within configured remaining-duration
+   (`WorkoutDurationEstimator`) and Package 4 `ORDINARY_PRIMARY_ONLY_V2` weekly-dose
+   allowances (accounting for prior-week completed sets, in-session completed sets, and
+   other exercises' open sets without summing legacy fatigue or recency), emitting
+   structured `SubstitutionReasonCode`s.
+3. Every candidate swap is revalidated through `ProgramValidator` before surfacing and
+   again before transactional persistence.
+4. `WorkoutSessionDao.substituteExerciseInSession` replaces only unperformed sets:
+   zero-resolved-set swaps update in place while retaining planned identity/targets, and
+   partial-completion swaps keep resolved sets untouched under the performed exercise while
+   inserting the substitute for open sets.
+5. Room schema 20→21 adds nullable `workout_exercises.substitutionJson` (`ExerciseSubstitutionCodec`),
+   archive format 12 preserves substitution provenance while keeping formats 1–11 intact,
+   and `WorkoutHistoryDetailScreen` displays planned-versus-performed identities, targets,
+   and recorded reasons.
+6. `ActiveWorkoutScreen` adds one-tap **Swap exercise** (with loading, ranked ready, empty,
+   conflict, stale-session, and persistence-error states) plus live set flexibility
+   (**+ Set**, **+ Warm-up**, and **+ Exercise** for manual/template sessions) in English
+   and neutral Latin American Spanish.
 
 **Done when:** an active workout can swap only open work for a reviewed legal alternative,
 history retains both intent and performance, and replay produces the same candidates/reasons.

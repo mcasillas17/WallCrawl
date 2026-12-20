@@ -2,6 +2,7 @@ package wallcrawl.elopenmike.com.core.database.relation
 
 import wallcrawl.elopenmike.com.core.database.PERSISTED_LIST_SEPARATOR
 import wallcrawl.elopenmike.com.core.database.repository.ConditionContextCodec
+import wallcrawl.elopenmike.com.core.database.repository.ExerciseSubstitutionCodec
 import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
 import wallcrawl.elopenmike.com.core.database.entity.WorkoutSetEntity
 import wallcrawl.elopenmike.com.core.model.ExercisePrescription
@@ -88,6 +89,7 @@ internal fun WorkoutExerciseWithSets.toWorkoutExercise(): WorkoutExercise {
             "MOBILITY" -> true
             else -> error("Unrecognized stored exercise role.")
         },
+        substitution = exercise.substitutionJson?.let(ExerciseSubstitutionCodec::decode),
         sets = sets.sortedWith(compareBy<WorkoutSetEntity> { it.setNumber }.thenBy { it.id }).map { setEntity ->
             WorkoutSet(
                 id = setEntity.id,

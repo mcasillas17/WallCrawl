@@ -167,9 +167,19 @@ data class WorkoutExercise(
     val notes: String = "",
     val sets: List<WorkoutSet> = emptyList(),
     /** Mobility from the earlier routine block is visible in history but excluded from training totals. */
-    val isLegacyMobility: Boolean = false
+    val isLegacyMobility: Boolean = false,
+    /** Planned-versus-performed provenance when this slot was created or replaced by a swap. */
+    val substitution: ExerciseSubstitutionProvenance? = null
 ) {
-    init { require(!isLegacyMobility || prescription.purpose == PrescriptionPurpose.SUPPORTIVE) }
+    init {
+        require(!isLegacyMobility || prescription.purpose == PrescriptionPurpose.SUPPORTIVE)
+        require(substitution == null || substitution.plannedExerciseId != exerciseId) {
+            "A substitution record must reference a planned exercise distinct from the performed exercise."
+        }
+        require(substitution == null || substitution.replacedWorkoutExerciseId != id) {
+            "A substitution record cannot reference its own workout exercise instance as replaced."
+        }
+    }
 
     /** Compatibility constructor for persisted repetition-only sessions before schema 4. */
     constructor(

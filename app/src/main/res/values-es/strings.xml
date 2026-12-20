@@ -1131,4 +1131,77 @@
     <string name="welcome_privacy_offline">Sin internet</string>
     <string name="welcome_get_started">Comenzar</string>
     <string name="credits_notice_font">Licencia de la fuente Roboto Condensed</string>
+
+    <!-- In-session exercise substitutions and live set adjustments -->
+    <string name="swap_action">Cambiar ejercicio</string>
+    <string name="swap_sheet_title">Cambiar ejercicio</string>
+    <string name="swap_loading">Revisando alternativas validadas…</string>
+    <string name="swap_applying">Aplicando cambio…</string>
+    <string name="swap_choose_action">Usar este ejercicio</string>
+    <string name="swap_reload_action">Volver a cargar alternativas</string>
+    <string name="swap_banner_swapped_from">Cambiado desde %1$s</string>
+    <string name="swap_no_prior_load">Elige peso en la serie 1</string>
+    <string name="swap_empty_no_source_metadata">Este ejercicio está fuera del alcance de sustituciones revisadas, por lo que no hay cambios validados disponibles.</string>
+    <string name="swap_empty_no_substitutions">Todavía no hay alternativas revisadas registradas para este ejercicio.</string>
+    <string name="swap_empty_unsupported_purpose">Los ejercicios de calentamiento, vuelta a la calma y apoyo no se pueden cambiar aquí.</string>
+    <string name="swap_conflict_title">No hay alternativas disponibles ahora</string>
+    <string name="swap_conflict_intro">Hay alternativas revisadas para este ejercicio, pero ninguna cumple tus reglas actuales de entrenamiento:</string>
+    <string name="swap_conflict_equipment">El equipo necesario no está seleccionado en tu perfil.</string>
+    <string name="swap_conflict_constraint">Excluido por tus ejercicios omitidos, ajustes de movimiento o restricciones.</string>
+    <string name="swap_conflict_type">El tipo de registro del ejercicio no coincide con esta ranura.</string>
+    <string name="swap_conflict_already_in_session">Ya forma parte de este entrenamiento.</string>
+    <string name="swap_conflict_weekly_allowance">Ya se alcanzó el límite configurado de series primarias de esta semana.</string>
+    <string name="swap_conflict_duration">Superaría el tiempo restante configurado para tu entrenamiento.</string>
+    <string name="swap_conflict_condition">No está permitido según las reglas de tus afecciones activas.</string>
+    <string name="swap_conflict_metadata">La alternativa listada aún no está dentro del alcance automático revisado.</string>
+    <string name="swap_conflict_validation">No pasó la validación completa del entrenamiento.</string>
+    <string name="swap_stale_title">Entrenamiento actualizado</string>
+    <string name="swap_stale_not_active">Este entrenamiento ya no está activo.</string>
+    <string name="swap_stale_exercise_missing">Este ejercicio ya no está en el entrenamiento activo.</string>
+    <string name="swap_stale_no_open_sets">Todas las series de este ejercicio ya fueron registradas o detenidas.</string>
+    <string name="swap_stale_changed">Tu entrenamiento o perfil cambió después de cargar las alternativas. Vuelve a cargar para ver las opciones actuales.</string>
+    <string name="swap_persistence_error_title">No se pudo guardar el cambio</string>
+    <string name="swap_persistence_error_body">No se cambió nada en tu entrenamiento. Inténtalo de nuevo.</string>
+    <string name="swap_reason_approved_edge">Alternativa revisada</string>
+    <string name="swap_reason_same_muscle">Mismo músculo principal</string>
+    <string name="swap_reason_same_pattern">Mismo patrón de movimiento</string>
+    <string name="swap_reason_weekly_allowance">Dentro del límite semanal de series</string>
+    <string name="swap_reason_remaining_duration">Cabe en el tiempo restante</string>
+    <string name="swap_reason_session_constraints">Mantiene las reglas del entrenamiento</string>
+    <string name="swap_reason_capability_comfortable">Coincide con tus ajustes de movimiento</string>
+    <string name="swap_reason_supported_option">Opción con apoyo</string>
+    <string name="swap_reason_prior_history">Coincide con tu historial</string>
+    <plurals name="swap_replaces_all_open">
+        <item quantity="one">Reemplaza %1$s serie pendiente de %2$s.</item>
+        <item quantity="other">Reemplaza %1$s series pendientes de %2$s.</item>
+    </plurals>
+    <plurals name="swap_keeps_and_replaces_open">
+        <item quantity="one">Conserva %1$s serie registrada de %2$s y reemplaza %3$s pendientes.</item>
+        <item quantity="other">Conserva %1$s series registradas de %2$s y reemplaza %3$s pendientes.</item>
+    </plurals>
+
+    <string name="live_add_set">+ Serie</string>
+    <string name="live_add_warmup">+ Calentamiento</string>
+    <string name="live_add_exercise">+ Ejercicio</string>
+    <string name="live_warmup_chip">C%1$s</string>
+    <string name="live_warmup_set_a11y">Serie de calentamiento %1$s</string>
+    <string name="live_add_exercise_title">Agregar ejercicio al entrenamiento</string>
+    <string name="live_add_exercise_search">Buscar ejercicios</string>
+    <string name="live_add_exercise_empty">No se encontraron ejercicios que coincidan.</string>
+    <string name="live_edit_error_generic">No se pudo actualizar el entrenamiento. No se cambió nada.</string>
+    <string name="live_edit_error_limit">Este entrenamiento alcanzó el límite máximo de series o ejercicios.</string>
+    <string name="live_edit_error_unsupported">Este ajuste no está disponible para el entrenamiento actual.</string>
+
+    <string name="history_substitution_heading">Sustitución de ejercicio</string>
+    <string name="history_substitution_planned_exercise">Ejercicio planeado originalmente</string>
+    <string name="history_substitution_performed_exercise">Ejercicio realizado</string>
+    <string name="history_substitution_planned_targets">Objetivos planeados originalmente</string>
+    <string name="history_substitution_performed_targets">Objetivos del ejercicio realizado</string>
+    <string name="history_substitution_timestamp">Cambiado el</string>
+    <string name="history_substitution_reasons">Motivos registrados del cambio</string>
+    <string name="history_substitution_split_note">Las series registradas o detenidas antes del cambio permanecieron en el ejercicio planeado originalmente en este entrenamiento.</string>
+    <string name="history_substitution_policy">Política de sustitución</string>
+    <string name="history_substitution_replaced_id">ID de instancia reemplazada</string>
+    <string name="history_substitution_planned_id">ID del ejercicio planeado originalmente</string>
+    <string name="history_substitution_raw_reason">Código registrado del motivo del cambio</string>
 </resources>

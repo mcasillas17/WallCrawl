@@ -54,6 +54,7 @@ import wallcrawl.elopenmike.com.core.model.DeloadOffer
 import wallcrawl.elopenmike.com.core.model.DeloadPreferences
 import wallcrawl.elopenmike.com.core.model.DeloadSource
 import wallcrawl.elopenmike.com.core.model.EffortTarget
+import wallcrawl.elopenmike.com.core.model.ExerciseSubstitutionProvenance
 import wallcrawl.elopenmike.com.core.model.ExerciseType
 import wallcrawl.elopenmike.com.core.model.ExercisePrescription
 import wallcrawl.elopenmike.com.core.model.ExperienceLevel
@@ -148,6 +149,11 @@ object LocalDataArchiveCodec {
         }
         require(format.supportsPersonalization || snapshot.profile?.personalizationCompleted != false) {
             "An unpersonalized profile requires archive version 11."
+        }
+        require(format.supportsExerciseSubstitutions || snapshot.sessions.none { session ->
+            session.exercises.any { it.substitution != null }
+        }) {
+            "Exercise substitution provenance requires archive version 12."
         }
         require(format.supportsWorkoutPhases || snapshot.sessions.none { session ->
             session.exercises.any { it.prescription.purpose.isWorkoutPhase }
@@ -372,6 +378,7 @@ object LocalDataArchiveCodec {
 
         val supportsWorkoutPhases get() = version >= 10
         val supportsPersonalization get() = version >= 11
+        val supportsExerciseSubstitutions get() = version >= 12
         val supportsContext get() =
             version >= 8 || (version == 7 && version7Layout != ArchiveV7Layout.REPORTED_CONDITIONS)
         val supportsReportsAndHolds get() =
@@ -792,12 +799,33 @@ object LocalDataArchiveCodec {
         if (exercise.isLegacyMobility) {
             if (format.version == 7) name("role").value("MOBILITY") else name("legacyMobility").value(true)
         }
+        if (format.supportsExerciseSubstitutions) {
+            exercise.substitution?.let { substitution ->
+                name("substitution")
+                writeExerciseSubstitution(substitution, format)
+            }
+        }
         name("prescription")
         writePrescription(exercise.prescription, format)
         name("sets")
         beginArray()
         exercise.sets.forEach { set -> writeSet(set) }
         endArray()
+        endObject()
+    }
+
+    private fun JsonWriter.writeExerciseSubstitution(
+        substitution: ExerciseSubstitutionProvenance,
+        format: ArchiveFields
+    ) {
+        beginObject()
+        name("plannedExerciseId").value(substitution.plannedExerciseId)
+        name("plannedPrescription")
+        writePrescription(substitution.plannedPrescription, format)
+        name("policyVersion").value(substitution.policyVersion)
+        name("reasonCodes").writeStringArray(substitution.reasonCodes)
+        substitution.replacedWorkoutExerciseId?.let { name("replacedWorkoutExerciseId").value(it) }
+        name("substitutedAtTimestamp").value(substitution.substitutedAtTimestamp)
         endObject()
     }
 
@@ -1635,6 +1663,7 @@ object LocalDataArchiveCodec {
         var prescription: ExercisePrescription? = null
         var sets: List<WorkoutSet>? = null
         var legacyMobility = false
+        var substitution: ExerciseSubstitutionProvenance? = null
 
         readObject("session exercise") { field ->
             when (field) {
@@ -1662,6 +1691,12 @@ object LocalDataArchiveCodec {
                     if (format.version < 8) malformed("Legacy mobility provenance requires archive version 8.")
                     legacyMobility = nextBoolean()
                 }
+                "substitution" -> {
+                    if (!format.supportsExerciseSubstitutions) {
+                        malformed("Exercise substitution provenance requires archive version 12.")
+                    }
+                    substitution = readExerciseSubstitution(format)
+                }
                 "prescription" -> prescription = readPrescription("session exercise.prescription", format, allowHold = true)
                 "sets" -> sets = readArray("session exercise.sets", MAX_SETS_PER_EXERCISE) {
                     readSet()
@@ -1683,7 +1718,56 @@ object LocalDataArchiveCodec {
             prescription = if (format.version == 7 && legacyMobility) dose.copy(purpose = PrescriptionPurpose.SUPPORTIVE) else dose,
             isLegacyMobility = legacyMobility,
             notes = notes ?: malformed("An archived session exercise is missing 'notes'."),
-            sets = sets ?: malformed("An archived session exercise is missing 'sets'.")
+            sets = sets ?: malformed("An archived session exercise is missing 'sets'."),
+            substitution = substitution
+        )
+    }
+
+    private fun JsonReader.readExerciseSubstitution(format: ArchiveFields): ExerciseSubstitutionProvenance {
+        var plannedExerciseId: String? = null
+        var plannedPrescription: ExercisePrescription? = null
+        var policyVersion: String? = null
+        var reasonCodes: List<String>? = null
+        var replacedWorkoutExerciseId: String? = null
+        var substitutedAtTimestamp: Long? = null
+
+        readObject("session exercise.substitution") { field ->
+            when (field) {
+                "plannedExerciseId" -> plannedExerciseId =
+                    nextBoundedString("session exercise.substitution.plannedExerciseId", MAX_ID_LENGTH)
+                "plannedPrescription" -> plannedPrescription =
+                    readPrescription("session exercise.substitution.plannedPrescription", format, allowHold = true)
+                "policyVersion" -> policyVersion =
+                    nextBoundedString("session exercise.substitution.policyVersion", MAX_SHORT_TEXT_LENGTH)
+                "reasonCodes" -> reasonCodes = readArray(
+                    "session exercise.substitution.reasonCodes",
+                    ExerciseSubstitutionProvenance.MAX_REASON_CODES
+                ) {
+                    nextBoundedString(
+                        "session exercise.substitution.reasonCode",
+                        ExerciseSubstitutionProvenance.MAX_TOKEN_LENGTH
+                    )
+                }
+                "replacedWorkoutExerciseId" -> replacedWorkoutExerciseId =
+                    nextBoundedString("session exercise.substitution.replacedWorkoutExerciseId", MAX_ID_LENGTH)
+                "substitutedAtTimestamp" -> substitutedAtTimestamp =
+                    nextTimestamp("session exercise.substitution.substitutedAtTimestamp")
+                else -> malformed("An archived exercise substitution has an unsupported field.")
+            }
+        }
+
+        return ExerciseSubstitutionProvenance(
+            plannedExerciseId = plannedExerciseId
+                ?: malformed("An archived exercise substitution is missing 'plannedExerciseId'."),
+            plannedPrescription = plannedPrescription
+                ?: malformed("An archived exercise substitution is missing 'plannedPrescription'."),
+            policyVersion = policyVersion
+                ?: malformed("An archived exercise substitution is missing 'policyVersion'."),
+            reasonCodes = reasonCodes
+                ?: malformed("An archived exercise substitution is missing 'reasonCodes'."),
+            replacedWorkoutExerciseId = replacedWorkoutExerciseId,
+            substitutedAtTimestamp = substitutedAtTimestamp
+                ?: malformed("An archived exercise substitution is missing 'substitutedAtTimestamp'.")
         )
     }
 
@@ -1936,6 +2020,7 @@ object LocalDataArchiveCodec {
         var totalSets = 0
         snapshot.sessions.forEach { session ->
             validateSession(session)
+            val sessionExerciseIds = session.exercises.mapTo(mutableSetOf()) { it.id }
             session.exercises.forEach { exercise ->
                 if (!exerciseIds.add(exercise.id)) {
                     inconsistent("The archive reuses a session exercise identifier.")
@@ -1950,6 +2035,26 @@ object LocalDataArchiveCodec {
                 requireIdentifier(exercise.exerciseId, "session exercise.exerciseId")
                 requireText(exercise.notes, "session exercise.notes", MAX_NOTES_LENGTH)
                 requireInRange(exercise.orderIndex, "session exercise.orderIndex", 0, MAX_ORDER_INDEX)
+                exercise.substitution?.let { sub ->
+                    requireIdentifier(sub.plannedExerciseId, "session exercise.substitution.plannedExerciseId")
+                    if (sub.plannedExerciseId == exercise.exerciseId) {
+                        inconsistent("An archived exercise substitution cannot replace an exercise with itself.")
+                    }
+                    sub.replacedWorkoutExerciseId?.let { replacedId ->
+                        requireIdentifier(replacedId, "session exercise.substitution.replacedWorkoutExerciseId")
+                        if (replacedId == exercise.id || replacedId !in sessionExerciseIds) {
+                            inconsistent("An archived exercise substitution references an unknown replaced exercise.")
+                        }
+                    }
+                    requireTimestamp(sub.substitutedAtTimestamp, "session exercise.substitution.substitutedAtTimestamp")
+                    sub.reasonCodes.forEach { code ->
+                        requireJoinableText(
+                            code,
+                            "session exercise.substitution.reasonCode",
+                            ExerciseSubstitutionProvenance.MAX_TOKEN_LENGTH
+                        )
+                    }
+                }
 
                 exercise.sets.forEach { set ->
                     if (!setIds.add(set.id)) inconsistent("The archive reuses a set identifier.")
@@ -2054,7 +2159,9 @@ object LocalDataArchiveCodec {
             } catch (error: IllegalArgumentException) {
                 invalidValue("The archived progression provenance is invalid.")
             }
-            val exerciseIds = session.exercises.mapTo(mutableSetOf()) { it.exerciseId }
+            val exerciseIds = session.exercises.flatMapTo(mutableSetOf()) {
+                listOfNotNull(it.exerciseId, it.substitution?.plannedExerciseId)
+            }
             progression.forEach { provenance ->
                 if (provenance.exerciseId !in exerciseIds) {
                     inconsistent("Archived progression references an exercise outside its recommendation session.")

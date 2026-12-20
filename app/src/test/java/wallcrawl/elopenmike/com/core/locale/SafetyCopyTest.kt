@@ -76,7 +76,10 @@ class SafetyCopyTest {
                 // Planning refusals explain a configured product limit. "This week's planned
                 // sets are already covered" is one sentence away from "more would hurt you",
                 // and that sentence must never ship in either language.
-                key.startsWith("today_error_")
+                key.startsWith("today_error_") ||
+                key.startsWith("swap_") ||
+                key.startsWith("live_") ||
+                key.startsWith("history_substitution_")
         }
         assertThat(claimSensitiveKeys).isNotEmpty()
         // A prefix that matches nothing would drop its surface from this check in silence, so

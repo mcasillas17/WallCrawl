@@ -121,7 +121,8 @@ data class WorkoutExerciseEntity(
     val purpose: String = "ORDINARY",
     val targetHoldSeconds: Int? = null,
     @ColumnInfo(name = "role", defaultValue = "'MAIN'")
-    val legacyRole: String = "MAIN"
+    val legacyRole: String = "MAIN",
+    val substitutionJson: String? = null
 )
 
 @Entity(
