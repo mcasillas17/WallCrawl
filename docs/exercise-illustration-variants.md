@@ -34,8 +34,8 @@ variant is unavailable. If both are unavailable, the title uses the available wi
 The active workout uses `ExerciseIllustration` for the inline and full-screen
 demonstrations. The player waits for the complete sequence to decode and blends
 between poses over 180 ms of each 850 ms step. Three poses play 1–2–3–2 and two
-poses play out and back. A single pose has no timer or counter. Reduced motion
-shows the first playback pose. Changing the profile's illustration variant resets
+poses play out and back. A single pose keeps a fixed 1-of-1 label in detail views and has no timer.
+Reduced motion shows the first playback pose. Changing the profile's illustration variant resets
 playback. An unavailable variant falls back to the original sequence as a unit.
 
 The following captures show the real bundled SVGs in the exercise component after

@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,6 +33,26 @@ class ExerciseIllustrationMotionTest {
     @Test fun compactWorkoutIllustrationRespectsMotionChanges() = checkMotion(88)
 
     @Test fun expandedWorkoutIllustrationRespectsMotionChanges() = checkMotion(210)
+
+    @Test fun heldPoseKeepsItsLocalizedFrameLabelWithoutCycling() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WallCrawlApplication
+        val exercise = runBlocking {
+            app.container.exerciseCatalog.getExerciseById("supine-wall-supported-piriformis-stretch")!!
+        }
+        motion.scaleFactor = 1f
+        compose.setContent {
+            WallCrawlTheme {
+                ExerciseIllustration(exercise, app.container.exerciseVisualProvider, height = 210)
+            }
+        }
+        val counter = app.getString(R.string.illustration_frame_counter, "1", "1")
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(counter).fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNodeWithText(counter).assertExists()
+        compose.onNodeWithContentDescription(
+            app.getString(R.string.illustration_content_description, exercise.name)
+        ).assertExists()
+    }
 
     private fun checkMotion(height: Int) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WallCrawlApplication

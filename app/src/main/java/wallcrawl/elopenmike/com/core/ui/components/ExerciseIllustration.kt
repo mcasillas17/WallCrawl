@@ -135,7 +135,7 @@ private fun ExerciseIllustrationContent(
             IllustrationPlaceholder(exercise = exercise)
         }
 
-        if (!imageFailed && showFrameCounter && frames.size > 1 && height > 100 && !thumbnail) {
+        if (!imageFailed && showFrameCounter && frames.isNotEmpty() && height > 100 && !thumbnail) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
