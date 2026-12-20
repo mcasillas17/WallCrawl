@@ -11,47 +11,63 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
-import wallcrawl.elopenmike.com.core.ui.theme.TextWhite
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlDisplayFont
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
 
 /**
- * Brand wordmark for WallCrawl with dynamic high-contrast coloring.
- * "WALL" renders with current theme text color (dark slate in Light, white in Dark),
- * and "CRAWL" renders inside the signature red badge.
+ * Brand wordmark for WallCrawl set in Roboto Condensed Black with high-contrast coloring.
+ * "WALL" uses the current theme's primary ink, and "CRAWL" renders in white inside the
+ * signature scarlet badge (4.77:1 contrast in both Light and Dark themes).
  */
 @Composable
 fun WallCrawlWordmark(
     modifier: Modifier = Modifier,
-    fontSize: TextUnit = 20.sp
+    fontSize: TextUnit = 20.sp,
+    pillScaleFactor: Float = 0.82f,
+    spacing: Dp = 5.dp,
+    pillCornerRadius: Dp = 5.dp,
+    pillHorizontalPadding: Dp = 6.dp,
+    pillVerticalPadding: Dp = 2.dp,
+    wallModifier: Modifier = Modifier,
+    crawlModifier: Modifier = Modifier
 ) {
+    val extendedColors = WallCrawlTheme.extendedColors
     Row(
-        modifier = modifier,
+        modifier = modifier.clearAndSetSemantics { contentDescription = "WallCrawl" },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(spacing)
     ) {
         Text(
             text = "WALL",
+            fontFamily = WallCrawlDisplayFont,
             fontSize = fontSize,
+            lineHeight = (fontSize.value * 1.1f).sp,
             fontWeight = FontWeight.Black,
-            letterSpacing = 1.2.sp,
-            color = MaterialTheme.colorScheme.onSurface
+            letterSpacing = 0.8.sp,
+            color = MaterialTheme.colorScheme.onBackground,
+            modifier = wallModifier
         )
         Box(
-            modifier = Modifier
-                .background(CrimsonRedPrimary, RoundedCornerShape(4.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
+            modifier = crawlModifier
+                .background(extendedColors.brandCta, RoundedCornerShape(pillCornerRadius))
+                .padding(horizontal = pillHorizontalPadding, vertical = pillVerticalPadding),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = "CRAWL",
-                fontSize = (fontSize.value * 0.72f).sp,
+                fontFamily = WallCrawlDisplayFont,
+                fontSize = (fontSize.value * pillScaleFactor).sp,
+                lineHeight = (fontSize.value * pillScaleFactor * 1.1f).sp,
                 fontWeight = FontWeight.Black,
-                letterSpacing = 0.8.sp,
-                color = TextWhite
+                letterSpacing = 0.6.sp,
+                color = extendedColors.onBrandCta
             )
         }
     }

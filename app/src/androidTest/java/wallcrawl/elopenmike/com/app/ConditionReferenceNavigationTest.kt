@@ -179,6 +179,11 @@ class ConditionReferenceNavigationTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNode(hasSetTextAction()).assertTextContains(query)
         compose.onNodeWithContentDescription(text(R.string.action_back)).performClick()
+        compose.waitUntil(15_000) {
+            nav.currentDestination?.route == AppRoutes.EXERCISES &&
+                compose.onAllNodes(hasText(entry) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() &&
+                compose.onAllNodesWithText(entry).fetchSemanticsNodes().size == 1
+        }
         compose.onNodeWithText(entry).assertExists()
         assertThat(runBlocking { container.userProfileRepository.getUserProfile().first() }).isEqualTo(profile)
     }

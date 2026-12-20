@@ -9,7 +9,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -141,16 +147,31 @@ class TodayAdjustSheetTest {
         compose.onNodeWithText(adjustTitle).performClick()
         compose.onNodeWithTag("today-adjust-sheet").assertIsDisplayed()
 
-        // Choose 30 min, Legs split, and disable warm-up/cooldown phases.
+        // Verify clear distinction between immediate gym switch and session-only overrides.
+        compose.onNodeWithText(localized.getString(R.string.guided_train_adjust_equipment_immediate))
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText(localized.getString(R.string.guided_train_adjust_today_only))
+            .performScrollTo()
+            .assertIsDisplayed()
+
+        // Choose 30 min, Legs split, and toggle warm-up/cooldown via the whole Switch row.
         compose.onNodeWithText(localized.getString(R.string.profile_duration_value, "30"))
             .performScrollTo()
             .performClick()
         compose.onNodeWithText(localized.getString(R.string.split_legs))
             .performScrollTo()
             .performClick()
-        compose.onNodeWithTag("today-adjust-phases-switch")
+        val phasesRow = compose.onNodeWithTag("today-adjust-phases-switch")
+        phasesRow.performScrollTo().assertIsOn()
+        assertThat(phasesRow.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
+            .isEqualTo(Role.Switch)
+        assertThat(phasesRow.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState))
+            .isEqualTo(ToggleableState.On)
+        compose.onNodeWithText(localized.getString(R.string.today_adjust_phases))
             .performScrollTo()
             .performClick()
+        phasesRow.assertIsOff()
         compose.onNodeWithText(localized.getString(R.string.today_adjust_apply)).performClick()
 
         assertThat(appliedOverrides).isEqualTo(

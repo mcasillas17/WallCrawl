@@ -124,3 +124,10 @@ fun historyMeasurements(set: WorkoutSet, performed: Boolean): List<HistoryMeasur
         }
     }
 }
+
+fun hasRecordedMeasurement(measurements: List<HistoryMeasurement>): Boolean =
+    measurements.any { it.value != null }
+
+fun hasRecordedSetFeedback(set: WorkoutSet): Boolean =
+    set.rpe != null || set.rir != null || set.feltManageable != null || set.stopReason != null
+

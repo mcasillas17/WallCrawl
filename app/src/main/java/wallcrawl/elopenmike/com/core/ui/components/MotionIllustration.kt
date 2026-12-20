@@ -46,13 +46,15 @@ internal fun MotionIllustration(
     motion: ExerciseMotion,
     exerciseName: String?,
     modifier: Modifier,
-    onFrame: (Int) -> Unit,
-    onError: () -> Unit
+    animate: Boolean = true,
+    lightTheme: Boolean = false,
+    onFrame: (Int) -> Unit = {},
+    onError: () -> Unit = {}
 ) {
     val assets = LocalContext.current.assets
-    val drawing by produceState<MotionDrawing?>(null, frames, assets) {
+    val drawing by produceState<MotionDrawing?>(null, frames, assets, animate) {
         try {
-            value = withContext(Dispatchers.IO) { MotionDrawing(assets, frames) }
+            value = withContext(Dispatchers.IO) { MotionDrawing(assets, frames, animate) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -61,7 +63,12 @@ internal fun MotionIllustration(
     }
     val ready = drawing ?: return
     var position by remember(ready) { mutableFloatStateOf(0f) }
-    LaunchedEffect(ready) {
+    LaunchedEffect(ready, animate) {
+        if (!animate) {
+            position = 0f
+            onFrame(0)
+            return@LaunchedEffect
+        }
         val scale = currentCoroutineContext()[MotionDurationScale]
         snapshotFlow { scale?.scaleFactor ?: 1f }.collectLatest { factor ->
             position = 0f
@@ -82,7 +89,7 @@ internal fun MotionIllustration(
     }
     val description = exerciseName?.let { stringResource(R.string.illustration_content_description, it) }
     Canvas(modifier.semantics { if (description != null) contentDescription = description }) {
-        drawIntoCanvas { ready.draw(it.nativeCanvas, position, size.width, size.height) }
+        drawIntoCanvas { ready.draw(it.nativeCanvas, position, size.width, size.height, lightTheme) }
     }
 }
 
@@ -99,7 +106,7 @@ private data class Outline(
  * Each signed big-endian 16-bit delta is in tenths of a viewBox unit, in SVG
  * path/node/parameter order. Never allocate based on an untrusted count.
  */
-private fun readPoses(assets: AssetManager, frame: PlaybackFrame): List<List<Outline>> {
+private fun readPoses(assets: AssetManager, frame: PlaybackFrame, animate: Boolean): List<List<Outline>> {
     val motion = requireNotNull(frame.visual.motion)
     require(motion.poses in 2..32)
     val first = mutableListOf<Outline>()
@@ -123,6 +130,7 @@ private fun readPoses(assets: AssetManager, frame: PlaybackFrame): List<List<Out
         data
     }
     require(first.isNotEmpty())
+    if (!animate) return listOf(first)
     val compressed = Base64.decode(encoded, Base64.NO_WRAP)
     return DataInputStream(InflaterInputStream(compressed.inputStream()).buffered()).use { deltas ->
         buildList<List<Outline>> {
@@ -147,8 +155,8 @@ private fun readPoses(assets: AssetManager, frame: PlaybackFrame): List<List<Out
 }
 
 /** One reusable set of drawing buffers per player, regardless of pose count. */
-internal class MotionDrawing(assets: AssetManager, frames: List<PlaybackFrame>) {
-    private val poses = readPoses(assets, frames.single())
+internal class MotionDrawing(assets: AssetManager, frames: List<PlaybackFrame>, animate: Boolean = true) {
+    private val poses = readPoses(assets, frames.single(), animate)
     private val layers = poses.first().map { PathParser.deepCopyNodes(it.nodes) }
     private val path = Path()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -158,7 +166,7 @@ internal class MotionDrawing(assets: AssetManager, frames: List<PlaybackFrame>) 
         strokeJoin = Paint.Join.ROUND
     }
 
-    fun draw(canvas: Canvas, position: Float, width: Float, height: Float) {
+    fun draw(canvas: Canvas, position: Float, width: Float, height: Float, lightTheme: Boolean = false) {
         val index = position.toInt()
         val from = poses[index]
         val to = poses[(index + 1) % poses.size]
@@ -172,13 +180,38 @@ internal class MotionDrawing(assets: AssetManager, frames: List<PlaybackFrame>) 
             path.rewind()
             PathParser.nodesToPath(layers[i], path)
             if (outline.fill != null) {
-                fill.color = outline.fill
+                fill.color = if (lightTheme) adaptMotionColorForLight(outline.fill) else outline.fill
                 canvas.drawPath(path, fill)
             }
-            stroke.color = outline.stroke
+            stroke.color = if (lightTheme) adaptMotionColorForLight(outline.stroke) else outline.stroke
             stroke.strokeWidth = outline.width
             canvas.drawPath(path, stroke)
         }
         canvas.restoreToCount(save)
     }
 }
+
+/**
+ * Adapts the dark-mode authored motion SVG palette (`#f8f9fc` outline with `#14171c`/`#1e2025`/
+ * `#272b33` fills) to crisp dark-ink-on-chalk rendering in Light theme without collapsing layers.
+ */
+private fun adaptMotionColorForLight(argb: Int): Int = when (argb) {
+    MOTION_STROKE_LIGHT -> LIGHT_INK
+    MOTION_FILL_BODY -> LIGHT_CHALK_FILL
+    MOTION_FILL_GARMENT -> LIGHT_STONE_FILL
+    MOTION_FILL_ACCENT -> LIGHT_SLATE_FILL
+    else -> {
+        val luminance = (0.299 * Color.red(argb) + 0.587 * Color.green(argb) + 0.114 * Color.blue(argb)) / 255.0
+        if (luminance > 0.6) LIGHT_INK else LIGHT_STONE_FILL
+    }
+}
+
+private const val MOTION_STROKE_LIGHT = 0xFFF8F9FC.toInt()
+private const val MOTION_FILL_ACCENT = 0xFF14171C.toInt()
+private const val MOTION_FILL_BODY = 0xFF1E2025.toInt()
+private const val MOTION_FILL_GARMENT = 0xFF272B33.toInt()
+
+private const val LIGHT_INK = 0xFF1B1B1F.toInt()
+private const val LIGHT_CHALK_FILL = 0xFFFFFFFF.toInt()
+private const val LIGHT_STONE_FILL = 0xFFE2E1DE.toInt()
+private const val LIGHT_SLATE_FILL = 0xFFC8C7C3.toInt()

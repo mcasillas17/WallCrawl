@@ -31,7 +31,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextGeometricTransform
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import wallcrawl.elopenmike.com.R
@@ -43,6 +42,7 @@ import wallcrawl.elopenmike.com.core.ui.localization.labelRes
 import wallcrawl.elopenmike.com.core.ui.theme.GraphiteSurface
 import wallcrawl.elopenmike.com.core.ui.theme.SpiderRedDeep
 import wallcrawl.elopenmike.com.core.ui.theme.TextPrimary
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlDisplayFont
 
 @Composable
 internal fun WorkoutPoster(
@@ -72,19 +72,21 @@ internal fun WorkoutPoster(
                 val split = stringResource(title.split.labelRes).uppercase(LocalConfiguration.current.locales[0])
                 val shortScreen = LocalConfiguration.current.screenHeightDp < 680
                 val compact = shortScreen || maxWidth < 280.dp
-                val style = MaterialTheme.typography.headlineLarge.copy(
+                val style = MaterialTheme.typography.displayLarge.copy(
+                    fontFamily = WallCrawlDisplayFont,
                     fontSize = if (compact) 44.sp else 52.sp,
                     lineHeight = if (compact) 42.sp else 50.sp,
                     fontWeight = FontWeight.Black,
                     fontStyle = FontStyle.Italic,
-                    letterSpacing = (-1.8).sp,
-                    textGeometricTransform = TextGeometricTransform(scaleX = 0.82f)
+                    letterSpacing = (-0.5).sp
                 )
                 // Keep each localized title word intact before assigning space to the figure.
                 val words = rememberTextMeasurer().measure(split.replace(' ', '\n'), style)
                 val sideSpace = maxWidth - with(LocalDensity.current) { words.size.width.toDp() } - 8.dp
                 val art: @Composable (Modifier) -> Unit = { modifier ->
-                    if (exerciseId != null && visualProvider != null) ExerciseStill(exerciseId, visualProvider, modifier)
+                    if (exerciseId != null && visualProvider != null) {
+                        ExerciseStill(exerciseId, visualProvider, modifier, onDarkSurface = true)
+                    }
                 }
                 if (sideSpace < 72.dp) {
                     Column(Modifier.fillMaxWidth()) {

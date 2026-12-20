@@ -61,6 +61,7 @@ import wallcrawl.elopenmike.com.core.model.PlateCount
 import wallcrawl.elopenmike.com.core.model.WeightUnit
 import wallcrawl.elopenmike.com.core.model.roundForEditing
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
+import wallcrawl.elopenmike.com.core.ui.theme.tabularNumbers
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -106,7 +107,7 @@ fun PlateCalculatorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        sheetGesturesEnabled = false
+        sheetGesturesEnabled = true
     ) {
         val title = stringResource(R.string.plate_helper_title)
         Column(
@@ -301,7 +302,7 @@ private fun PlateResultCard(
                 }
                 Text(
                     text = summary,
-                    style = MaterialTheme.typography.titleSmall,
+                    style = MaterialTheme.typography.titleSmall.tabularNumbers(),
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -329,7 +330,7 @@ private fun PlateResultCard(
                     }
                     Text(
                         text = plateEntries.joinToString("  ·  "),
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodyMedium.tabularNumbers(),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
@@ -402,7 +403,7 @@ private fun BarbellSleeveDiagram(
             ) {
                 Text(
                     text = LocaleFormatting.formatMeasurement(weight, locale),
-                    style = MaterialTheme.typography.labelSmall,
+                    style = MaterialTheme.typography.labelSmall.tabularNumbers(),
                     fontWeight = FontWeight.Bold,
                     color = contentColor
                 )

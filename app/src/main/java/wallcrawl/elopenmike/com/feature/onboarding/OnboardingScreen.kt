@@ -5,13 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -19,13 +15,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.SelfImprovement
@@ -43,8 +40,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import wallcrawl.elopenmike.com.R
@@ -55,7 +53,7 @@ import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.labelRes
 import wallcrawl.elopenmike.com.core.ui.localization.messageRes
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
+import wallcrawl.elopenmike.com.core.ui.theme.tabularNumbers
 
 private val DAY_OPTIONS = (2..6).toList()
 private val MINUTE_OPTIONS = listOf(20, 30, 45, 60)
@@ -73,7 +71,6 @@ private val FitnessGoal.icon: ImageVector
  * One-screen basic setup: goal, days per week, session length and optional gender (artwork only). Only shown during
  * first-time setup until [OnboardingViewModel.save] persists `onboardingCompleted = true`.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(
     viewModel: OnboardingViewModel,
@@ -127,9 +124,9 @@ fun OnboardingScreen(
         ) {
             Text(
                 text = stringResource(R.string.onboarding_basic_title),
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Black,
-                color = MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { heading() }
             )
 
             SectionLabel(stringResource(R.string.onboarding_basic_goal))
@@ -137,19 +134,13 @@ fun OnboardingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    maxItemsInEachRow = 2
-                ) {
-                    FitnessGoal.entries.forEach { goal ->
-                        GoalTile(
-                            goal = goal,
-                            isSelected = goal in state.goals,
-                            onClick = { viewModel.toggleGoal(goal) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                FitnessGoal.entries.forEach { goal ->
+                    GoalTile(
+                        goal = goal,
+                        isSelected = goal in state.goals,
+                        onClick = { viewModel.toggleGoal(goal) },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
@@ -176,7 +167,7 @@ fun OnboardingScreen(
         if (error != null) {
             Text(
                 text = stringResource(error.messageRes),
-                fontSize = 13.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 8.dp)
             )
@@ -203,9 +194,10 @@ fun OnboardingScreen(
 private fun SectionLabel(text: String) {
     Text(
         text = text,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = 0.8.sp,
+        style = MaterialTheme.typography.labelMedium.copy(
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp
+        ),
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
@@ -217,29 +209,40 @@ private fun GoalTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accent = if (isSelected) CrimsonRedPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+    val colors = MaterialTheme.colorScheme
+    val contentColor = if (isSelected) colors.onPrimaryContainer else colors.onSurface
+    val iconColor = if (isSelected) colors.onPrimaryContainer else colors.onSurfaceVariant
     Surface(
         modifier = modifier
-            .heightIn(min = 88.dp)
+            .heightIn(min = 56.dp)
             .toggleable(value = isSelected, role = Role.Checkbox, onValueChange = { onClick() }),
         shape = RoundedCornerShape(12.dp),
-        color = if (isSelected) CrimsonRedPrimary.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, if (isSelected) CrimsonRedPrimary else MaterialTheme.colorScheme.outline)
+        color = if (isSelected) colors.primaryContainer else colors.surface,
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) colors.primary else colors.outline
+        )
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(goal.icon, contentDescription = null, tint = accent, modifier = Modifier.size(28.dp))
-            Spacer(modifier = Modifier.height(6.dp))
+            Icon(goal.icon, contentDescription = null, tint = iconColor, modifier = Modifier.size(22.dp))
             Text(
                 text = stringResource(goal.labelRes),
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                color = if (isSelected) CrimsonRedPrimary else MaterialTheme.colorScheme.onSurface
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = contentColor,
+                modifier = Modifier.weight(1f)
             )
+            if (isSelected) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    tint = colors.onPrimaryContainer,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
         }
     }
 }
@@ -251,6 +254,7 @@ private fun ChipRow(
     label: (Int) -> String,
     onSelect: (Int) -> Unit
 ) {
+    val colors = MaterialTheme.colorScheme
     Row(
         modifier = Modifier.fillMaxWidth().selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -263,15 +267,14 @@ private fun ChipRow(
                     .heightIn(min = 48.dp)
                     .selectable(selected = isSelected, role = Role.RadioButton) { onSelect(option) },
                 shape = RoundedCornerShape(10.dp),
-                color = if (isSelected) CrimsonRedPrimary else MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, if (isSelected) CrimsonRedPrimary else MaterialTheme.colorScheme.outline)
+                color = if (isSelected) colors.primary else colors.surface,
+                border = BorderStroke(1.dp, if (isSelected) colors.primary else colors.outline)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
                         text = label(option),
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.titleMedium.tabularNumbers().copy(fontWeight = FontWeight.Bold),
+                        color = if (isSelected) colors.onPrimary else colors.onSurface
                     )
                 }
             }

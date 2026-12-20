@@ -19,6 +19,7 @@ import wallcrawl.elopenmike.com.feature.progress.ProgressSection
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,6 +28,9 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.feature.program.*
@@ -97,6 +101,7 @@ import wallcrawl.elopenmike.com.core.model.UserProfile
 import wallcrawl.elopenmike.com.core.model.illustrationVariant
 import wallcrawl.elopenmike.com.core.model.IllustrationVariant
 import wallcrawl.elopenmike.com.core.ui.components.LocalIllustrationVariant
+import wallcrawl.elopenmike.com.core.ui.components.LocalSnackbarHostState
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.rememberExerciseVocabulary
 import wallcrawl.elopenmike.com.core.widget.AppLaunchRequest
@@ -305,48 +310,64 @@ private fun WallCrawlAppContent(
         )
     }
     val libraryLocked = libraryTemplates?.navigationLocked?.collectAsState()?.value == true
+    val snackbarHostState = remember { SnackbarHostState() }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            if (rootScreen != null && rootScreen != Screen.Progress) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (rootScreen == Screen.Today) {
-                        WallCrawlWordmark(fontSize = 16.sp)
-                    } else {
-                        Text(
-                            stringResource(rootScreen.titleRes),
-                            style = MaterialTheme.typography.headlineMedium,
-                            modifier = Modifier.weight(1f).semantics { heading() }
-                        )
-                    }
-                    IconButton(
-                        enabled = !libraryLocked,
-                        onClick = {
-                            if (libraryTemplates?.navigationLocked?.value != true) {
-                                navController.navigate(AppRoutes.PROFILE) { launchSingleTop = true }
-                            }
-                        }
+    CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
+        Scaffold(
+            containerColor = MaterialTheme.colorScheme.background,
+            snackbarHost = {
+                SnackbarHost(hostState = snackbarHostState) { data ->
+                    Snackbar(
+                        snackbarData = data,
+                        containerColor = MaterialTheme.colorScheme.inverseSurface,
+                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                        actionColor = MaterialTheme.colorScheme.inversePrimary
+                    )
+                }
+            },
+            topBar = {
+                if (rootScreen != null && rootScreen != Screen.Progress) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .heightIn(min = 56.dp)
+                            .padding(start = 20.dp, end = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(Icons.Outlined.AccountCircle, stringResource(R.string.guided_profile_settings))
+                        if (rootScreen == Screen.Today) {
+                            WallCrawlWordmark(fontSize = 16.sp)
+                        } else {
+                            Text(
+                                stringResource(rootScreen.titleRes),
+                                style = MaterialTheme.typography.headlineMedium,
+                                modifier = Modifier.weight(1f).semantics { heading() }
+                            )
+                        }
+                        IconButton(
+                            enabled = !libraryLocked,
+                            onClick = {
+                                if (libraryTemplates?.navigationLocked?.value != true) {
+                                    navController.navigate(AppRoutes.PROFILE) { launchSingleTop = true }
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Outlined.AccountCircle, stringResource(R.string.guided_profile_settings))
+                        }
                     }
                 }
+            },
+            bottomBar = {
+                if (rootScreen != null) {
+                    WallCrawlBottomBar(
+                        currentRoute = currentRoute,
+                        enabled = !libraryLocked,
+                        onNavigate = { if (libraryTemplates?.navigationLocked?.value != true) openRoot(it) }
+                    )
+                }
             }
-        },
-        bottomBar = {
-            if (rootScreen != null) {
-                WallCrawlBottomBar(
-                    currentRoute = currentRoute,
-                    enabled = !libraryLocked,
-                    onNavigate = { if (libraryTemplates?.navigationLocked?.value != true) openRoot(it) }
-                )
-            }
-        }
-    ) { innerPadding ->
+        ) { innerPadding ->
         NavHost(
             navController = navController,
             startDestination = startDestination,
@@ -743,6 +764,7 @@ private fun WallCrawlAppContent(
                     onSaved = { navController.popBackStack() }
                 )
             }
+        }
         }
     }
 }

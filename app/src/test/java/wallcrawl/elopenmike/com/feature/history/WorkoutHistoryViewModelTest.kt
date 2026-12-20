@@ -98,27 +98,52 @@ class WorkoutHistoryViewModelTest {
         assertThat(vm.uiState.value).isEqualTo(WorkoutHistoryDetailUiState.Loading)
     }
 
-    @Test fun pagesReplaceRatherThanAppendAndSavedPageSurvivesRecreation() = runTest {
+    @Test fun olderAppendsContinuouslyAndSavedDepthSurvivesRecreation() = runTest {
         val repository = FakeHistoryRepository()
         val saved = SavedStateHandle()
         val vm = WorkoutHistoryListViewModel(repository, saved)
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         runCurrent()
+        val initial = vm.uiState.value as WorkoutHistoryListUiState.Loaded
+        assertThat(initial.sessions.map { it.id }).containsExactly("page-0")
         vm.older()
         runCurrent()
         val older = vm.uiState.value as WorkoutHistoryListUiState.Loaded
         assertThat(older.page).isEqualTo(1)
-        assertThat(older.sessions.map { it.id }).containsExactly("page-1")
+        assertThat(older.isLoadingOlder).isFalse()
+        assertThat(older.sessions.map { it.id }).containsExactly("page-0", "page-1").inOrder()
         assertThat(saved.get<Int>("history_page")).isEqualTo(1)
         val recreated = WorkoutHistoryListViewModel(repository, SavedStateHandle(mapOf("history_page" to 1)))
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { recreated.uiState.collect {} }
         runCurrent()
-        assertThat((recreated.uiState.value as WorkoutHistoryListUiState.Loaded).page).isEqualTo(1)
+        val restored = recreated.uiState.value as WorkoutHistoryListUiState.Loaded
+        assertThat(restored.page).isEqualTo(1)
+        assertThat(restored.sessions.map { it.id }).containsExactly("page-0", "page-1").inOrder()
         recreated.newer()
         runCurrent()
         recreated.newer()
         runCurrent()
-        assertThat((recreated.uiState.value as WorkoutHistoryListUiState.Loaded).page).isEqualTo(0)
+        val newest = recreated.uiState.value as WorkoutHistoryListUiState.Loaded
+        assertThat(newest.page).isEqualTo(0)
+        assertThat(newest.sessions.map { it.id }).containsExactly("page-0")
+    }
+
+    @Test fun loadingOlderPreservesVisibleSessionsUntilNextPageArrives() = runTest {
+        val page1Gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val repository = FakeHistoryRepository().apply { pageGates[1] = page1Gate }
+        val vm = WorkoutHistoryListViewModel(repository, SavedStateHandle())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        runCurrent()
+        vm.older()
+        runCurrent()
+        val loadingNext = vm.uiState.value as WorkoutHistoryListUiState.Loaded
+        assertThat(loadingNext.isLoadingOlder).isTrue()
+        assertThat(loadingNext.sessions.map { it.id }).containsExactly("page-0")
+        page1Gate.complete(Unit)
+        runCurrent()
+        val done = vm.uiState.value as WorkoutHistoryListUiState.Loaded
+        assertThat(done.isLoadingOlder).isFalse()
+        assertThat(done.sessions.map { it.id }).containsExactly("page-0", "page-1").inOrder()
     }
 
     @Test fun listReadErrorClearsRowsAndRetryUsesSamePage() = runTest {
@@ -133,8 +158,9 @@ class WorkoutHistoryViewModelTest {
         repository.failure = false
         vm.retry()
         runCurrent()
-        assertThat((vm.uiState.value as WorkoutHistoryListUiState.Loaded).page).isEqualTo(3)
-        assertThat(repository.pages).containsExactly(3, 3, 3).inOrder()
+        val recovered = vm.uiState.value as WorkoutHistoryListUiState.Loaded
+        assertThat(recovered.page).isEqualTo(3)
+        assertThat(recovered.sessions.map { it.id }).containsExactly("page-0", "page-1", "page-2", "page-3").inOrder()
     }
 
     @Test fun deletionCanLeaveEmptyPageWithWorkingNewerControl() = runTest {
@@ -145,7 +171,7 @@ class WorkoutHistoryViewModelTest {
         assertThat((vm.uiState.value as WorkoutHistoryListUiState.Loaded).sessions).isEmpty()
         vm.older()
         runCurrent()
-        assertThat(repository.pages).containsExactly(2)
+        assertThat((vm.uiState.value as WorkoutHistoryListUiState.Loaded).page).isEqualTo(2)
         vm.newer()
         runCurrent()
         assertThat((vm.uiState.value as WorkoutHistoryListUiState.Loaded).page).isEqualTo(1)
@@ -156,6 +182,7 @@ internal class FakeHistoryRepository : WorkoutHistoryRepository {
     var failure = false
     var detailFailure: Exception? = null
     var emptyPages = false
+    val pageGates = mutableMapOf<Int, kotlinx.coroutines.CompletableDeferred<Unit>>()
     val detailIds = mutableListOf<String>()
     val pages = mutableListOf<Int>()
     val detail = MutableStateFlow<WorkoutHistoryDetail?>(historyDetail())
@@ -167,6 +194,7 @@ internal class FakeHistoryRepository : WorkoutHistoryRepository {
     }
     override fun observeHistory(page: Int): Flow<WorkoutHistoryPage> = flow {
         pages += page
+        pageGates[page]?.await()
         check(!failure) { "Unreadable stored page" }
         val session = historySession()
         val entry = wallcrawl.elopenmike.com.core.model.WorkoutHistoryEntry(

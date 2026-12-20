@@ -28,8 +28,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedLight
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
+import wallcrawl.elopenmike.com.core.ui.theme.tabularNumbers
 
 /**
  * A wizard's top row: back arrow, "n of m" counter and a segmented progress bar.
@@ -75,9 +74,10 @@ fun StepHeader(
                     LocaleFormatting.formatCount(stepNumber, locale),
                     LocaleFormatting.formatCount(totalSteps, locale)
                 ),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.5.sp,
+                style = MaterialTheme.typography.labelMedium.tabularNumbers().copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp
+                ),
                 color = MaterialTheme.colorScheme.onSurface
             )
 
@@ -98,9 +98,9 @@ fun StepHeader(
                         .clip(RoundedCornerShape(2.dp))
                         .background(
                             when {
-                                step == stepNumber -> CrimsonRedPrimary
-                                step < stepNumber -> CrimsonRedLight.copy(alpha = 0.7f)
-                                else -> MaterialTheme.colorScheme.outline
+                                step == stepNumber -> MaterialTheme.colorScheme.primary
+                                step < stepNumber -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                                else -> MaterialTheme.colorScheme.outlineVariant
                             }
                         )
                 )

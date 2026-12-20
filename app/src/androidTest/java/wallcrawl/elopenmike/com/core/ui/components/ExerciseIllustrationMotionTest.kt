@@ -75,6 +75,28 @@ class ExerciseIllustrationMotionTest {
         listOf(first, middle, last).forEach { it.recycle() }
     }
 
+    @Test fun lightAndDarkThumbnailsMatchTheFirstPoseWithoutDecodingTheSequence() = runBlocking {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WallCrawlApplication
+        val provider = app.container.exerciseVisualProvider
+        val id = "bodyweight-squat"
+        assertThat(app.container.exerciseCatalog.getExerciseById(id)).isNotNull()
+        val frames = provider.playbackFor(provider.framesFor(id, IllustrationVariant.FEMALE))
+        val thumbnail = MotionDrawing(app.assets, frames, animate = false)
+        val full = MotionDrawing(app.assets, frames)
+        fun render(drawing: MotionDrawing, light: Boolean) =
+            Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888).also {
+                drawing.draw(Canvas(it), 0f, 160f, 160f, lightTheme = light)
+            }
+        val dark = render(thumbnail, false)
+        val light = render(thumbnail, true)
+        val firstDark = render(full, false)
+        val firstLight = render(full, true)
+        assertThat(dark.sameAs(firstDark)).isTrue()
+        assertThat(light.sameAs(firstLight)).isTrue()
+        assertThat(dark.sameAs(light)).isFalse()
+        listOf(dark, light, firstDark, firstLight).forEach { it.recycle() }
+    }
+
     @Test fun heldPoseKeepsItsLocalizedFrameLabelWithoutCycling() {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WallCrawlApplication
         val exercise = runBlocking {

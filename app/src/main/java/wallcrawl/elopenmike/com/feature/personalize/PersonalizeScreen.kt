@@ -1,16 +1,13 @@
 package wallcrawl.elopenmike.com.feature.personalize
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,39 +16,49 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import wallcrawl.elopenmike.com.R
@@ -70,9 +77,8 @@ import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.labelRes
 import wallcrawl.elopenmike.com.core.ui.localization.messageRes
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedLight
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
-import wallcrawl.elopenmike.com.core.ui.theme.TextWhite
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
+import wallcrawl.elopenmike.com.feature.welcome.isReducedMotion
 
 /**
  * Three-step personalization: equipment, experience and movement, then conditions.
@@ -86,6 +92,8 @@ fun PersonalizeScreen(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val reducedMotion = remember(context) { isReducedMotion(context) }
 
     BackHandler { if (!state.isSaving && !viewModel.previousStep()) onClose() }
 
@@ -128,7 +136,9 @@ fun PersonalizeScreen(
                 } else AnimatedContent(
                     targetState = state.currentStep,
                     transitionSpec = {
-                        if (targetState.ordinal > initialState.ordinal) {
+                        if (reducedMotion) {
+                            fadeIn().togetherWith(fadeOut())
+                        } else if (targetState.ordinal > initialState.ordinal) {
                             (slideInHorizontally { width -> width } + fadeIn()).togetherWith(
                                 slideOutHorizontally { width -> -width } + fadeOut()
                             )
@@ -148,9 +158,9 @@ fun PersonalizeScreen(
                     ) {
                         Text(
                             text = stringResource(step.titleRes),
-                            fontSize = 24.sp,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.onSurface
+                            style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Black),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.semantics { heading() }
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
@@ -243,37 +253,41 @@ private fun EquipmentStep(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Box(
+                OutlinedButton(
+                    onClick = { viewModel.resetEquipmentToBodyweight() },
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
-                        .clickable { viewModel.resetEquipmentToBodyweight() }
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
+                        .heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Text(
                         stringResource(R.string.onboarding_equipment_bodyweight_only),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.onSurface
                     )
                 }
-                Box(
+                OutlinedButton(
+                    onClick = { viewModel.selectFullGymEquipment() },
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(8.dp))
-                        .clickable { viewModel.selectFullGymEquipment() }
-                        .padding(vertical = 10.dp),
-                    contentAlignment = Alignment.Center
+                        .heightIn(min = 48.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.secondary
+                    ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Text(
                         stringResource(R.string.onboarding_equipment_full_gym),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
@@ -377,14 +391,22 @@ private fun SafetyStep(
             )
             Spacer(modifier = Modifier.height(14.dp))
 
+            val extendedColors = WallCrawlTheme.extendedColors
             val hasNoConstraints = state.constraints.isEmpty()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(min = 56.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(if (hasNoConstraints) Color(0x2210B981) else MaterialTheme.colorScheme.surface)
-                    .border(1.dp, if (hasNoConstraints) Color(0xFF10B981) else MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp))
-                    .clickable { viewModel.clearConstraints() }
+                    .background(
+                        if (hasNoConstraints) extendedColors.successContainer else MaterialTheme.colorScheme.surface
+                    )
+                    .border(
+                        1.dp,
+                        if (hasNoConstraints) extendedColors.success else MaterialTheme.colorScheme.outline,
+                        RoundedCornerShape(10.dp)
+                    )
+                    .clickable(role = Role.Button) { viewModel.clearConstraints() }
                     .padding(12.dp)
             ) {
                 Row(
@@ -397,19 +419,19 @@ private fun SafetyStep(
                             text = stringResource(R.string.onboarding_safety_none_title),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = if (hasNoConstraints) extendedColors.onSuccessContainer else MaterialTheme.colorScheme.onSurface
                         )
                         Text(
                             text = stringResource(R.string.onboarding_safety_none_subtitle),
                             fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (hasNoConstraints) extendedColors.onSuccessContainer else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     if (hasNoConstraints) {
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = null,
-                            tint = Color(0xFF10B981),
+                            tint = extendedColors.success,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -441,20 +463,20 @@ private fun SafetyStep(
                                 text = stringResource(constraint.labelRes),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isSelected) TextWhite else MaterialTheme.colorScheme.onSurface
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
                             )
                         },
                         colors = FilterChipDefaults.filterChipColors(
                             containerColor = MaterialTheme.colorScheme.surface,
-                            selectedContainerColor = CrimsonRedPrimary,
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
                             labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            selectedLabelColor = TextWhite
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         border = FilterChipDefaults.filterChipBorder(
                             enabled = true,
                             selected = isSelected,
                             borderColor = MaterialTheme.colorScheme.outline,
-                            selectedBorderColor = CrimsonRedPrimary
+                            selectedBorderColor = MaterialTheme.colorScheme.primary
                         )
                     )
                 }
@@ -535,7 +557,11 @@ private fun ExperienceStep(
                 Text(
                     text = stringResource(BreakDurationHelper.guidanceFor(state.returningAfterBreakWeeks).messageRes),
                     fontSize = 12.sp,
-                    color = if (state.returningAfterBreakWeeks >= 52) CrimsonRedLight else MaterialTheme.colorScheme.secondary,
+                    color = if (state.returningAfterBreakWeeks >= 52) {
+                        WallCrawlTheme.extendedColors.accentText
+                    } else {
+                        MaterialTheme.colorScheme.secondary
+                    },
                     fontWeight = FontWeight.Medium
                 )
             }

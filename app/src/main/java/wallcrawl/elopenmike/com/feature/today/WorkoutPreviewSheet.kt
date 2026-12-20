@@ -1,11 +1,14 @@
 package wallcrawl.elopenmike.com.feature.today
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -28,11 +31,15 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -44,13 +51,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.exercise.visual.ExerciseVisualProvider
 import wallcrawl.elopenmike.com.core.model.PlannedExercise
 import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
+import wallcrawl.elopenmike.com.core.model.SessionConditionContext
 import wallcrawl.elopenmike.com.core.model.WeightUnit
+import wallcrawl.elopenmike.com.core.ui.components.ConditionExecution
 import wallcrawl.elopenmike.com.core.ui.components.ExerciseStill
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
@@ -58,6 +68,7 @@ import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.generatedWorkoutTitle
 import wallcrawl.elopenmike.com.core.ui.localization.progressionNotice
+import wallcrawl.elopenmike.com.core.ui.theme.GraphiteSurface
 import wallcrawl.elopenmike.com.core.ui.theme.GraphiteSurfaceElevated
 import wallcrawl.elopenmike.com.feature.workout.SaveRoutineState
 
@@ -110,14 +121,22 @@ internal fun WorkoutPreviewSheet(
         R.string.workout_cooldown to rows.filter { it.exercise.prescription.purpose == PrescriptionPurpose.COOLDOWN }
     ).filter { it.second.isNotEmpty() }
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
+    val overscrollConnection = rememberConsumeUpwardOverscrollConnection()
 
-    // No drag gestures: Material's sheet stretches when pulled up past its open position, so
-    // trying to scroll a list that already fits made the whole sheet jump on every swipe.
-    // Close, Back and the scrim still dismiss it.
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        sheetGesturesEnabled = false) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetGesturesEnabled = true,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
         val pane = stringResource(R.string.guided_train_preview)
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().semantics { paneTitle = pane }) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .testTag("workout-preview-sheet")
+                .semantics { paneTitle = pane }
+        ) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Text(generatedWorkoutTitle(workout.title), style = MaterialTheme.typography.headlineSmall,
@@ -147,22 +166,39 @@ internal fun WorkoutPreviewSheet(
                     modifier = Modifier.size(18.dp))
                 Column { note.forEach { Text(it, style = MaterialTheme.typography.bodySmall) } }
             }
-            LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth(),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 8.dp)) {
-                sections.forEach { (title, sectionRows) ->
-                    item(key = "section-$title") {
-                        Text(stringResource(title).uppercase(locale), style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() })
-                    }
-                    items(sectionRows, key = { it.exercise.exerciseId + it.exercise.prescription.purpose }) { row ->
-                        val id = row.exercise.exerciseId
-                        // Generated notes are the catalog's English text; show the reader's language.
-                        val description = vocabulary.coachingSummary(id) ?: row.exercise.notes.takeIf(String::isNotBlank)
-                        val open = expanded[id] == true
-                        PreviewExerciseRow(row, state.prescriptionUnit, visualProvider, description, open,
-                            effort = row.effort?.takeIf { it != sharedEffort },
-                            notice = row.notice?.takeIf { it != sharedNotice }) { expanded[id] = !open }
+            Box(
+                Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .nestedScroll(overscrollConnection)
+            ) {
+                LazyColumn(
+                    Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp)
+                ) {
+                    sections.forEach { (title, sectionRows) ->
+                        item(key = "section-$title") {
+                            Text(stringResource(title).uppercase(locale), style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() })
+                        }
+                        items(sectionRows, key = { it.exercise.exerciseId + it.exercise.prescription.purpose }) { row ->
+                            val id = row.exercise.exerciseId
+                            // Generated notes are the catalog's English text; show the reader's language.
+                            val description = vocabulary.coachingSummary(id) ?: row.exercise.notes.takeIf(String::isNotBlank)
+                            val open = expanded[id] == true
+                            PreviewExerciseRow(
+                                row = row,
+                                unit = state.prescriptionUnit,
+                                visualProvider = visualProvider,
+                                conditionContext = state.conditionContext,
+                                description = description,
+                                open = open,
+                                effort = row.effort?.takeIf { it != sharedEffort },
+                                notice = row.notice?.takeIf { it != sharedNotice },
+                                onToggle = { expanded[id] = !open }
+                            )
+                        }
                     }
                 }
             }
@@ -220,6 +256,7 @@ private fun PreviewExerciseRow(
     row: PreviewRow,
     unit: WeightUnit,
     visualProvider: ExerciseVisualProvider?,
+    conditionContext: SessionConditionContext?,
     description: String?,
     open: Boolean,
     effort: String?,
@@ -235,12 +272,48 @@ private fun PreviewExerciseRow(
         stringResource(R.string.editor_summary_rest, time)
     }
     val dose = listOfNotNull(prescriptionSetsText(target), rest).joinToString(stringResource(R.string.detail_separator))
-    val toggle = if (description != null) Modifier.clickable(role = Role.Button, onClick = onToggle) else Modifier
-    Row(Modifier.fillMaxWidth().then(toggle).heightIn(min = 56.dp).padding(vertical = 8.dp).animateContentSize(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        // The illustrations are drawn light-on-dark, as on the Train poster, in either theme.
-        Box(Modifier.size(56.dp).background(GraphiteSurfaceElevated, RoundedCornerShape(12.dp))
-            .clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+    val expandState = stringResource(
+        if (open) R.string.guided_train_state_expanded else R.string.guided_train_state_collapsed
+    )
+    val toggle = if (description != null) {
+        Modifier
+            .clickable(role = Role.Button, onClick = onToggle)
+            .semantics { stateDescription = expandState }
+    } else {
+        Modifier
+    }
+    val hasConditionNotes = target.purpose == PrescriptionPurpose.SUPPORTIVE ||
+        conditionContext?.appliedRules?.any {
+            it.exerciseIdentity.exerciseId == row.exercise.exerciseId
+        } == true
+    val thumbnailShape = RoundedCornerShape(12.dp)
+    val thumbnailModifier = Modifier
+        .size(56.dp)
+        .clip(thumbnailShape)
+        .then(
+            if (visualProvider != null) {
+                // Illustrations are drawn light-on-dark, so keep a matted dark studio plate in both themes.
+                Modifier.background(
+                    brush = Brush.verticalGradient(listOf(GraphiteSurfaceElevated, GraphiteSurface)),
+                    shape = thumbnailShape
+                )
+            } else {
+                Modifier.background(MaterialTheme.colorScheme.surfaceVariant, thumbnailShape)
+            }
+        )
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, thumbnailShape)
+        .clearAndSetSemantics { }
+
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .then(toggle)
+            .heightIn(min = 56.dp)
+            .padding(vertical = 8.dp)
+            .animateContentSize(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(thumbnailModifier, contentAlignment = Alignment.Center) {
             if (visualProvider != null) ExerciseStill(row.exercise.exerciseId, visualProvider, Modifier.size(48.dp))
         }
         Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -259,11 +332,28 @@ private fun PreviewExerciseRow(
             ).forEach {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            if (hasConditionNotes) {
+                Column(
+                    modifier = Modifier.padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    ConditionExecution(conditionContext, row.exercise.exerciseId, target.purpose)
+                }
+            }
             if (open && description != null) Text(description, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
         }
-        if (description != null) Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp).rotate(if (open) 180f else 0f))
+        if (description != null) {
+            val chevronRotation by animateFloatAsState(
+                targetValue = if (open) 180f else 0f,
+                label = "preview-chevron"
+            )
+            Icon(
+                Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp).rotate(chevronRotation)
+            )
+        }
     }
 }
