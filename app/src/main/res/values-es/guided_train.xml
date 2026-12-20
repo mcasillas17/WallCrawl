@@ -22,4 +22,11 @@
     <string name="guided_progress_train">Ir a Entrenar</string>
     <string name="guided_train_no_active_program">No hay ninguna sesión de programa activa para iniciar. Gestiona tu programa o cambia el origen del entrenamiento.</string>
     <string name="guided_train_unreadable_restrictions">No se pudieron leer algunas restricciones de movimiento guardadas. La planificación automática está en pausa.</string>
+    <string name="guided_train_condition_adapted">Apoyo para condiciones activo</string>
+    <string name="guided_train_weekly_progress_bar">Progreso semanal: %1$s de %2$s entrenamientos</string>
+    <string name="guided_train_source_no_program">Inicia un programa desde Entrenar para habilitar las sesiones de programa.</string>
+    <string name="guided_train_adjust_equipment_immediate">Cambia tu gimnasio guardado de inmediato y actualiza las divisiones disponibles.</string>
+    <string name="guided_train_adjust_today_only">Solo para hoy</string>
+    <string name="guided_train_state_expanded">Expandido</string>
+    <string name="guided_train_state_collapsed">Contraído</string>
 </resources>

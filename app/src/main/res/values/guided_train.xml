@@ -22,4 +22,11 @@
     <string name="guided_progress_train">Go to Train</string>
     <string name="guided_train_no_active_program">There is no active program session to start. Manage your program or change your workout source.</string>
     <string name="guided_train_unreadable_restrictions">Some stored movement restrictions could not be read. Automatic workout planning is paused.</string>
+    <string name="guided_train_condition_adapted">Condition support active</string>
+    <string name="guided_train_weekly_progress_bar">Weekly progress: %1$s of %2$s workouts</string>
+    <string name="guided_train_source_no_program">Start a program from Train to unlock program sessions.</string>
+    <string name="guided_train_adjust_equipment_immediate">Switches your saved gym right away and updates available splits.</string>
+    <string name="guided_train_adjust_today_only">Today only</string>
+    <string name="guided_train_state_expanded">Expanded</string>
+    <string name="guided_train_state_collapsed">Collapsed</string>
 </resources>
