@@ -433,15 +433,6 @@ fun WorkoutHistoryDetailScreen(
                 }
 
                 is WorkoutHistoryDetailUiState.Loaded -> {
-                    item(key = "session-hero") {
-                        SessionSummaryHeroCard(
-                            detail = state.detail,
-                            saveRoutineState = saveRoutineState,
-                            onSaveAsRoutine = onSaveAsRoutine,
-                            onOpenSavedRoutine = onOpenSavedRoutine
-                        )
-                    }
-
                     state.detail.programAssociation?.let { association ->
                         item(key = "program-association") {
                             WallCrawlCard(
@@ -451,6 +442,15 @@ fun WorkoutHistoryDetailScreen(
                                 wallcrawl.elopenmike.com.feature.program.ProgramAssociationText(association)
                             }
                         }
+                    }
+
+                    item(key = "session-hero") {
+                        SessionSummaryHeroCard(
+                            detail = state.detail,
+                            saveRoutineState = saveRoutineState,
+                            onSaveAsRoutine = onSaveAsRoutine,
+                            onOpenSavedRoutine = onOpenSavedRoutine
+                        )
                     }
 
                     state.detail.session.conditionContext?.let { context ->
@@ -1133,7 +1133,10 @@ private fun CompactSetRow(
                 color = MaterialTheme.colorScheme.onSurface
             )
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.history_performed),
                     style = MaterialTheme.typography.labelMedium,
@@ -1157,7 +1160,10 @@ private fun CompactSetRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.semantics(mergeDescendants = true) {},
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 Text(
                     text = stringResource(R.string.history_planned),
                     style = MaterialTheme.typography.labelMedium,
