@@ -167,7 +167,8 @@ internal data class PlannerFixtureInputSnapshot(
     /** Condition planning results own immutable collections. */
     val conditionPlanning: ConditionPlanningResult,
     val conditionHistory: ConditionHistory?,
-    val conditionSupport: wallcrawl.elopenmike.com.core.model.ConditionSupportCatalog?
+    val conditionSupport: wallcrawl.elopenmike.com.core.model.ConditionSupportCatalog?,
+    val sessionOverrides: wallcrawl.elopenmike.com.core.model.TodaySessionOverrides
 )
 
 /**
@@ -345,7 +346,8 @@ private fun WorkoutGenerationContext.snapshot(): PlannerFixtureInputSnapshot =
         programInput = programInput?.deepCopy(),
         conditionPlanning = conditionPlanning,
         conditionHistory = conditionHistory,
-        conditionSupport = conditionSupport
+        conditionSupport = conditionSupport,
+        sessionOverrides = sessionOverrides
     )
 
 private fun ProgramPlanningInput.deepCopy(): ProgramPlanningInput = copy(
@@ -371,7 +373,13 @@ private fun UserProfile.deepCopy(): UserProfile = copy(
     musclePriorities = LinkedHashMap(musclePriorities),
     excludedExerciseIds = excludedExerciseIds.toList(),
     trainingConstraints = trainingConstraints.toSet(),
-    confirmedStartingLoads = LinkedHashMap(confirmedStartingLoads)
+    confirmedStartingLoads = LinkedHashMap(confirmedStartingLoads),
+    equipmentProfiles = equipmentProfiles.map { saved ->
+        saved.copy(
+            equipment = saved.equipment.toList(),
+            dumbbellRack = saved.dumbbellRack?.copy(weights = saved.dumbbellRack.weights.toList())
+        )
+    }
     // `movementCapabilities` is carried across as-is: `MovementCapabilities` has a private
     // constructor and its only factory wraps a freshly built map in `unmodifiableMap`, so
     // every reachable instance is deeply immutable — the same reason `capabilityEvidence` is

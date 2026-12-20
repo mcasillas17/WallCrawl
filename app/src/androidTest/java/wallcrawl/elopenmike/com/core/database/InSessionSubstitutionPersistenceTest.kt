@@ -26,6 +26,7 @@ import wallcrawl.elopenmike.com.core.ai.WorkoutHistoryAnalyzer
 import wallcrawl.elopenmike.com.core.backup.ArchiveRejection
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveCodec
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveException
+import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveFormat
 import wallcrawl.elopenmike.com.core.database.repository.OfflineLocalDataBackupRepository
 import wallcrawl.elopenmike.com.core.database.repository.OfflineUserProfileRepository
 import wallcrawl.elopenmike.com.core.database.repository.OfflineWeeklyDoseLedgerRepository
@@ -221,10 +222,10 @@ class InSessionSubstitutionPersistenceTest {
         )
         assertThat(ledger.directPrimarySets["Biceps"]).isEqualTo(2)
 
-        // Archive v12 export -> deleteAll -> restore preserves substitution provenance losslessly.
+        // Current archive export -> deleteAll -> restore preserves substitution provenance losslessly.
         val bytes = ByteArrayOutputStream().also { out -> backupRepo.exportTo { out } }.toByteArray()
         val exported = LocalDataArchiveCodec.read(bytes.inputStream())
-        assertThat(exported.metadata.archiveVersion).isEqualTo(12)
+        assertThat(exported.metadata.archiveVersion).isEqualTo(LocalDataArchiveFormat.ARCHIVE_VERSION)
         // Refuses writing substitution data to archive version 11.
         assertThrows(IllegalArgumentException::class.java) {
             LocalDataArchiveCodec.write(
@@ -232,7 +233,10 @@ class InSessionSubstitutionPersistenceTest {
             ) { ByteArrayOutputStream() }
         }
         // Rejects "substitution" field inside an archive claiming version 11.
-        val downgraded = bytes.decodeToString().replace("\"archiveVersion\":12", "\"archiveVersion\":11")
+        val downgraded = bytes.decodeToString().replace(
+            "\"archiveVersion\":${LocalDataArchiveFormat.ARCHIVE_VERSION}",
+            "\"archiveVersion\":11"
+        )
         val rejection = assertThrows(LocalDataArchiveException::class.java) {
             LocalDataArchiveCodec.read(downgraded.byteInputStream())
         }

@@ -8,7 +8,9 @@ import wallcrawl.elopenmike.com.core.model.WorkoutSession
 import wallcrawl.elopenmike.com.core.model.DeloadChoice
 import wallcrawl.elopenmike.com.core.model.DeloadOffer
 import wallcrawl.elopenmike.com.core.model.DeloadPreferences
+import wallcrawl.elopenmike.com.core.model.TodaySessionOverrides
 import wallcrawl.elopenmike.com.core.model.WeightUnit
+import wallcrawl.elopenmike.com.core.model.WorkoutSplit
 
 /**
  * Why Today has nothing to show.
@@ -52,7 +54,8 @@ enum class TodayError(@StringRes val messageRes: Int) {
     REVIEWED_CAPABILITIES_REMOVED_ALL(R.string.today_error_reviewed_capabilities),
     REVIEWED_CONSTRAINTS_REMOVED_ALL(R.string.today_error_reviewed_constraints),
     REVIEWED_CALIBRATION_REMOVED_ALL(R.string.today_error_reviewed_calibration),
-    REVIEWED_NONE_ELIGIBLE(R.string.today_error_reviewed_none_eligible)
+    REVIEWED_NONE_ELIGIBLE(R.string.today_error_reviewed_none_eligible),
+    EQUIPMENT_PROFILE_SWITCH_FAILED(R.string.today_error_equipment_profile_switch_failed)
 }
 
 /** Durable decision plus transient write feedback; displaying an offer never accepts it. */
@@ -83,7 +86,12 @@ sealed interface TodayUiState {
         val programSession: wallcrawl.elopenmike.com.core.model.ProgramSessionSnapshot? = null,
         val isStarting: Boolean = false,
         val showPersonalizeCard: Boolean = false,
-        val showStarterSafetyLine: Boolean = false
+        val showStarterSafetyLine: Boolean = false,
+        val sessionOverrides: TodaySessionOverrides = TodaySessionOverrides.NONE,
+        val appliedOverrides: TodaySessionOverrides = TodaySessionOverrides.NONE,
+        val fillableSplits: List<WorkoutSplit> = emptyList(),
+        val isSwitchingEquipmentProfile: Boolean = false,
+        val equipmentProfileError: TodayError? = null
     ) : TodayUiState
 
     /**
@@ -96,6 +104,10 @@ sealed interface TodayUiState {
         val activeSession: WorkoutSession? = null,
         val deload: TodayDeloadState? = null,
         val conditionRefusal: wallcrawl.elopenmike.com.core.model.ConditionStartRefused? = null,
-        val isBusy: Boolean = false
+        val isBusy: Boolean = false,
+        val userProfile: UserProfile? = null,
+        val sessionOverrides: TodaySessionOverrides = TodaySessionOverrides.NONE,
+        val fillableSplits: List<WorkoutSplit> = emptyList(),
+        val equipmentProfileError: TodayError? = null
     ) : TodayUiState
 }

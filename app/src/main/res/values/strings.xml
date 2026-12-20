@@ -1309,4 +1309,50 @@
     <string name="warmup_ramp_preview_row">W%1$s · %2$s %3$s × %4$s</string>
     <string name="warmup_set_short">W%1$s</string>
     <string name="warmup_set_accessibility">Warm-up %1$s</string>
+
+    <!-- Multi-gym equipment profiles & Today session overrides -->
+    <string name="equipment_profiles_title">Equipment profiles</string>
+    <string name="equipment_profiles_hint">Save named setups with their own dumbbell rack so you can switch locations without editing your profile each time.</string>
+    <string name="equipment_profiles_add">Add profile</string>
+    <string name="equipment_profiles_save_current">Save current setup</string>
+    <string name="equipment_profiles_new_title">New equipment profile</string>
+    <string name="equipment_profiles_edit_title">Edit equipment profile</string>
+    <string name="equipment_profiles_name_label">Profile name</string>
+    <string name="equipment_profiles_name_placeholder">e.g. Home Gym</string>
+    <string name="equipment_profiles_active">Active</string>
+    <string name="equipment_profiles_use">Use</string>
+    <string name="equipment_profiles_edit">Edit</string>
+    <string name="equipment_profiles_delete">Delete</string>
+    <string name="equipment_profiles_delete_confirm_title">Delete %1$s?</string>
+    <string name="equipment_profiles_delete_confirm_body">This removes the saved profile. Your current equipment selection stays as it is.</string>
+    <string name="equipment_profiles_editing_active">Editing active profile: %1$s</string>
+    <string name="equipment_profiles_quick_presets">Quick presets</string>
+    <string name="equipment_profile_preset_home">Home Gym</string>
+    <string name="equipment_profile_preset_commercial">Commercial Gym</string>
+    <string name="equipment_profile_preset_travel">Travel (Bodyweight)</string>
+    <string name="equipment_profiles_error_name_required">Enter a name for this equipment profile.</string>
+    <string name="equipment_profiles_error_equipment_required">Select at least one equipment item.</string>
+    <string name="equipment_profiles_error_limit">You can save up to %1$s equipment profiles.</string>
+    <string name="equipment_profiles_error_save">Could not save the equipment profile. Try again.</string>
+    <string name="equipment_profiles_error_switch">Could not switch equipment profiles. Try again.</string>
+    <string name="equipment_profiles_error_delete">Could not delete the equipment profile. Try again.</string>
+
+    <string name="today_adjust_title">Adjust today</string>
+    <string name="today_adjust_subtitle">Changes apply to this session only. Your saved profile stays unchanged.</string>
+    <string name="today_adjust_equipment_profile">Equipment profile</string>
+    <string name="today_adjust_equipment_profile_hint">Switching a profile updates your active gym setup and available splits.</string>
+    <string name="today_adjust_duration">Session duration</string>
+    <string name="today_adjust_duration_default">Default (%1$s min)</string>
+    <string name="today_adjust_split">Target split</string>
+    <string name="today_adjust_split_auto">Automatic</string>
+    <string name="today_adjust_split_hint">Only splits fillable with your current equipment and settings are shown.</string>
+    <string name="today_adjust_phases">Include warm-up &amp; cooldown</string>
+    <string name="today_adjust_phases_hint">Short warm-up and cooldown movements around your working sets.</string>
+    <string name="today_adjust_phases_condition_note">General warm-up and cooldown movements are not used while condition guidance is active.</string>
+    <string name="today_adjust_no_phases">No warm-up/cooldown</string>
+    <string name="today_adjust_apply">Apply for today</string>
+    <string name="today_adjust_reset">Reset to defaults</string>
+    <string name="today_adjust_reset_short">Reset</string>
+    <string name="today_adjust_active_banner">Adjusted for today: %1$s</string>
+    <string name="today_error_equipment_profile_switch_failed">Could not switch equipment profiles. Try again.</string>
 </resources>

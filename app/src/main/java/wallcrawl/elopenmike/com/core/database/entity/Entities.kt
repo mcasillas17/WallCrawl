@@ -60,7 +60,10 @@ data class UserProfileEntity(
     val activeConditionsJson: String = "[]",
     @ColumnInfo(defaultValue = "''")
     val reportedConditionsJson: String = "",
-    val dumbbellRackJson: String? = null
+    val dumbbellRackJson: String? = null,
+    @ColumnInfo(defaultValue = "'[]'")
+    val equipmentProfilesJson: String = "[]",
+    val activeEquipmentProfileId: String? = null
 )
 
 @Entity(

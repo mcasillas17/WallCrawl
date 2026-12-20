@@ -9,6 +9,7 @@ import wallcrawl.elopenmike.com.core.model.ConditionSchedule
 import wallcrawl.elopenmike.com.core.model.ConditionPlanningResult
 import wallcrawl.elopenmike.com.core.model.conditionDigest
 import wallcrawl.elopenmike.com.core.model.ExerciseType
+import wallcrawl.elopenmike.com.core.model.SESSION_OVERRIDE_POLICY_VERSION
 import wallcrawl.elopenmike.com.core.model.SessionProgramConstraints
 import wallcrawl.elopenmike.com.core.model.WorkoutGenerationContext
 import wallcrawl.elopenmike.com.core.model.ProgressionDecision
@@ -76,6 +77,7 @@ object RecommendationContextIdentity {
             line("completedWorkouts", context.completedWorkoutCount.toString()),
             line("profileFrequency", context.userProfile.daysPerWeek.toString()),
             line("trainingFrequency", context.trainingFrequencyDaysPerWeek.toString()),
+            line("durationBudget", context.effectiveWorkoutDurationMinutes.toString()),
             line("loadUnit", context.preferredUnits.name),
             line("catalog", context.catalogVersion ?: "none"),
             line("reviewPolicy", context.reviewPolicyVersion.toString()),
@@ -188,9 +190,18 @@ object RecommendationContextIdentity {
             }
         }
 
-        if (context.phaseExercises.isNotEmpty()) {
+        if (!context.sessionOverrides.isDefault) {
+            lines += line(
+                "sessionOverrides",
+                SESSION_OVERRIDE_POLICY_VERSION,
+                context.sessionOverrides.durationMinutes?.toString() ?: "default",
+                context.sessionOverrides.targetSplit?.name ?: "auto",
+                context.sessionOverrides.includePhases?.toString() ?: "default"
+            )
+        }
+        if (context.phaseExercises.isNotEmpty() && context.sessionOverrides.effectiveIncludePhases) {
             val eligiblePhases = context.phaseExercises.filter { WorkoutPhasePolicy.eligible(it, context.userProfile) }
-            lines += line("workoutPhases", WorkoutPhasePolicy.VERSION, context.preferredWorkoutDurationMinutes.toString(),
+            lines += line("workoutPhases", WorkoutPhasePolicy.VERSION, context.effectiveWorkoutDurationMinutes.toString(),
                 context.fitnessGoals.ifEmpty { setOf(context.fitnessGoal) }.map { it.name }.sorted().joinToString(","))
             for (exercise in eligiblePhases.sortedBy { it.id }) {
                 lines += line("phaseCandidate", exercise.id, exercise.type.name,
@@ -211,7 +222,7 @@ object RecommendationContextIdentity {
         "candidateContent" to (context.conditionPlanning as? ConditionPlanningResult.Ready)?.let { ready ->
             context.allowedExercises.filter { it.id in ready.ordinaryRules }.map { listOf(it.id, ConditionExerciseIdentity.contentSha256(it)) }
         },
-        "durationBudget" to context.preferredWorkoutDurationMinutes.takeIf { context.conditionPlanning is ConditionPlanningResult.Ready },
+        "durationBudget" to context.effectiveWorkoutDurationMinutes.takeIf { context.conditionPlanning is ConditionPlanningResult.Ready },
         "history" to context.conditionHistory?.let { history -> listOf(
             history.sourceDigest, history.zoneId.id,
             Instant.ofEpochMilli(history.asOfTimestamp).atZone(history.zoneId).toLocalDate().toEpochDay(),

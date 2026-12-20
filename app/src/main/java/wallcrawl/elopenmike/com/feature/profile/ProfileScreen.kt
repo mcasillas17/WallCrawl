@@ -64,12 +64,14 @@ fun ProfileScreen(
     val state by viewModel.uiState.collectAsState()
     val conditions by viewModel.conditions.collectAsState()
     val rackEditor by viewModel.dumbbellRackEditor.collectAsState()
+    val equipmentProfileEditor by viewModel.equipmentProfileEditor.collectAsState()
     var group by rememberSaveable { mutableStateOf<SettingsGroup?>(null) }
     val profileState = state as? ProfileUiState.Success
-    val saving = conditions.saving || profileState?.isSaving == true || rackEditor.saving
+    val saving = conditions.saving || profileState?.isSaving == true || rackEditor.saving || equipmentProfileEditor.saving
     val back = {
         if (!saving) {
             when {
+                equipmentProfileEditor.isOpen -> viewModel.cancelEquipmentProfileEditing()
                 rackEditor.weights != null -> viewModel.cancelDumbbellRackEditing()
                 conditions.draft != null -> viewModel.cancelConditionEditing()
                 profileState?.movementCapabilityDraft != null -> viewModel.cancelMovementCapabilityEditing()
@@ -150,9 +152,12 @@ private fun groupSummary(group: SettingsGroup, profile: UserProfile): String {
             pluralStringResource(R.plurals.count_days_per_week, profile.daysPerWeek, count(profile.daysPerWeek)),
             stringResource(R.string.profile_duration_value, count(profile.preferredDurationMinutes))
         ).joinToString(separator)
-        SettingsGroup.EQUIPMENT -> if (profile.availableEquipment.size in 1..2) {
-            LocalExerciseVocabulary.current.equipment(profile.availableEquipment).joinToString(separator)
-        } else pluralStringResource(R.plurals.count_equipment_available, profile.availableEquipment.size, count(profile.availableEquipment.size))
+        SettingsGroup.EQUIPMENT -> {
+            val base = if (profile.availableEquipment.size in 1..2) {
+                LocalExerciseVocabulary.current.equipment(profile.availableEquipment).joinToString(separator)
+            } else pluralStringResource(R.plurals.count_equipment_available, profile.availableEquipment.size, count(profile.availableEquipment.size))
+            profile.activeEquipmentProfile?.let { active -> "${active.name}$separator$base" } ?: base
+        }
         SettingsGroup.MOVEMENT -> {
             val limits = profile.movementCapabilities.values.values.count { it == CapabilityLevel.AVOID || it == CapabilityLevel.LIMITED } +
                 profile.trainingConstraints.size
@@ -238,6 +243,21 @@ private fun SettingsDetail(
                 }
             }
             SettingsGroup.EQUIPMENT -> {
+                item {
+                    EquipmentProfilesSection(viewModel, profile, state.availableEquipmentOptions)
+                }
+                item {
+                    HorizontalDivider()
+                }
+                profile.activeEquipmentProfile?.let { active ->
+                    item {
+                        Text(
+                            text = stringResource(R.string.equipment_profiles_editing_active, active.name),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
                 item {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         state.availableEquipmentOptions.filterNot { it in StandardEquipment.BAND_SETUPS }.forEach { equipment ->

@@ -27,6 +27,7 @@ import wallcrawl.elopenmike.com.core.ai.WorkoutGenerationContextBuilder
 import wallcrawl.elopenmike.com.core.ai.WorkoutPlanner
 import wallcrawl.elopenmike.com.core.ai.WorkoutPlanningFailure
 import wallcrawl.elopenmike.com.core.ai.WorkoutValidationException
+import wallcrawl.elopenmike.com.core.ai.fillableWorkoutSplits
 import wallcrawl.elopenmike.com.core.database.repository.UserProfileRepository
 import wallcrawl.elopenmike.com.core.database.repository.DeloadRepository
 import wallcrawl.elopenmike.com.core.model.DeloadPreferences
@@ -40,6 +41,8 @@ import wallcrawl.elopenmike.com.core.model.UserProfile
 import wallcrawl.elopenmike.com.core.model.WorkoutSession
 import wallcrawl.elopenmike.com.core.model.TrainingWeek
 import wallcrawl.elopenmike.com.core.model.TrainingFrequencyRecencyEvidence
+import wallcrawl.elopenmike.com.core.model.TodaySessionOverrides
+import wallcrawl.elopenmike.com.core.model.WorkoutSplit
 import wallcrawl.elopenmike.com.feature.personalize.shouldShowTodayCard
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -108,6 +111,11 @@ class TodayViewModel(
         savedStateHandle.get<String>("today.intent")?.let { name -> WorkoutPlanningIntent.entries.firstOrNull { it.name == name } }
             ?: WorkoutPlanningIntent.ORDINARY)
     val planningIntent: StateFlow<WorkoutPlanningIntent> = selectedIntentFlow
+    private val sessionOverridesFlow = MutableStateFlow(restoreSessionOverrides(savedStateHandle))
+    val sessionOverrides: StateFlow<TodaySessionOverrides> = sessionOverridesFlow
+    private val fillableSplitsFlow = MutableStateFlow<List<WorkoutSplit>>(emptyList())
+    private val isSwitchingEquipmentProfileFlow = MutableStateFlow(false)
+    private val equipmentProfileErrorFlow = MutableStateFlow<TodayError?>(null)
     private var selectionRevision = 0L
     private var programObserverJob: Job? = null
     private val programObservationFailed = MutableStateFlow(false)
@@ -146,8 +154,18 @@ class TodayViewModel(
     private val deloadControlFlow = combine(
         deloadPreferencesFlow, isSavingDeloadFlow, deloadDecisionErrorFlow
     ) { preferences, saving, error -> Triple(preferences, saving, error) }
-    private val isBusyFlow = combine(isRegeneratingFlow, isSavingDeloadFlow, isStartingFlow) { generating, saving, starting ->
-        generating || saving || starting
+    private val overrideControlFlow = combine(
+        sessionOverridesFlow,
+        fillableSplitsFlow,
+        isSwitchingEquipmentProfileFlow,
+        equipmentProfileErrorFlow
+    ) { overrides, fillable, switching, switchError ->
+        TodayOverrideControlState(overrides, fillable, switching, switchError)
+    }
+    private val isBusyFlow = combine(
+        isRegeneratingFlow, isSavingDeloadFlow, isStartingFlow, isSwitchingEquipmentProfileFlow
+    ) { generating, saving, starting, switching ->
+        generating || saving || starting || switching
     }
     private var isTodayVisible = false
     private var generationJob: Job? = null
@@ -195,12 +213,12 @@ class TodayViewModel(
     }
 
     val uiState: StateFlow<TodayUiState> = combine(
-        sourceStateFlow,
+        combine(sourceStateFlow, overrideControlFlow) { source, overrides -> source to overrides },
         recommendationFlow,
         isBusyFlow,
         visibleErrorFlow,
         deloadControlFlow
-    ) { sourceState, recommendation, isRegenerating, errors, deloadControl ->
+    ) { (sourceState, overrideControl), recommendation, isRegenerating, errors, deloadControl ->
         val (planningError, conditionRefusal) = errors
         val error = if (sourceState.userProfile.unresolvedTrainingConstraintsRaw != null) TodayError.UNREADABLE_RESTRICTIONS else planningError
         val (preferences, saving, decisionError) = deloadControl
@@ -217,7 +235,17 @@ class TodayViewModel(
             )
         }
         if (error != null) {
-            TodayUiState.Error(error = error, activeSession = sourceState.activeSession, deload = deload, conditionRefusal = conditionRefusal, isBusy = isRegenerating)
+            TodayUiState.Error(
+                error = error,
+                activeSession = sourceState.activeSession,
+                deload = deload,
+                conditionRefusal = conditionRefusal,
+                isBusy = isRegenerating,
+                userProfile = sourceState.userProfile,
+                sessionOverrides = overrideControl.overrides,
+                fillableSplits = overrideControl.fillableSplits,
+                equipmentProfileError = overrideControl.equipmentProfileError
+            )
         } else if (recommendation == null) {
             sourceState.activeSession?.let { TodayUiState.Preparing(it) } ?: TodayUiState.Loading
         } else {
@@ -234,7 +262,12 @@ class TodayViewModel(
                 conditionContext = recommendation.snapshot.conditionContext,
                 isStarting = isStartingFlow.value,
                 showPersonalizeCard = sourceState.showPersonalizeCard,
-                showStarterSafetyLine = !sourceState.userProfile.personalizationCompleted
+                showStarterSafetyLine = !sourceState.userProfile.personalizationCompleted,
+                sessionOverrides = overrideControl.overrides,
+                appliedOverrides = recommendation.overrides,
+                fillableSplits = overrideControl.fillableSplits,
+                isSwitchingEquipmentProfile = overrideControl.isSwitchingEquipmentProfile,
+                equipmentProfileError = overrideControl.equipmentProfileError
             )
         }
     }.onStart {
@@ -282,6 +315,53 @@ class TodayViewModel(
         conditionRefusalFlow.value = null
         errorFlow.value = null
         requestWorkoutGeneration(isRegeneration = true)
+    }
+
+    /** Applies ephemeral one-session overrides without modifying the saved [UserProfile]. */
+    fun applySessionOverrides(overrides: TodaySessionOverrides) {
+        if (isStartingFlow.value || sessionOverridesFlow.value == overrides) return
+        sessionOverridesFlow.value = overrides
+        saveSessionOverrides(savedStateHandle, overrides)
+        selectionRevision++
+        lastSettledContextIdentity = null
+        conditionRefusalFlow.value = null
+        errorFlow.value = null
+        requestWorkoutGeneration(isRegeneration = true)
+    }
+
+    /** 1-tap reset of all ephemeral overrides back to profile defaults. */
+    fun resetSessionOverrides() {
+        applySessionOverrides(TodaySessionOverrides.NONE)
+    }
+
+    /** Switches the active named equipment profile (equipment + dumbbell rack) right from Train. */
+    fun selectEquipmentProfile(profileId: String) {
+        if (isStartingFlow.value || isSwitchingEquipmentProfileFlow.value) return
+        val hasActiveWorkout = when (val current = uiState.value) {
+            is TodayUiState.Success -> current.activeSession != null
+            is TodayUiState.Preparing -> true
+            is TodayUiState.Error -> current.activeSession != null
+            TodayUiState.Loading -> false
+        }
+        if (hasActiveWorkout) return
+        isSwitchingEquipmentProfileFlow.value = true
+        equipmentProfileErrorFlow.value = null
+        viewModelScope.launch {
+            try {
+                userProfileRepository.selectEquipmentProfile(profileId)
+                selectionRevision++
+                lastSettledContextIdentity = null
+                conditionRefusalFlow.value = null
+                errorFlow.value = null
+                requestWorkoutGeneration(isRegeneration = true)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                equipmentProfileErrorFlow.value = TodayError.EQUIPMENT_PROFILE_SWITCH_FAILED
+            } finally {
+                isSwitchingEquipmentProfileFlow.value = false
+            }
+        }
     }
 
     private fun ensureProgramObservation() {
@@ -430,30 +510,52 @@ class TodayViewModel(
         val observedBeforeBuild = observedSchedulingEvidence
         val deloadBeforeBuild = deloadPreferencesFlow.value
         val intent = selectedIntentFlow.value
+        val requestedOverrides = sessionOverridesFlow.value
         val requestedSelectionRevision = selectionRevision
-        val context = workoutGenerationContextBuilder.build(intent, if (intent == WorkoutPlanningIntent.PROGRAM)
-            savedStateHandle.get<Int>("today.program.variation")?.coerceAtLeast(0) ?: 0 else null).let { current ->
-            if (intent == WorkoutPlanningIntent.PROGRAM) {
-                val input = requireNotNull(current.programInput)
-                val positionKey = "${input.enrollment.programId}:${input.position.slotOrdinal}"
-                if (savedStateHandle.get<String>("today.program.position") != positionKey) {
-                    remember("today.program.position", positionKey)
-                    remember("today.program.variation", 0)
-                    current.copy(regenerationIndex = 0)
-                } else current
-            } else
-            // Freshness rebuilds the displayed variant; only an explicit variation request
-            // advances to the next variant. Completed history already advances the split.
-            run {
-                // The first load is also forced; it restores the saved variant rather than advancing.
-                val displayed = recommendationFlow.value?.workout?.generationIndex
-                if (forceGeneration && displayed != null) current.copy(regenerationIndex = displayed.takeIf { it < Int.MAX_VALUE }?.plus(1))
-                else current.copy(regenerationIndex = displayed ?: savedStateHandle.get<Int>("today.generation"))
+        fun buildFor(overrides: TodaySessionOverrides): suspend () -> wallcrawl.elopenmike.com.core.model.WorkoutGenerationContext = {
+            workoutGenerationContextBuilder.build(
+                intent,
+                if (intent == WorkoutPlanningIntent.PROGRAM)
+                    savedStateHandle.get<Int>("today.program.variation")?.coerceAtLeast(0) ?: 0 else null,
+                overrides
+            ).let { current ->
+                if (intent == WorkoutPlanningIntent.PROGRAM) {
+                    val input = requireNotNull(current.programInput)
+                    val positionKey = "${input.enrollment.programId}:${input.position.slotOrdinal}"
+                    if (savedStateHandle.get<String>("today.program.position") != positionKey) {
+                        remember("today.program.position", positionKey)
+                        remember("today.program.variation", 0)
+                        current.copy(regenerationIndex = 0)
+                    } else current
+                } else
+                // Freshness rebuilds the displayed variant; only an explicit variation request
+                // advances to the next variant. Completed history already advances the split.
+                run {
+                    // The first load is also forced; it restores the saved variant rather than advancing.
+                    val displayed = recommendationFlow.value?.workout?.generationIndex
+                    if (forceGeneration && displayed != null) current.copy(regenerationIndex = displayed.takeIf { it < Int.MAX_VALUE }?.plus(1))
+                    else current.copy(regenerationIndex = displayed ?: savedStateHandle.get<Int>("today.generation"))
+                }
             }
         }
+        var context = buildFor(requestedOverrides)()
         if (requestedSelectionRevision != selectionRevision) {
             hasPendingFreshnessCheck = true
             return
+        }
+        val fillable = fillableWorkoutSplits(context)
+        fillableSplitsFlow.value = fillable
+        // If equipment/profile changes made an ephemeral split override unfillable, fall back
+        // to automatic split selection rather than stranding the user on an error card.
+        if (requestedOverrides.targetSplit != null && fillable.isNotEmpty() && requestedOverrides.targetSplit !in fillable) {
+            val reconciled = requestedOverrides.copy(targetSplit = null)
+            sessionOverridesFlow.value = reconciled
+            saveSessionOverrides(savedStateHandle, reconciled)
+            context = buildFor(reconciled)()
+            if (requestedSelectionRevision != selectionRevision) {
+                hasPendingFreshnessCheck = true
+                return
+            }
         }
         // Count/history/profile notifications can describe the context just published.
         // Only an explicit variation request may spend another ordinal for equal inputs.
@@ -495,7 +597,7 @@ class TodayViewModel(
                     return
                 }
                 recommendationFlow.value = PublishedRecommendation(
-                    result.workout, result.snapshot, context.userProfile.preferredUnit, intent
+                    result.workout, result.snapshot, context.userProfile.preferredUnit, intent, context.sessionOverrides
                 )
                 if (intent != WorkoutPlanningIntent.PROGRAM) result.workout.generationIndex?.let { remember("today.generation", it) }
                 conditionRefusalFlow.value = null
@@ -615,10 +717,13 @@ class TodayViewModel(
     ) {
         if (generationJob?.isActive == true || schedulingObservationFailed.value ||
             deloadObservationFailed.value || isSavingDeloadFlow.value || isStartingFlow.value ||
-            programObservationFailed.value || errorFlow.value != null
+            isSwitchingEquipmentProfileFlow.value || programObservationFailed.value || errorFlow.value != null
         ) return
         val published = recommendationFlow.value ?: return
-        if (published.intent != selectedIntentFlow.value || published.workout !== displayedWorkout) return
+        if (published.intent != selectedIntentFlow.value ||
+            published.overrides != sessionOverridesFlow.value ||
+            published.workout !== displayedWorkout
+        ) return
         val currentWorkout = published.workout
         val recommendation = published.snapshot
         conditionRefusalFlow.value = null
@@ -626,7 +731,9 @@ class TodayViewModel(
         viewModelScope.launch {
             try {
                 if (workoutRepository.getActiveSessionOnce() != null) return@launch
-                val currentContext = workoutGenerationContextBuilder.build(published.intent, currentWorkout.generationIndex)
+                val currentContext = workoutGenerationContextBuilder.build(
+                    published.intent, currentWorkout.generationIndex, published.overrides
+                )
                 (currentContext.conditionPlanning as? ConditionPlanningResult.Blocked)?.let { throw ConditionStartRefused(it.reasons) }
                 if (
                     RecommendationContextIdentity.of(currentContext) !=
@@ -659,6 +766,13 @@ class TodayViewModel(
                     userProfile = currentContext.userProfile,
                     recommendation = recommendation
                 )
+                // Ephemeral one-session overrides reset once the workout starts so the next
+                // session returns to profile defaults automatically.
+                if (!sessionOverridesFlow.value.isDefault) {
+                    sessionOverridesFlow.value = TodaySessionOverrides.NONE
+                    saveSessionOverrides(savedStateHandle, TodaySessionOverrides.NONE)
+                    lastSettledContextIdentity = null
+                }
                 onWorkoutStarted(session.id)
             } catch (e: CancellationException) {
                 throw e
@@ -706,7 +820,15 @@ class TodayViewModel(
         val workout: GeneratedWorkout,
         val snapshot: RecommendationSnapshot,
         val prescriptionUnit: WeightUnit,
-        val intent: WorkoutPlanningIntent
+        val intent: WorkoutPlanningIntent,
+        val overrides: TodaySessionOverrides = TodaySessionOverrides.NONE
+    )
+
+    private data class TodayOverrideControlState(
+        val overrides: TodaySessionOverrides,
+        val fillableSplits: List<WorkoutSplit>,
+        val isSwitchingEquipmentProfile: Boolean,
+        val equipmentProfileError: TodayError?
     )
 
     private data class TodaySourceState(
@@ -718,6 +840,31 @@ class TodayViewModel(
 }
 
 private const val PERSONALIZE_DISMISSED_KEY = "dismissed_at"
+private const val OVERRIDE_DURATION_KEY = "override.duration"
+private const val OVERRIDE_SPLIT_KEY = "override.split"
+private const val OVERRIDE_PHASES_KEY = "override.phases"
+
+private fun restoreSessionOverrides(savedStateHandle: SavedStateHandle): TodaySessionOverrides {
+    val duration = savedStateHandle.get<Int>(OVERRIDE_DURATION_KEY)
+        ?.takeIf { it in TodaySessionOverrides.MIN_DURATION_MINUTES..TodaySessionOverrides.MAX_DURATION_MINUTES }
+    val split = savedStateHandle.get<String>(OVERRIDE_SPLIT_KEY)
+        ?.let { name -> WorkoutSplit.entries.firstOrNull { it.name == name } }
+    val includePhases = savedStateHandle.get<Boolean>(OVERRIDE_PHASES_KEY)
+    return TodaySessionOverrides(
+        durationMinutes = duration,
+        targetSplit = split,
+        includePhases = includePhases
+    )
+}
+
+private fun saveSessionOverrides(savedStateHandle: SavedStateHandle, overrides: TodaySessionOverrides) {
+    if (overrides.durationMinutes != null) savedStateHandle[OVERRIDE_DURATION_KEY] = overrides.durationMinutes
+    else savedStateHandle.remove<Int>(OVERRIDE_DURATION_KEY)
+    if (overrides.targetSplit != null) savedStateHandle[OVERRIDE_SPLIT_KEY] = overrides.targetSplit.name
+    else savedStateHandle.remove<String>(OVERRIDE_SPLIT_KEY)
+    if (overrides.includePhases != null) savedStateHandle[OVERRIDE_PHASES_KEY] = overrides.includePhases
+    else savedStateHandle.remove<Boolean>(OVERRIDE_PHASES_KEY)
+}
 
 internal fun automaticEligibilityError(failure: AutomaticEligibilityFailure?): TodayError =
     when (failure) {

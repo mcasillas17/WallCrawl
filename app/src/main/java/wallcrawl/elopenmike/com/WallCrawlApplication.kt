@@ -148,6 +148,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             generationContextInTransaction = { intent, index, read, support ->
                 workoutGenerationContextBuilder.buildInTransaction(intent, index, read, support)
             },
+            generationContextWithOverrides = { intent, index, overrides ->
+                workoutGenerationContextBuilder.build(intent, index, overrides)
+            },
+            generationContextInTransactionWithOverrides = { intent, index, overrides, read, support ->
+                workoutGenerationContextBuilder.buildInTransaction(intent, index, read, support, overrides)
+            },
             validateGenerated = { workout, generation -> programValidator.validate(workout, generation, allowRepair = false) },
             programValidator = programValidator
         )

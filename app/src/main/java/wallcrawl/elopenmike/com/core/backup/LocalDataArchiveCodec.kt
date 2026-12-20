@@ -81,6 +81,8 @@ import wallcrawl.elopenmike.com.core.model.ProfileGender
 import wallcrawl.elopenmike.com.core.model.IllustrationPreference
 import wallcrawl.elopenmike.com.core.model.TrainingConstraint
 import wallcrawl.elopenmike.com.core.model.DumbbellRack
+import wallcrawl.elopenmike.com.core.model.EquipmentProfile
+import wallcrawl.elopenmike.com.core.model.SessionOverrideReasonCode
 import wallcrawl.elopenmike.com.core.model.UserProfile
 import wallcrawl.elopenmike.com.core.model.WeightUnit
 import wallcrawl.elopenmike.com.core.model.WorkoutExercise
@@ -154,6 +156,10 @@ object LocalDataArchiveCodec {
             session.exercises.any { it.substitution != null }
         }) {
             "Exercise substitution provenance requires archive version 12."
+        }
+        require(format.supportsEquipmentProfiles || (snapshot.profile?.equipmentProfiles.isNullOrEmpty() &&
+            snapshot.profile?.activeEquipmentProfileId == null)) {
+            "Equipment profiles require archive version 13."
         }
         require(format.supportsWorkoutPhases || snapshot.sessions.none { session ->
             session.exercises.any { it.prescription.purpose.isWorkoutPhase }
@@ -379,6 +385,7 @@ object LocalDataArchiveCodec {
         val supportsWorkoutPhases get() = version >= 10
         val supportsPersonalization get() = version >= 11
         val supportsExerciseSubstitutions get() = version >= 12
+        val supportsEquipmentProfiles get() = version >= 13
         val supportsContext get() =
             version >= 8 || (version == 7 && version7Layout != ArchiveV7Layout.REPORTED_CONDITIONS)
         val supportsReportsAndHolds get() =
@@ -738,6 +745,32 @@ object LocalDataArchiveCodec {
         if (format.supportsContext) {
             name("activeConditions").value(ConditionContextCodec.encodeSelections(profile.activeConditions))
             profile.unresolvedTrainingConstraintsRaw?.let { name("unresolvedTrainingConstraintsRaw").value(it) }
+        }
+        if (format.supportsEquipmentProfiles && profile.equipmentProfiles.isNotEmpty()) {
+            name("equipmentProfiles")
+            beginArray()
+            profile.equipmentProfiles.forEach { eqProfile ->
+                eqProfile.validate()
+                beginObject()
+                name("id").value(eqProfile.id)
+                name("name").value(eqProfile.name)
+                name("equipment").writeStringArray(eqProfile.equipment)
+                eqProfile.dumbbellRack?.let { rack ->
+                    rack.validate()
+                    name("dumbbellRack")
+                    beginObject()
+                    name("unit").value(rack.unit.name)
+                    name("weights").beginArray()
+                    rack.weights.forEach { value(it) }
+                    endArray()
+                    endObject()
+                }
+                endObject()
+            }
+            endArray()
+        }
+        if (format.supportsEquipmentProfiles) {
+            profile.activeEquipmentProfileId?.let { name("activeEquipmentProfileId").value(it) }
         }
         endObject()
     }
@@ -1309,6 +1342,8 @@ object LocalDataArchiveCodec {
         var activeConditions: List<SelectedCondition> = emptyList()
         var reportedConditions: List<String> = emptyList()
         var unresolvedRaw: String? = null
+        var equipmentProfiles: List<EquipmentProfile> = emptyList()
+        var activeEquipmentProfileId: String? = null
 
         readObject("profile") { field ->
             when (field) {
@@ -1441,6 +1476,52 @@ object LocalDataArchiveCodec {
                     if (format.version < 3) malformed("Illustration preferences require archive version 3.")
                     illustrationPreference = nextEnum<IllustrationPreference>("profile.illustrationPreference")
                 }
+                "equipmentProfiles" -> {
+                    if (!format.supportsEquipmentProfiles) malformed("Equipment profiles require archive version 13.")
+                    equipmentProfiles = readArray("profile.equipmentProfiles", EquipmentProfile.MAX_PROFILES) {
+                        var eqId: String? = null
+                        var eqName: String? = null
+                        var eqItems: List<String>? = null
+                        var eqRack: DumbbellRack? = null
+                        readObject("profile.equipmentProfile") { eqField ->
+                            when (eqField) {
+                                "id" -> eqId = nextBoundedString("equipmentProfile.id", EquipmentProfile.MAX_ID_LENGTH)
+                                "name" -> eqName = nextBoundedString("equipmentProfile.name", EquipmentProfile.MAX_NAME_LENGTH)
+                                "equipment" -> eqItems = readArray("equipmentProfile.equipment", EquipmentProfile.MAX_EQUIPMENT_ITEMS) {
+                                    nextBoundedString("equipmentProfile.equipment", EquipmentProfile.MAX_EQUIPMENT_TEXT_LENGTH)
+                                }
+                                "dumbbellRack" -> {
+                                    var rackUnit: WeightUnit? = null
+                                    var rackWeights: List<Double>? = null
+                                    readObject("equipmentProfile.dumbbellRack") { rackField ->
+                                        when (rackField) {
+                                            "unit" -> rackUnit = nextEnum<WeightUnit>("equipmentProfile.dumbbellRack.unit")
+                                            "weights" -> rackWeights = readArray("equipmentProfile.dumbbellRack.weights", DumbbellRack.MAX_WEIGHTS) {
+                                                nextBoundedDouble("equipmentProfile.dumbbellRack.weights", 0.0, MAX_WEIGHT)
+                                            }
+                                            else -> malformed("Unknown equipment profile dumbbell rack field: $rackField")
+                                        }
+                                    }
+                                    eqRack = DumbbellRack(
+                                        rackUnit ?: malformed("Equipment profile dumbbell rack unit is missing."),
+                                        rackWeights ?: malformed("Equipment profile dumbbell rack weights are missing.")
+                                    )
+                                }
+                                else -> malformed("Unknown equipment profile field: $eqField")
+                            }
+                        }
+                        EquipmentProfile(
+                            id = eqId ?: malformed("Equipment profile is missing 'id'."),
+                            name = eqName ?: malformed("Equipment profile is missing 'name'."),
+                            equipment = eqItems ?: malformed("Equipment profile is missing 'equipment'."),
+                            dumbbellRack = eqRack
+                        )
+                    }
+                }
+                "activeEquipmentProfileId" -> {
+                    if (!format.supportsEquipmentProfiles) malformed("Equipment profiles require archive version 13.")
+                    activeEquipmentProfileId = nextBoundedString("profile.activeEquipmentProfileId", EquipmentProfile.MAX_ID_LENGTH)
+                }
                 else -> malformed("The archived profile has an unsupported field.")
             }
         }
@@ -1498,7 +1579,9 @@ object LocalDataArchiveCodec {
             reportedConditions = reportedConditions.toSet(),
             dumbbellRack = dumbbellRack,
             activeConditions = activeConditions,
-            unresolvedTrainingConstraintsRaw = unresolvedRaw
+            unresolvedTrainingConstraintsRaw = unresolvedRaw,
+            equipmentProfiles = equipmentProfiles,
+            activeEquipmentProfileId = activeEquipmentProfileId
         )
     }
 
@@ -2159,6 +2242,11 @@ object LocalDataArchiveCodec {
             } catch (error: IllegalArgumentException) {
                 invalidValue("The archived progression provenance is invalid.")
             }
+            try {
+                SessionOverrideReasonCode.decode(record.reasonCodes)
+            } catch (error: IllegalArgumentException) {
+                invalidValue("The archived session override provenance is invalid.")
+            }
             val exerciseIds = session.exercises.flatMapTo(mutableSetOf()) {
                 listOfNotNull(it.exerciseId, it.substitution?.plannedExerciseId)
             }
@@ -2264,6 +2352,26 @@ object LocalDataArchiveCodec {
                 invalidValue("The archived profile.confirmedStartingLoads has a key containing ':'.")
             }
             requireFinite(load, "profile.confirmedStartingLoads", 0.0, MAX_WEIGHT)
+        }
+        if (profile.equipmentProfiles.size > EquipmentProfile.MAX_PROFILES) {
+            tooLarge("The archived profile contains more than ${EquipmentProfile.MAX_PROFILES} equipment profiles.")
+        }
+        requireUniqueIds(profile.equipmentProfiles.map(EquipmentProfile::id), "equipment profile")
+        profile.equipmentProfiles.forEach { eqProfile ->
+            eqProfile.validate()
+            requireIdentifier(eqProfile.id, "profile.equipmentProfiles.id")
+            requireText(eqProfile.name, "profile.equipmentProfiles.name", EquipmentProfile.MAX_NAME_LENGTH)
+            eqProfile.equipment.forEach { item ->
+                requireJoinableText(item, "profile.equipmentProfiles.equipment", MAX_SHORT_TEXT_LENGTH)
+            }
+        }
+        profile.activeEquipmentProfileId?.let { activeId ->
+            requireIdentifier(activeId, "profile.activeEquipmentProfileId")
+            val active = profile.equipmentProfiles.firstOrNull { it.id == activeId }
+                ?: inconsistent("The archived activeEquipmentProfileId references an unknown equipment profile.")
+            if (active.equipment != profile.availableEquipment || active.dumbbellRack != profile.dumbbellRack) {
+                inconsistent("The archived active equipment profile does not match the profile's active equipment or dumbbell rack.")
+            }
         }
     }
 

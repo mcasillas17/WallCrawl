@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.util.UUID
 
 class ProfileViewModel(
     private val userProfileRepository: UserProfileRepository,
@@ -133,6 +134,207 @@ class ProfileViewModel(
 
     private val rackEditor = MutableStateFlow(DumbbellRackEditorState())
     internal val dumbbellRackEditor: StateFlow<DumbbellRackEditorState> = rackEditor
+
+    private val equipmentProfileEditorFlow = MutableStateFlow(EquipmentProfileEditorState())
+    internal val equipmentProfileEditor: StateFlow<EquipmentProfileEditorState> = equipmentProfileEditorFlow
+
+    private val equipmentProfileActionErrorFlow = MutableStateFlow<Int?>(null)
+    internal val equipmentProfileActionError: StateFlow<Int?> = equipmentProfileActionErrorFlow
+
+    fun startNewEquipmentProfile(preset: EquipmentProfilePreset? = null, presetName: String? = null) {
+        if (equipmentProfileEditorFlow.value.isOpen) return
+        val profile = (uiState.value as? ProfileUiState.Success)?.profile ?: return
+        if (profile.equipmentProfiles.size >= EquipmentProfile.MAX_PROFILES) {
+            equipmentProfileActionErrorFlow.value = wallcrawl.elopenmike.com.R.string.equipment_profiles_error_limit
+            return
+        }
+        equipmentProfileActionErrorFlow.value = null
+        val initialEquipment = preset?.defaultEquipment?.toSet()
+            ?: profile.availableEquipment.toSet().ifEmpty { setOf(StandardEquipment.BODYWEIGHT) }
+        val initialRack = if (preset == null) profile.dumbbellRack else null
+        equipmentProfileEditorFlow.value = EquipmentProfileEditorState(
+            isOpen = true,
+            editingId = null,
+            name = EquipmentProfile.nameInput(presetName.orEmpty()),
+            equipment = initialEquipment,
+            dumbbellRackUnit = initialRack?.unit ?: profile.preferredUnit,
+            dumbbellRackWeights = initialRack?.weights.orEmpty(),
+            activateOnSave = true
+        )
+    }
+
+    fun startEditingEquipmentProfile(profileId: String) {
+        if (equipmentProfileEditorFlow.value.isOpen) return
+        val profile = (uiState.value as? ProfileUiState.Success)?.profile ?: return
+        val existing = profile.equipmentProfiles.firstOrNull { it.id == profileId } ?: return
+        equipmentProfileActionErrorFlow.value = null
+        equipmentProfileEditorFlow.value = EquipmentProfileEditorState(
+            isOpen = true,
+            editingId = existing.id,
+            name = existing.name,
+            equipment = existing.equipment.toSet(),
+            dumbbellRackUnit = existing.dumbbellRack?.unit ?: profile.preferredUnit,
+            dumbbellRackWeights = existing.dumbbellRack?.weights.orEmpty(),
+            activateOnSave = existing.id == profile.activeEquipmentProfileId
+        )
+    }
+
+    fun updateEquipmentProfileName(raw: String) {
+        if (!equipmentProfileEditorFlow.value.saving) {
+            equipmentProfileEditorFlow.value = equipmentProfileEditorFlow.value.copy(
+                name = EquipmentProfile.nameInput(raw),
+                error = null
+            )
+        }
+    }
+
+    fun toggleEquipmentProfileEquipment(equipment: String) {
+        val state = equipmentProfileEditorFlow.value
+        if (state.saving) return
+        val updated = if (equipment in state.equipment) state.equipment - equipment else state.equipment + equipment
+        equipmentProfileEditorFlow.value = state.copy(equipment = updated, error = null)
+    }
+
+    fun updateEquipmentProfileRackUnit(unit: WeightUnit) {
+        val state = equipmentProfileEditorFlow.value
+        if (!state.saving && state.dumbbellRackWeights.isEmpty()) {
+            equipmentProfileEditorFlow.value = state.copy(dumbbellRackUnit = unit, rackError = null)
+        }
+    }
+
+    fun updateEquipmentProfileRackInput(input: String) {
+        if (!equipmentProfileEditorFlow.value.saving) {
+            equipmentProfileEditorFlow.value = equipmentProfileEditorFlow.value.copy(
+                dumbbellRackInput = input,
+                rackError = null
+            )
+        }
+    }
+
+    fun addEquipmentProfileRackWeight() {
+        val state = equipmentProfileEditorFlow.value
+        if (state.saving) return
+        val input = state.dumbbellRackInput.trim()
+        val separator = input.indexOfFirst { it == '.' || it == ',' }
+        val weight = if (separator >= 0 && input.length - separator - 1 > 2) null
+            else wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting.parseDecimalInput(input)
+        val weights = state.dumbbellRackWeights
+        if (weight == null || weights.size >= DumbbellRack.MAX_WEIGHTS || weight in weights ||
+            runCatching { DumbbellRack(state.dumbbellRackUnit, (weights + weight).sorted()) }.isFailure
+        ) {
+            equipmentProfileEditorFlow.value = state.copy(rackError = wallcrawl.elopenmike.com.R.string.rack_invalid)
+        } else {
+            equipmentProfileEditorFlow.value = state.copy(
+                dumbbellRackWeights = (weights + weight).sorted(),
+                dumbbellRackInput = "",
+                rackError = null
+            )
+        }
+    }
+
+    fun removeEquipmentProfileRackWeight(weight: Double) {
+        val state = equipmentProfileEditorFlow.value
+        if (!state.saving) {
+            equipmentProfileEditorFlow.value = state.copy(
+                dumbbellRackWeights = state.dumbbellRackWeights - weight,
+                rackError = null
+            )
+        }
+    }
+
+    fun clearEquipmentProfileRack() {
+        val state = equipmentProfileEditorFlow.value
+        if (!state.saving) {
+            equipmentProfileEditorFlow.value = state.copy(
+                dumbbellRackWeights = emptyList(),
+                dumbbellRackInput = "",
+                rackError = null
+            )
+        }
+    }
+
+    fun cancelEquipmentProfileEditing() {
+        if (!equipmentProfileEditorFlow.value.saving) {
+            equipmentProfileEditorFlow.value = EquipmentProfileEditorState()
+        }
+    }
+
+    fun saveEquipmentProfile() {
+        val state = equipmentProfileEditorFlow.value
+        if (!state.isOpen || state.saving) return
+        val trimmedName = state.name.trim()
+        if (trimmedName.isEmpty()) {
+            equipmentProfileEditorFlow.value = state.copy(error = wallcrawl.elopenmike.com.R.string.equipment_profiles_error_name_required)
+            return
+        }
+        if (state.equipment.isEmpty()) {
+            equipmentProfileEditorFlow.value = state.copy(error = wallcrawl.elopenmike.com.R.string.equipment_profiles_error_equipment_required)
+            return
+        }
+        if (StandardEquipment.DUMBBELL in state.equipment && state.dumbbellRackInput.isNotBlank()) {
+            equipmentProfileEditorFlow.value = state.copy(rackError = wallcrawl.elopenmike.com.R.string.rack_pending)
+            return
+        }
+        val rack = if (state.dumbbellRackWeights.isEmpty()) null
+            else DumbbellRack(state.dumbbellRackUnit, state.dumbbellRackWeights)
+        val orderedEquipment = StandardEquipment.ALL.filter { it in state.equipment }
+        val equipmentProfile = EquipmentProfile(
+            id = state.editingId ?: UUID.randomUUID().toString(),
+            name = trimmedName,
+            equipment = orderedEquipment,
+            dumbbellRack = rack
+        )
+        equipmentProfileEditorFlow.value = state.copy(saving = true, error = null, rackError = null)
+        viewModelScope.launch {
+            try {
+                profileEdits.withLock {
+                    userProfileRepository.saveEquipmentProfile(equipmentProfile, activate = state.activateOnSave)
+                }
+                if (state.activateOnSave) rackEditor.value = DumbbellRackEditorState()
+                equipmentProfileEditorFlow.value = EquipmentProfileEditorState()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                equipmentProfileEditorFlow.value = equipmentProfileEditorFlow.value.copy(
+                    saving = false,
+                    error = wallcrawl.elopenmike.com.R.string.equipment_profiles_error_save
+                )
+            }
+        }
+    }
+
+    fun selectEquipmentProfile(profileId: String) {
+        if (equipmentProfileEditorFlow.value.saving || rackEditor.value.saving) return
+        equipmentProfileActionErrorFlow.value = null
+        viewModelScope.launch {
+            try {
+                profileEdits.withLock {
+                    userProfileRepository.selectEquipmentProfile(profileId)
+                }
+                rackEditor.value = DumbbellRackEditorState()
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                equipmentProfileActionErrorFlow.value = wallcrawl.elopenmike.com.R.string.equipment_profiles_error_switch
+            }
+        }
+    }
+
+    fun deleteEquipmentProfile(profileId: String) {
+        if (equipmentProfileEditorFlow.value.saving || rackEditor.value.saving) return
+        equipmentProfileActionErrorFlow.value = null
+        viewModelScope.launch {
+            try {
+                profileEdits.withLock {
+                    userProfileRepository.deleteEquipmentProfile(profileId)
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                equipmentProfileActionErrorFlow.value = wallcrawl.elopenmike.com.R.string.equipment_profiles_error_delete
+            }
+        }
+    }
 
     fun startDumbbellRackEditing() {
         if (rackEditor.value.weights != null) return

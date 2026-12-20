@@ -4,6 +4,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -98,6 +100,9 @@ fun TodayScreen(
         programState = programState, selected = selected, onSelect = viewModel::selectPlanningIntent,
         onManageProgram = onManageProgram, onRetryProgram = onRetryProgram,
         onPersonalize = onPersonalize, onDismissPersonalize = viewModel::dismissPersonalizeCard,
+        onApplyOverrides = viewModel::applySessionOverrides,
+        onResetOverrides = viewModel::resetSessionOverrides,
+        onSelectEquipmentProfile = viewModel::selectEquipmentProfile,
         conditionContent = {
             if (pending.pendingFailed) StatusText(stringResource(R.string.condition_pending_read_error))
             if (!pending.pending.isNullOrEmpty()) {
@@ -108,7 +113,7 @@ fun TodayScreen(
     )
 }
 
-private enum class TrainDialog { SOURCE, PREVIEW, OPTIONS, ADJUSTMENT, REASONS }
+private enum class TrainDialog { SOURCE, PREVIEW, OPTIONS, ADJUSTMENT, REASONS, ADJUST }
 
 @Composable
 internal fun TodayContent(
@@ -128,7 +133,10 @@ internal fun TodayContent(
     onOpenProfile: () -> Unit = {},
     visualProvider: ExerciseVisualProvider? = null,
     onPersonalize: () -> Unit = {},
-    onDismissPersonalize: () -> Unit = {}
+    onDismissPersonalize: () -> Unit = {},
+    onApplyOverrides: (TodaySessionOverrides) -> Unit = {},
+    onResetOverrides: () -> Unit = {},
+    onSelectEquipmentProfile: (String) -> Unit = {}
 ) {
     var dialog by rememberSaveable { mutableStateOf<TrainDialog?>(null) }
     val locale = LocalConfiguration.current.locales[0]
@@ -136,8 +144,16 @@ internal fun TodayContent(
     val error = state as? TodayUiState.Error
     val active = ready?.activeSession ?: error?.activeSession ?: (state as? TodayUiState.Preparing)?.activeSession
     val deload = ready?.deload ?: error?.deload
-    val busy = ready?.isRegenerating == true || error?.isBusy == true || deload?.isSaving == true ||
-        (ready != null && ready.planningIntent != selected)
+    val profile = ready?.userProfile ?: error?.userProfile
+    val equipmentProfiles = profile?.equipmentProfiles.orEmpty()
+    val activeEquipmentProfileId = profile?.activeEquipmentProfileId
+    val sessionOverrides = ready?.sessionOverrides ?: error?.sessionOverrides ?: TodaySessionOverrides.NONE
+    val fillableSplits = ready?.fillableSplits ?: error?.fillableSplits.orEmpty()
+    val equipmentProfileError = ready?.equipmentProfileError ?: error?.equipmentProfileError
+    val overridesSummary = sessionOverridesSummary(sessionOverrides)
+    val busy = ready?.isRegenerating == true || ready?.isSwitchingEquipmentProfile == true ||
+        error?.isBusy == true || deload?.isSaving == true ||
+        (ready != null && (ready.planningIntent != selected || ready.appliedOverrides != ready.sessionOverrides))
     val program = programState.program as? ProgramReadState.Supported
     val manageLabel = stringResource(if (programState.program is ProgramReadState.Empty) R.string.guided_train_explore else R.string.program_manage)
     val programProblem = programState.error ?: when {
@@ -202,13 +218,35 @@ internal fun TodayContent(
             }
         }
         item(key = "conditions") { conditionContent() }
+        if (active == null && equipmentProfiles.isNotEmpty()) item(key = "equipment-profiles") {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("today-equipment-profile-bar"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(equipmentProfiles, key = { it.id }) { eqProfile ->
+                    FilterChip(
+                        selected = eqProfile.id == activeEquipmentProfileId,
+                        enabled = !busy,
+                        onClick = { if (eqProfile.id != activeEquipmentProfileId) onSelectEquipmentProfile(eqProfile.id) },
+                        label = { Text(eqProfile.name) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    )
+                }
+            }
+            equipmentProfileError?.let { switchError ->
+                StatusText(stringResource(switchError.messageRes))
+            }
+        }
         if (active == null) {
             when {
                 ready != null -> item(key = "workout") {
                     if (ready.showStarterSafetyLine) Text(stringResource(R.string.personalize_starter_safety),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp))
-                    WorkoutHero(ready, visualProvider, selected, busy, onStartWorkout, chooseSource, onDialog = { dialog = it })
+                    WorkoutHero(ready, visualProvider, selected, busy, onStartWorkout, chooseSource,
+                        onDialog = { dialog = it }, onResetOverrides = onResetOverrides)
                 }
                 error != null -> item(key = "error") {
                     WallCrawlCard(Modifier.fillMaxWidth()) {
@@ -222,6 +260,11 @@ internal fun TodayContent(
                         } else {
                             WallCrawlPrimaryButton(stringResource(R.string.action_try_again), onRegenerate, enabled = !busy)
                             TextButton(onClick = onOpenProfile) { Text(stringResource(R.string.program_edit_profile)) }
+                        }
+                        if (!error.sessionOverrides.isDefault) {
+                            TextButton(onClick = onResetOverrides, enabled = !busy) {
+                                Text(stringResource(R.string.today_adjust_reset))
+                            }
                         }
                         if (busy) StatusText(stringResource(R.string.guided_train_busy))
                     }
@@ -249,6 +292,9 @@ internal fun TodayContent(
                 Text(stringResource(programProblem), color = MaterialTheme.colorScheme.error)
                 if (programState.error != null) TextButton(onClick = onRetryProgram) { Text(stringResource(R.string.action_try_again)) }
             }
+        }
+        if (active == null && (ready != null || error != null)) item(key = "adjust") {
+            TrainLink(stringResource(R.string.today_adjust_title), overridesSummary, onClick = { dialog = TrainDialog.ADJUST })
         }
         if (active == null && (ready != null || deload != null)) item(key = "options") {
             TrainLink(stringResource(R.string.guided_train_options), onClick = { dialog = TrainDialog.OPTIONS })
@@ -279,6 +325,9 @@ internal fun TodayContent(
             }
         }
         TrainDialog.OPTIONS -> TrainDetail(R.string.guided_train_options, close) {
+            if (ready != null || error != null) {
+                WallCrawlSecondaryButton(stringResource(R.string.today_adjust_title), { dialog = TrainDialog.ADJUST }, enabled = !busy)
+            }
             if (ready != null) {
                 Text(stringResource(R.string.guided_train_regenerate_hint))
                 WallCrawlSecondaryButton(stringResource(R.string.today_regenerate_content_description), { close(); onRegenerate() }, enabled = !busy)
@@ -286,6 +335,21 @@ internal fun TodayContent(
             if (deload != null && deload.acceptedChoice == null) {
                 WallCrawlSecondaryButton(stringResource(R.string.today_deload_request), { onDeloadAction(DeloadAction.REQUEST); close() }, enabled = !busy)
             }
+        }
+        TrainDialog.ADJUST -> profile?.let { currentProfile ->
+            TodayAdjustSheet(
+                profileDurationMinutes = currentProfile.preferredDurationMinutes,
+                currentOverrides = sessionOverrides,
+                fillableSplits = fillableSplits,
+                equipmentProfiles = equipmentProfiles,
+                activeEquipmentProfileId = activeEquipmentProfileId,
+                hasActiveConditions = currentProfile.activeConditions.isNotEmpty() || ready?.conditionContext != null,
+                busy = busy,
+                onSelectEquipmentProfile = onSelectEquipmentProfile,
+                onApply = onApplyOverrides,
+                onReset = onResetOverrides,
+                onDismiss = close
+            )
         }
         TrainDialog.ADJUSTMENT -> deload?.let {
             TrainDetail(if (it.acceptedChoice != null) R.string.today_deload_accepted else R.string.today_deload_title, close) {
@@ -300,7 +364,7 @@ internal fun TodayContent(
 @Composable
 private fun WorkoutHero(
     state: TodayUiState.Success, visualProvider: ExerciseVisualProvider?, selected: WorkoutPlanningIntent, busy: Boolean, onStart: () -> Unit,
-    onChange: () -> Unit, onDialog: (TrainDialog) -> Unit
+    onChange: () -> Unit, onDialog: (TrainDialog) -> Unit, onResetOverrides: () -> Unit = {}
 ) {
     val workout = state.suggestedWorkout
     val locale = LocalConfiguration.current.locales[0]
@@ -345,6 +409,22 @@ private fun WorkoutHero(
                     Text(stringResource(R.string.today_deload_applied_summary), Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium)
                     TextButton(onClick = { onDialog(TrainDialog.ADJUSTMENT) }) { Text(stringResource(R.string.today_details)) }
+                }
+            }
+            sessionOverridesSummary(state.appliedOverrides)?.let { summary ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().testTag("today-active-overrides-banner"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.today_adjust_active_banner, summary),
+                        Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    TextButton(onClick = onResetOverrides, enabled = !busy) {
+                        Text(stringResource(R.string.today_adjust_reset_short))
+                    }
                 }
             }
             if (state.conditionContext != null) ExercisePreview(state)

@@ -20,6 +20,7 @@ import wallcrawl.elopenmike.com.core.model.ReportedCondition
 import wallcrawl.elopenmike.com.core.model.ProfileGender
 import wallcrawl.elopenmike.com.core.model.TrainingConstraint
 import wallcrawl.elopenmike.com.core.model.DumbbellRack
+import wallcrawl.elopenmike.com.core.model.EquipmentProfile
 import wallcrawl.elopenmike.com.core.model.UserProfile
 import wallcrawl.elopenmike.com.core.model.SelectedCondition
 import wallcrawl.elopenmike.com.core.model.WeightUnit
@@ -48,6 +49,15 @@ interface UserProfileRepository {
     suspend fun updateEquipment(equipment: List<String>)
     suspend fun updateDumbbellRackIfUnchanged(expected: DumbbellRack?, rack: DumbbellRack?): Boolean {
         throw UnsupportedOperationException("Dumbbell rack editing is unavailable.")
+    }
+    suspend fun saveEquipmentProfile(profile: EquipmentProfile, activate: Boolean = false) {
+        throw UnsupportedOperationException("Equipment profiles are unavailable.")
+    }
+    suspend fun deleteEquipmentProfile(profileId: String) {
+        throw UnsupportedOperationException("Equipment profiles are unavailable.")
+    }
+    suspend fun selectEquipmentProfile(profileId: String) {
+        throw UnsupportedOperationException("Equipment profiles are unavailable.")
     }
     suspend fun updateUnit(unit: WeightUnit)
     suspend fun updateMusclePriorities(priorities: Map<String, PriorityLevel>)
@@ -135,7 +145,41 @@ class OfflineUserProfileRepository(
         ) {
             "movementCapabilities must contain every supported capability."
         }
-        saveUserProfile(profile)
+        require(profile.equipmentProfiles.size <= EquipmentProfile.MAX_PROFILES) {
+            "equipmentProfiles exceeds limit of ${EquipmentProfile.MAX_PROFILES}."
+        }
+        require(profile.equipmentProfiles.map(EquipmentProfile::id).distinct().size == profile.equipmentProfiles.size) {
+            "equipmentProfiles must have unique identifiers."
+        }
+        profile.equipmentProfiles.forEach { eqProfile ->
+            eqProfile.validate()
+            val unknown = eqProfile.equipment.filterNot { it in KNOWN_EQUIPMENT }
+            require(unknown.isEmpty()) {
+                "equipmentProfiles contains unknown equipment: $unknown."
+            }
+        }
+        require(
+            profile.activeEquipmentProfileId == null ||
+                profile.equipmentProfiles.any { it.id == profile.activeEquipmentProfileId }
+        ) {
+            "activeEquipmentProfileId must reference an existing equipment profile."
+        }
+        val normalized = if (profile.activeEquipmentProfileId == null) {
+            profile
+        } else {
+            val activeId = profile.activeEquipmentProfileId
+            val distinctEquipment = profile.availableEquipment.distinct()
+            profile.copy(
+                availableEquipment = distinctEquipment,
+                equipmentProfiles = profile.equipmentProfiles.map { saved ->
+                    if (saved.id == activeId) saved.copy(
+                        equipment = distinctEquipment,
+                        dumbbellRack = profile.dumbbellRack
+                    ) else saved
+                }
+            )
+        }
+        saveUserProfile(normalized)
     }
 
     override suspend fun updateGoals(goals: Set<FitnessGoal>) {
@@ -160,7 +204,24 @@ class OfflineUserProfileRepository(
     }
 
     override suspend fun updateEquipment(equipment: List<String>) {
-        mutateProfile { current -> current.copy(availableEquipment = equipment) }
+        mutateProfile { current ->
+            val activeId = current.activeEquipmentProfileId
+            if (activeId == null) {
+                current.copy(availableEquipment = equipment)
+            } else {
+                val distinctEquipment = equipment.distinct()
+                if (distinctEquipment.isEmpty()) {
+                    current.copy(availableEquipment = equipment, activeEquipmentProfileId = null)
+                } else {
+                    current.copy(
+                        availableEquipment = distinctEquipment,
+                        equipmentProfiles = current.equipmentProfiles.map { saved ->
+                            if (saved.id == activeId) saved.copy(equipment = distinctEquipment) else saved
+                        }
+                    )
+                }
+            }
+        }
     }
 
     override suspend fun updateDumbbellRackIfUnchanged(expected: DumbbellRack?, rack: DumbbellRack?): Boolean {
@@ -168,9 +229,84 @@ class OfflineUserProfileRepository(
         return localDataWriteGate.withLock {
             val current = readOrBootstrapProfile()
             if (current.dumbbellRack != expected) false else {
-                if (current.dumbbellRack != captured) writeProfile(current.copy(dumbbellRack = captured))
+                if (current.dumbbellRack != captured) {
+                    val activeId = current.activeEquipmentProfileId
+                    val updatedProfiles = if (activeId == null) current.equipmentProfiles else {
+                        current.equipmentProfiles.map { saved ->
+                            if (saved.id == activeId) saved.copy(dumbbellRack = captured) else saved
+                        }
+                    }
+                    writeProfile(current.copy(dumbbellRack = captured, equipmentProfiles = updatedProfiles))
+                }
                 true
             }
+        }
+    }
+
+    override suspend fun saveEquipmentProfile(profile: EquipmentProfile, activate: Boolean) {
+        val captured = profile.copy(
+            name = profile.name.trim(),
+            equipment = profile.equipment.distinct(),
+            dumbbellRack = profile.dumbbellRack?.let { it.copy(weights = it.weights.toList()) }
+        )
+        captured.validate()
+        val unknownEquipment = captured.equipment.filterNot { it in KNOWN_EQUIPMENT }
+        require(unknownEquipment.isEmpty()) {
+            "Equipment profile contains unknown equipment: $unknownEquipment."
+        }
+        mutateProfile { current ->
+            val existingIndex = current.equipmentProfiles.indexOfFirst { it.id == captured.id }
+            val updatedProfiles = if (existingIndex >= 0) {
+                current.equipmentProfiles.mapIndexed { index, item ->
+                    if (index == existingIndex) captured else item
+                }
+            } else {
+                require(current.equipmentProfiles.size < EquipmentProfile.MAX_PROFILES) {
+                    "At most ${EquipmentProfile.MAX_PROFILES} equipment profiles are supported."
+                }
+                current.equipmentProfiles + captured
+            }
+            val shouldActivate = activate || current.activeEquipmentProfileId == captured.id
+            val nextProfile = if (shouldActivate) {
+                current.copy(
+                    equipmentProfiles = updatedProfiles,
+                    activeEquipmentProfileId = captured.id,
+                    availableEquipment = captured.equipment,
+                    dumbbellRack = captured.dumbbellRack
+                )
+            } else {
+                current.copy(equipmentProfiles = updatedProfiles)
+            }
+            if (nextProfile == current) null else nextProfile
+        }
+    }
+
+    override suspend fun deleteEquipmentProfile(profileId: String) {
+        mutateProfile { current ->
+            if (current.equipmentProfiles.none { it.id == profileId }) return@mutateProfile null
+            val remaining = current.equipmentProfiles.filterNot { it.id == profileId }
+            current.copy(
+                equipmentProfiles = remaining,
+                activeEquipmentProfileId = if (current.activeEquipmentProfileId == profileId) null else current.activeEquipmentProfileId
+            )
+        }
+    }
+
+    override suspend fun selectEquipmentProfile(profileId: String) {
+        mutateProfile { current ->
+            val target = current.equipmentProfiles.firstOrNull { it.id == profileId }
+                ?: throw IllegalArgumentException("Unknown equipment profile: $profileId")
+            if (current.activeEquipmentProfileId == target.id &&
+                current.availableEquipment == target.equipment &&
+                current.dumbbellRack == target.dumbbellRack
+            ) {
+                return@mutateProfile null
+            }
+            current.copy(
+                activeEquipmentProfileId = target.id,
+                availableEquipment = target.equipment,
+                dumbbellRack = target.dumbbellRack
+            )
         }
     }
 

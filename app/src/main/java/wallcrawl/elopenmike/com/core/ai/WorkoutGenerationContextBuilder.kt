@@ -32,6 +32,7 @@ import wallcrawl.elopenmike.com.core.exercise.ExerciseCatalog
 import wallcrawl.elopenmike.com.core.exercise.ExerciseFilter
 import wallcrawl.elopenmike.com.core.model.AutomaticEligibilityResult
 import wallcrawl.elopenmike.com.core.model.CapabilityEvidenceSet
+import wallcrawl.elopenmike.com.core.model.TodaySessionOverrides
 import wallcrawl.elopenmike.com.core.model.TrainingFrequencyRecencyEvidence
 import wallcrawl.elopenmike.com.core.model.UserRestPreference
 import wallcrawl.elopenmike.com.core.model.WorkoutSession
@@ -109,22 +110,25 @@ class WorkoutGenerationContextBuilder(
 
     suspend fun build(
         intent: WorkoutPlanningIntent = WorkoutPlanningIntent.ORDINARY,
-        regenerationIndex: Int? = null
-    ): WorkoutGenerationContext = buildContext(intent, regenerationIndex, null, null)
+        regenerationIndex: Int? = null,
+        sessionOverrides: TodaySessionOverrides = TodaySessionOverrides.NONE
+    ): WorkoutGenerationContext = buildContext(intent, regenerationIndex, null, null, sessionOverrides)
 
     /** Caller owns gate → Room transaction. These reads replace every gate-taking bootstrap read. */
     internal suspend fun buildInTransaction(
         intent: WorkoutPlanningIntent,
         regenerationIndex: Int?,
         read: ConditionContextRead,
-        support: ConditionSupportCatalog
-    ): WorkoutGenerationContext = buildContext(intent, regenerationIndex, read, support)
+        support: ConditionSupportCatalog,
+        sessionOverrides: TodaySessionOverrides = TodaySessionOverrides.NONE
+    ): WorkoutGenerationContext = buildContext(intent, regenerationIndex, read, support, sessionOverrides)
 
     private suspend fun buildContext(
         intent: WorkoutPlanningIntent,
         regenerationIndex: Int?,
         transactionRead: ConditionContextRead?,
-        transactionSupport: ConditionSupportCatalog?
+        transactionSupport: ConditionSupportCatalog?,
+        sessionOverrides: TodaySessionOverrides
     ): WorkoutGenerationContext {
         val now = Instant.ofEpochMilli(transactionRead?.history?.asOfTimestamp ?: nowTimestamp())
         val zone = transactionRead?.history?.zoneId ?: zoneId()
@@ -264,7 +268,7 @@ class WorkoutGenerationContextBuilder(
             fitnessGoal = programInput?.enrollment?.configuration?.primaryGoal ?: profile.primaryGoal,
             experienceLevel = profile.experienceLevel,
             availableEquipment = profile.availableEquipment,
-            preferredWorkoutDurationMinutes = profile.preferredDurationMinutes,
+            preferredWorkoutDurationMinutes = sessionOverrides.durationMinutes ?: profile.preferredDurationMinutes,
             trainingFrequencyDaysPerWeek = programInput?.enrollment?.configuration?.sessionsPerWeek ?: profile.daysPerWeek,
             musclePriorities = profile.musclePriorities,
             recentWorkoutHistory = recentCompletedSessions,
@@ -296,7 +300,8 @@ class WorkoutGenerationContextBuilder(
             conditionPlanning = conditionPlanning,
             conditionHistory = conditionRead?.history?.takeIf { profile.activeConditions.isNotEmpty() || it.pending.isNotEmpty() },
             conditionSupport = support,
-            phaseExercises = allExercises.filter(WorkoutPhasePolicy::isCatalogCandidate)
+            phaseExercises = allExercises.filter(WorkoutPhasePolicy::isCatalogCandidate),
+            sessionOverrides = sessionOverrides
         ).also { it.validatedProgramSession() }
         if (trainingProgramState == null || recentCompletedSessions.size < MAX_RECENT_SESSIONS) return context
         val missingWeights = conditionCandidates.filter {

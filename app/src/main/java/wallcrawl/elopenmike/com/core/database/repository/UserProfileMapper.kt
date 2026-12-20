@@ -50,6 +50,10 @@ internal fun UserProfileEntity.toUserProfile(): UserProfile {
         excludedExerciseIdsJson.split(PERSISTED_LIST_SEPARATOR).filter { it.isNotBlank() }
     }
     val decodedGoals = decodeFitnessGoals(fitnessGoalsJson).ifEmpty { setOf(primaryGoal) }
+    val decodedEquipmentProfiles = EquipmentProfilesCodec.decode(equipmentProfilesJson)
+    require(activeEquipmentProfileId == null || decodedEquipmentProfiles.any { it.id == activeEquipmentProfileId }) {
+        "Active equipment profile '$activeEquipmentProfileId' does not exist."
+    }
 
     return UserProfile(
         id = id,
@@ -75,43 +79,52 @@ internal fun UserProfileEntity.toUserProfile(): UserProfile {
         activeConditions = ConditionContextCodec.decodeSelections(activeConditionsJson),
         unresolvedTrainingConstraintsRaw = unresolvedConstraints,
         reportedConditions = ConditionContextCodec.decodeReports(reportedConditionsJson),
-        dumbbellRack = dumbbellRackJson?.let(DumbbellRackCodec::decode)
+        dumbbellRack = dumbbellRackJson?.let(DumbbellRackCodec::decode),
+        equipmentProfiles = decodedEquipmentProfiles,
+        activeEquipmentProfileId = activeEquipmentProfileId
     )
 }
 
-internal fun UserProfile.toUserProfileEntity(): UserProfileEntity = UserProfileEntity(
-    id = id,
-    revision = revision,
-    name = name,
-    primaryGoal = primaryGoal,
-    experienceLevel = experienceLevel,
-    preferredDurationMinutes = preferredDurationMinutes,
-    daysPerWeek = daysPerWeek,
-    availableEquipmentJson = availableEquipment.joinToString(PERSISTED_LIST_SEPARATOR),
-    preferredUnit = preferredUnit,
-    musclePrioritiesJson = musclePriorities.entries.joinToString(PERSISTED_LIST_SEPARATOR) {
-        "${it.key}$PERSISTED_PAIR_SEPARATOR${it.value.name}"
-    },
-    excludedExerciseIdsJson = excludedExerciseIds.joinToString(PERSISTED_LIST_SEPARATOR),
-    onboardingCompleted = onboardingCompleted,
-    personalizationCompleted = personalizationCompleted,
-    trainingConstraintsJson = unresolvedTrainingConstraintsRaw?.also {
-        require(decodeTrainingConstraints(it).first == trainingConstraints) {
-            "Unresolved training constraints cannot be changed through known constraint controls."
-        }
-    } ?: trainingConstraints.joinToString(PERSISTED_LIST_SEPARATOR) { it.name },
-    returningAfterBreakWeeks = returningAfterBreakWeeks,
-    confirmedStartingLoadsJson = confirmedStartingLoads.entries
-        .joinToString(PERSISTED_LIST_SEPARATOR) { "${it.key}$PERSISTED_PAIR_SEPARATOR${it.value}" },
-    fitnessGoalsJson = goals.joinToString(PERSISTED_LIST_SEPARATOR) { it.name },
-    movementCapabilitiesJson = MovementCapabilitiesCodec.encode(movementCapabilities),
-    themePreference = themePreference,
-    gender = gender,
-    illustrationPreference = illustrationPreference,
-    activeConditionsJson = ConditionContextCodec.encodeSelections(activeConditions),
-    reportedConditionsJson = ConditionContextCodec.encodeReports(reportedConditions),
-    dumbbellRackJson = dumbbellRack?.let(DumbbellRackCodec::encode)
-)
+internal fun UserProfile.toUserProfileEntity(): UserProfileEntity {
+    require(activeEquipmentProfileId == null || equipmentProfiles.any { it.id == activeEquipmentProfileId }) {
+        "Active equipment profile '$activeEquipmentProfileId' does not exist."
+    }
+    return UserProfileEntity(
+        id = id,
+        revision = revision,
+        name = name,
+        primaryGoal = primaryGoal,
+        experienceLevel = experienceLevel,
+        preferredDurationMinutes = preferredDurationMinutes,
+        daysPerWeek = daysPerWeek,
+        availableEquipmentJson = availableEquipment.joinToString(PERSISTED_LIST_SEPARATOR),
+        preferredUnit = preferredUnit,
+        musclePrioritiesJson = musclePriorities.entries.joinToString(PERSISTED_LIST_SEPARATOR) {
+            "${it.key}$PERSISTED_PAIR_SEPARATOR${it.value.name}"
+        },
+        excludedExerciseIdsJson = excludedExerciseIds.joinToString(PERSISTED_LIST_SEPARATOR),
+        onboardingCompleted = onboardingCompleted,
+        personalizationCompleted = personalizationCompleted,
+        trainingConstraintsJson = unresolvedTrainingConstraintsRaw?.also {
+            require(decodeTrainingConstraints(it).first == trainingConstraints) {
+                "Unresolved training constraints cannot be changed through known constraint controls."
+            }
+        } ?: trainingConstraints.joinToString(PERSISTED_LIST_SEPARATOR) { it.name },
+        returningAfterBreakWeeks = returningAfterBreakWeeks,
+        confirmedStartingLoadsJson = confirmedStartingLoads.entries
+            .joinToString(PERSISTED_LIST_SEPARATOR) { "${it.key}$PERSISTED_PAIR_SEPARATOR${it.value}" },
+        fitnessGoalsJson = goals.joinToString(PERSISTED_LIST_SEPARATOR) { it.name },
+        movementCapabilitiesJson = MovementCapabilitiesCodec.encode(movementCapabilities),
+        themePreference = themePreference,
+        gender = gender,
+        illustrationPreference = illustrationPreference,
+        activeConditionsJson = ConditionContextCodec.encodeSelections(activeConditions),
+        reportedConditionsJson = ConditionContextCodec.encodeReports(reportedConditions),
+        dumbbellRackJson = dumbbellRack?.let(DumbbellRackCodec::encode),
+        equipmentProfilesJson = EquipmentProfilesCodec.encode(equipmentProfiles),
+        activeEquipmentProfileId = activeEquipmentProfileId
+    )
+}
 
 private fun decodeFitnessGoals(raw: String): Set<FitnessGoal> {
     if (raw.isBlank()) return emptySet()
