@@ -102,6 +102,11 @@ data class TemplateEditorUiState(
      */
     val isDraftIncomplete: Boolean = false,
     /**
+     * Saved names for custom exercises including soft-deleted tombstones so a template
+     * referencing a deleted custom exercise still shows its name above the removal notice.
+     */
+    val historicalCustomNames: Map<String, String> = emptyMap(),
+    /**
      * The picker's search, so typing "sentadilla" finds the same exercises as typing
      * "squat". Empty until the catalog and overlay have loaded, which only means the
      * picker lists nothing until then.
@@ -169,7 +174,8 @@ class TemplateEditorViewModel(
     private val nowTimestamp: () -> Long = System::currentTimeMillis,
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
     private val locale: () -> Locale = Locale::getDefault,
-    private val conditionContext: (suspend () -> WorkoutGenerationContext)? = null
+    private val conditionContext: (suspend () -> WorkoutGenerationContext)? = null,
+    private val historicalCustomNames: (suspend () -> Map<String, String>)? = null
 ) : ViewModel() {
     // Restored before the load starts, so the asynchronous load can see that a draft is
     // already on screen and fill in only the reference data around it.
@@ -221,7 +227,8 @@ class TemplateEditorViewModel(
             try {
                 val loadedProfile = userProfileRepository.getProfileOnce()
                 val exercises = exerciseCatalog.getAllExercises().first()
-                val template = templateId?.let { templateRepository.getTemplate(it) }
+                val template = templateId?.let { templateRepository.getTemplateForEditing(it) }
+                val deletedCustomNames = historicalCustomNames?.invoke().orEmpty()
                 val localization =
                     localizationSource?.localization() ?: ExerciseLocalization.EMPTY
                 // Folding every catalog and overlay term is the one expensive step here, so
@@ -246,6 +253,7 @@ class TemplateEditorViewModel(
                         it.copy(
                             isLoading = false,
                             availableEquipment = loadedProfile.availableEquipment.toSet(),
+                            historicalCustomNames = deletedCustomNames,
                             searchIndex = searchIndex,
                             unresolvedRowIds = it.unresolvedRows(catalogById),
                             errorMessage = R.string.template_error_missing
@@ -274,6 +282,7 @@ class TemplateEditorViewModel(
                     selectedExercises = savedRows,
                     availableEquipment = loadedProfile.availableEquipment.toSet(),
                     weightUnit = template?.weightUnit,
+                    historicalCustomNames = deletedCustomNames,
                     searchIndex = searchIndex
                 ).withUnitIfUnweighed(loadedProfile.preferredUnit)
                 baseline = EditorBaseline(
@@ -297,6 +306,7 @@ class TemplateEditorViewModel(
                     restored.copy(
                         isLoading = false,
                         availableEquipment = loadedProfile.availableEquipment.toSet(),
+                        historicalCustomNames = deletedCustomNames,
                         searchIndex = searchIndex,
                         isDraftIncomplete = restored.isDraftIncomplete || unitLost,
                         errorMessage = if (unitLost) {
@@ -1050,7 +1060,8 @@ class TemplateEditorViewModel(
             userProfileRepository: UserProfileRepository,
             exerciseCatalog: ExerciseCatalog,
             localizationSource: ExerciseLocalizationSource? = null,
-            conditionContext: (suspend () -> WorkoutGenerationContext)? = null
+            conditionContext: (suspend () -> WorkoutGenerationContext)? = null,
+            historicalCustomNames: (suspend () -> Map<String, String>)? = null
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 TemplateEditorViewModel(
@@ -1060,7 +1071,8 @@ class TemplateEditorViewModel(
                     exerciseCatalog = exerciseCatalog,
                     localizationSource = localizationSource,
                     savedStateHandle = createSavedStateHandle(),
-                    conditionContext = conditionContext
+                    conditionContext = conditionContext,
+                    historicalCustomNames = historicalCustomNames
                 )
             }
         }

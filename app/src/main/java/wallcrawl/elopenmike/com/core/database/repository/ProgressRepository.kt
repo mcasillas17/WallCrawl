@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import wallcrawl.elopenmike.com.core.database.WallCrawlDatabase
+import wallcrawl.elopenmike.com.core.database.entity.toCustomExercise
 import wallcrawl.elopenmike.com.core.database.relation.toWorkoutSession
 import wallcrawl.elopenmike.com.core.ai.TrainingFrequencyRecencyPolicy
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits
@@ -104,7 +105,7 @@ class OfflineProgressRepository(
     override fun observeExerciseHistory(
         exerciseId: String?, now: () -> Instant
     ): Flow<ExerciseHistorySnapshot?> = database.invalidationTracker.createFlow(
-        "user_profiles", "workout_sessions", "workout_exercises", "workout_sets"
+        "user_profiles", "workout_sessions", "workout_exercises", "workout_sets", "custom_exercises"
     ).map {
         database.withTransaction {
             val profile = database.userProfileDao().getProfile(UserProfile.DEFAULT_PROFILE_ID) ?: return@withTransaction null
@@ -113,7 +114,12 @@ class OfflineProgressRepository(
             val options = dao.selectChartExerciseIds(asOf)
             val selected = exerciseId?.takeIf { it in options } ?: options.firstOrNull()
             val recordedIds = options.toHashSet()
-            val names = catalogSource.snapshot().exercises.filter { it.id in recordedIds }.associate { it.id to it.name }
+            val customNames = database.customExerciseDao().getAllIncludingDeleted()
+                .filter { it.id in recordedIds }
+                .associate { it.id to it.name }
+            val names = catalogSource.snapshot().exercises
+                .filter { it.id in recordedIds }
+                .associate { it.id to it.name } + customNames
             // Chunk by session so repeated instances are pooled together. Only the requested
             // exercise's eligible sets are materialized, and each batch reduces to chart points.
             val points = selected?.let { id ->
@@ -133,7 +139,7 @@ class OfflineProgressRepository(
 
     override fun observeProgress(now: () -> Instant, zoneId: ZoneId): Flow<ProgressSnapshot?> {
         return database.invalidationTracker.createFlow(
-            "user_profiles", "workout_sessions", "workout_exercises", "workout_sets"
+            "user_profiles", "workout_sessions", "workout_exercises", "workout_sets", "custom_exercises"
         ).map {
             localDataWriteGate.withLock {
                 database.withTransaction {
@@ -143,6 +149,8 @@ class OfflineProgressRepository(
                     val profile = database.userProfileDao().getProfile(UserProfile.DEFAULT_PROFILE_ID)
                         ?.toUserProfile() ?: return@withTransaction null
                     val catalog = catalogSource.snapshot()
+                    val customExercises = database.customExerciseDao().getAllIncludingDeleted()
+                        .map { it.toCustomExercise().toExercise() }
                     val historyDao = database.completedWorkoutHistoryDao()
                     val weeklySessions = historyDao.getCompletedSessionsInRange(
                         previousWeek.startEpochMillis, week.endEpochMillisExclusive
@@ -163,7 +171,7 @@ class OfflineProgressRepository(
                         overview = calculator.calculate(
                             completedSessions = recent,
                             profile = profile,
-                            catalogExercises = catalog.exercises,
+                            catalogExercises = catalog.exercises + customExercises,
                             nowTimestamp = instant.toEpochMilli(),
                             zoneId = zoneId,
                             weeklySessions = weeklySessions,
@@ -190,7 +198,8 @@ class OfflineProgressRepository(
         now: () -> Instant,
         zoneId: ZoneId
     ): Flow<ProgressAnalyticsSnapshot?> = database.invalidationTracker.createFlow(
-        "user_profiles", "workout_sessions", "workout_exercises", "workout_sets", "workout_recommendation_records"
+        "user_profiles", "workout_sessions", "workout_exercises", "workout_sets",
+        "workout_recommendation_records", "custom_exercises"
     ).map {
         localDataWriteGate.withLock {
             database.withTransaction {
@@ -201,6 +210,8 @@ class OfflineProgressRepository(
                 val profile = database.userProfileDao().getProfile(UserProfile.DEFAULT_PROFILE_ID)
                     ?.toUserProfile() ?: return@withTransaction null
                 val catalog = catalogSource.snapshot()
+                val customExercises = database.customExerciseDao().getAllIncludingDeleted()
+                    .map { it.toCustomExercise().toExercise() }
                 val dao = database.workoutSessionDao()
                 val size = dao.selectAnalyticsRangeSize(start, end)
                 if (size.sessionCount > MAX_RANGE_SESSIONS || size.exerciseCount > MAX_RANGE_EXERCISES ||
@@ -228,7 +239,10 @@ class OfflineProgressRepository(
                 // Overflow lists nothing rather than a partial list; the chart itself is unaffected.
                 val options = dao.selectAnalyticsExerciseIds(MAX_EXERCISE_OPTIONS + 1)
                     .takeIf { it.size <= MAX_EXERCISE_OPTIONS }
-                val exercisesById = catalog.exercises.associateBy { it.id }
+                // Reviewed weekly dose still strictly omits every custom exercise by ID prefix
+                // (`LedgerOmissionReason.CUSTOM_EXERCISE`); custom exercises only supply names and
+                // broad legacy-primary muscle labels for non-dose activity views.
+                val exercisesById = catalog.exercises.associateBy { it.id } + customExercises.associateBy { it.id }
                 // Everything is read; the pure calculation runs after the gate and transaction are
                 // released, so writers wait only for the reads, not for the computation.
                 val compute: () -> ProgressAnalyticsSnapshot = {

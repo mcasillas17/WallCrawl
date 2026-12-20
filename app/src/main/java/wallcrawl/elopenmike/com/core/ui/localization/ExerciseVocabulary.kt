@@ -13,6 +13,7 @@ import java.text.Collator
 import java.util.Locale
 import wallcrawl.elopenmike.com.core.exercise.localization.ExerciseLocalization
 import wallcrawl.elopenmike.com.core.exercise.localization.ExerciseLocalizationSource
+import wallcrawl.elopenmike.com.core.model.CustomExercise
 import wallcrawl.elopenmike.com.core.model.Exercise
 
 /**
@@ -31,23 +32,28 @@ class ExerciseVocabulary(
 ) {
     /** The exercise's name for this reader, or its catalog name when untranslated. */
     fun exerciseName(exercise: Exercise): String =
-        localization.exerciseName(exercise.id, languageTag) ?: exercise.name
+        if (exercise.isCustom) exercise.name
+        else localization.exerciseName(exercise.id, languageTag) ?: exercise.name
 
     /**
      * The exercise's name from an id alone, for screens that only stored the id.
      *
-     * [fallback] is the catalog's English name when the caller has it. With neither, the id
-     * is turned into words — the same last resort the app already used for a workout logged
-     * against an exercise the current catalog no longer contains.
+     * [fallback] is the catalog's English name (or a custom exercise's user-authored name)
+     * when the caller has it. Custom IDs without a fallback never render their raw UUID.
      */
-    fun exerciseName(exerciseId: String, fallback: String? = null): String =
-        localization.exerciseName(exerciseId, languageTag)
+    fun exerciseName(exerciseId: String, fallback: String? = null): String {
+        if (CustomExercise.isCustomId(exerciseId)) {
+            return fallback?.takeIf(String::isNotBlank) ?: defaultCustomExerciseLabel
+        }
+        return localization.exerciseName(exerciseId, languageTag)
             ?: fallback
             ?: exerciseId.split('-').joinToString(" ") { word -> word.replaceFirstChar(Char::uppercase) }
+    }
 
     /** The localized summary, with neutral catalog guidance as its original-language fallback. */
     fun coachingSummary(exercise: Exercise): String? =
-        localization.coachingSummary(exercise.id, languageTag)
+        if (exercise.isCustom) exercise.executionGuidance
+        else localization.coachingSummary(exercise.id, languageTag)
             ?: originalCoachingSummary(exercise)
 
     /**
@@ -56,7 +62,8 @@ class ExerciseVocabulary(
      * instead to read in the reader's language.
      */
     fun coachingSummary(exerciseId: String): String? =
-        localization.coachingSummary(exerciseId, languageTag)
+        if (CustomExercise.isCustomId(exerciseId)) null
+        else localization.coachingSummary(exerciseId, languageTag)
             ?: localization.coachingSummary(exerciseId, CATALOG_LANGUAGE)
 
     private fun originalCoachingSummary(exercise: Exercise): String? =
@@ -66,15 +73,24 @@ class ExerciseVocabulary(
 
     /**
      * True when execution or programming text has no translation in the reader's language.
+     * User-authored custom exercise notes stay in whatever language the user wrote them in.
      */
     fun hasUntranslatedCoachingSummary(exercise: Exercise): Boolean =
-        !readsCatalogLanguage &&
+        !exercise.isCustom &&
+            !readsCatalogLanguage &&
             localization.coachingSummary(exercise.id, languageTag) == null &&
             originalCoachingSummary(exercise) != null
 
     /** Whether this reader reads the language the catalog itself is written in. */
     private val readsCatalogLanguage: Boolean =
         Locale.forLanguageTag(languageTag).language == CATALOG_LANGUAGE
+
+    private val defaultCustomExerciseLabel: String =
+        if (Locale.forLanguageTag(languageTag).language.equals("es", ignoreCase = true)) {
+            "Ejercicio personalizado"
+        } else {
+            "Custom exercise"
+        }
 
     /** A canonical muscle name written for this reader. */
     fun muscle(canonicalName: String): String =

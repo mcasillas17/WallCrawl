@@ -14,7 +14,9 @@ import wallcrawl.elopenmike.com.core.database.entity.ProgramEnrollmentEntity
 import wallcrawl.elopenmike.com.core.database.entity.ProgramSessionAssociationEntity
 import wallcrawl.elopenmike.com.core.database.dao.CompletedWorkoutHistoryDao
 import wallcrawl.elopenmike.com.core.database.dao.ConditionReassessmentDao
+import wallcrawl.elopenmike.com.core.database.dao.CustomExerciseDao
 import wallcrawl.elopenmike.com.core.database.entity.ConditionReassessmentPendingEntity
+import wallcrawl.elopenmike.com.core.database.entity.CustomExerciseEntity
 import wallcrawl.elopenmike.com.core.database.dao.DeloadPreferencesDao
 import wallcrawl.elopenmike.com.core.database.entity.DeloadPreferencesEntity
 import wallcrawl.elopenmike.com.core.database.dao.LocalDataBackupDao
@@ -39,7 +41,7 @@ import wallcrawl.elopenmike.com.core.database.entity.WorkoutTemplateExerciseEnti
  * Exposed as a constant so provenance recorded in an export names the same number the
  * database is actually built with, rather than a copy that can drift after a migration.
  */
-const val WALLCRAWL_SCHEMA_VERSION = 23
+const val WALLCRAWL_SCHEMA_VERSION = 24
 
 @Database(
     entities = [
@@ -54,7 +56,8 @@ const val WALLCRAWL_SCHEMA_VERSION = 23
         DeloadPreferencesEntity::class,
         ProgramEnrollmentEntity::class,
         ProgramSessionAssociationEntity::class,
-        ConditionReassessmentPendingEntity::class
+        ConditionReassessmentPendingEntity::class,
+        CustomExerciseEntity::class
     ],
     version = WALLCRAWL_SCHEMA_VERSION,
     exportSchema = true
@@ -73,6 +76,7 @@ abstract class WallCrawlDatabase : RoomDatabase() {
     abstract fun localDataBackupDao(): LocalDataBackupDao
     abstract fun deloadPreferencesDao(): DeloadPreferencesDao
     abstract fun conditionReassessmentDao(): ConditionReassessmentDao
+    abstract fun customExerciseDao(): CustomExerciseDao
 
     companion object {
         private const val DATABASE_NAME = "wallcrawl.db"
@@ -521,6 +525,32 @@ abstract class WallCrawlDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_23_24 = object : Migration(23, 24) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `custom_exercises` (
+                        `id` TEXT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `exerciseType` TEXT NOT NULL,
+                        `primaryMusclesJson` TEXT NOT NULL,
+                        `secondaryMusclesJson` TEXT NOT NULL,
+                        `listedEquipmentJson` TEXT NOT NULL,
+                        `setupNotes` TEXT NOT NULL,
+                        `createdAtTimestamp` INTEGER NOT NULL,
+                        `updatedAtTimestamp` INTEGER NOT NULL,
+                        `deletedAtTimestamp` INTEGER,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_custom_exercises_deletedAtTimestamp_name` " +
+                        "ON `custom_exercises` (`deletedAtTimestamp`, `name`)"
+                )
+            }
+        }
+
         val MIGRATION_17_18 = object : Migration(17, 18) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 // The released v17 and the condition-evidence preview used the same version number.
@@ -588,7 +618,8 @@ abstract class WallCrawlDatabase : RoomDatabase() {
                 MIGRATION_19_20,
                 MIGRATION_20_21,
                 MIGRATION_21_22,
-                MIGRATION_22_23
+                MIGRATION_22_23,
+                MIGRATION_23_24
             )
     }
 }

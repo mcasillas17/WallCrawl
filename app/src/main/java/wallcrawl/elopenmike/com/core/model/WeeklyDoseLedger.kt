@@ -33,7 +33,10 @@ enum class LedgerOmissionReason {
      * name in the stored ledger. It covers a draft and a record whose provenance does not
      * match its state; an accepted record, human or AI, is credited instead.
      */
-    METADATA_NOT_APPROVED
+    METADATA_NOT_APPROVED,
+
+    /** User-created custom exercise; never credited to reviewed weekly primary dose. */
+    CUSTOM_EXERCISE
 }
 
 /**

@@ -9,6 +9,7 @@ import wallcrawl.elopenmike.com.core.backup.LocalDataRestoreRefusedException
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveException
 import wallcrawl.elopenmike.com.core.backup.ArchiveRejection
 import wallcrawl.elopenmike.com.core.database.entity.ConditionReassessmentPendingEntity
+import wallcrawl.elopenmike.com.core.database.entity.CustomExerciseEntity
 import wallcrawl.elopenmike.com.core.database.entity.ProgramEnrollmentEntity
 import wallcrawl.elopenmike.com.core.database.entity.ProgramSessionAssociationEntity
 import wallcrawl.elopenmike.com.core.database.entity.UserProfileEntity
@@ -32,7 +33,8 @@ data class LocalDataRows(
     val deloadPreferences: List<DeloadPreferencesEntity> = emptyList(),
     val programEnrollments: List<ProgramEnrollmentEntity> = emptyList(),
     val programAssociations: List<ProgramSessionAssociationEntity> = emptyList(),
-    val pendingConditionReassessments: List<ConditionReassessmentPendingEntity> = emptyList()
+    val pendingConditionReassessments: List<ConditionReassessmentPendingEntity> = emptyList(),
+    val customExercises: List<CustomExerciseEntity> = emptyList()
 )
 
 /**
@@ -118,6 +120,18 @@ interface LocalDataBackupDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertPendingConditionReassessments(rows: List<ConditionReassessmentPendingEntity>)
 
+    @Query("SELECT * FROM custom_exercises ORDER BY id ASC")
+    suspend fun selectCustomExercises(): List<CustomExerciseEntity>
+
+    @Query("SELECT COUNT(*) FROM custom_exercises")
+    suspend fun countCustomExercises(): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertCustomExercises(exercises: List<CustomExerciseEntity>)
+
+    @Query("DELETE FROM custom_exercises")
+    suspend fun deleteCustomExercises()
+
     @Transaction
     suspend fun readAllForExport(): LocalDataRows = readAll()
 
@@ -143,7 +157,8 @@ interface LocalDataBackupDao {
             deloadPreferences = selectDeloadPreferences(),
             programEnrollments = selectProgramEnrollments(),
             programAssociations = selectProgramAssociations(),
-            pendingConditionReassessments = selectPendingConditionReassessments()
+            pendingConditionReassessments = selectPendingConditionReassessments(),
+            customExercises = selectCustomExercises()
         )
     }
 
@@ -170,7 +185,7 @@ interface LocalDataBackupDao {
     suspend fun isEmptyDestination(): Boolean =
         countSessions() == 0 && countTemplates() == 0 && countOnboardedProfiles() == 0 &&
             countDeloadPreferences() == 0 && countProgramEnrollments() == 0 && countProgramAssociations() == 0 &&
-            !hasConditionReassessmentPending()
+            !hasConditionReassessmentPending() && countCustomExercises() == 0
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertProfile(profile: UserProfileEntity)
@@ -244,6 +259,7 @@ interface LocalDataBackupDao {
         deleteSessions()
         deleteTemplateExercises()
         deleteTemplates()
+        deleteCustomExercises()
         deleteProfiles()
         deleteLedgerCache()
     }
@@ -283,5 +299,6 @@ interface LocalDataBackupDao {
         insertProgramEnrollments(rows.programEnrollments)
         insertProgramAssociations(rows.programAssociations)
         insertPendingConditionReassessments(rows.pendingConditionReassessments)
+        insertCustomExercises(rows.customExercises)
     }
 }

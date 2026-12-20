@@ -789,4 +789,5 @@ internal fun LedgerOmissionReason.labelRes(): Int = when (this) {
     LedgerOmissionReason.UNKNOWN_EXERCISE -> R.string.progress_omission_unknown_exercise
     LedgerOmissionReason.MISSING_REVIEWED_METADATA -> R.string.progress_omission_missing_metadata
     LedgerOmissionReason.METADATA_NOT_APPROVED -> R.string.progress_omission_not_approved
+    LedgerOmissionReason.CUSTOM_EXERCISE -> R.string.progress_omission_custom_exercise
 }

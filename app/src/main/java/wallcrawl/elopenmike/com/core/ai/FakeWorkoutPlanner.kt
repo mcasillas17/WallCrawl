@@ -61,10 +61,11 @@ class FakeWorkoutPlanner(
         val budgetSeconds = context.effectiveWorkoutDurationMinutes.toLong() * 60L
         val supportiveSeconds = WorkoutDurationEstimator.estimateSeconds(supportive)
         if (ready != null && supportiveSeconds >= budgetSeconds) refuse("insufficient-duration")
+        val plannerAllowed = context.allowedExercises.filterNot(Exercise::isCustom)
         val eligible = if (context.userProfile.demandRestrictions.active) {
             val policy = ConditionPlanningPolicy()
-            context.allowedExercises.filter { policy.ordinaryEligible(it, context.userProfile, context.automaticEligibilityResult != null) }
-        } else context.allowedExercises
+            plannerAllowed.filter { policy.ordinaryEligible(it, context.userProfile, context.automaticEligibilityResult != null) }
+        } else plannerAllowed
         val candidates = if (ready == null) eligible else eligible.filter {
             it.id in ready.ordinaryRules && it.id !in reservedIds
         }

@@ -508,6 +508,13 @@ private fun ActiveWorkoutContent(
                     }
                     WorkoutPhaseLabel(exercise.prescription.purpose)
                     Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    if (wallcrawl.elopenmike.com.core.model.CustomExercise.isCustomId(exercise.exerciseId)) {
+                        Text(
+                            stringResource(R.string.custom_exercise_unreviewed_badge),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                     val effort = exercise.prescription.effortTarget?.let {
                         val min = LocaleFormatting.formatCount(it.minRir, locale)
                         val range = if (it.minRir == it.maxRir) min else stringResource(R.string.prescription_rep_range,
@@ -852,10 +859,28 @@ private fun ActiveWorkoutContent(
                         }, demonstration = {
                             ExerciseIllustration(state.currentCatalogExercise, visualProvider, Modifier.fillMaxSize())
                         }) {
-                            Text(state.currentCatalogExercise?.let(vocabulary::coachingSummary)
-                                ?: stringResource(R.string.exercise_detail_no_programming))
-                            if (state.currentCatalogExercise?.let(vocabulary::hasUntranslatedCoachingSummary) == true)
-                                Text(stringResource(R.string.exercise_detail_original_language), style = MaterialTheme.typography.bodySmall)
+                            val isCustom = wallcrawl.elopenmike.com.core.model.CustomExercise.isCustomId(exercise.exerciseId)
+                            if (isCustom) {
+                                Text(
+                                    stringResource(R.string.custom_exercise_unreviewed_badge),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    state.currentCatalogExercise?.let(vocabulary::coachingSummary)
+                                        ?: stringResource(R.string.custom_exercise_no_setup_notes)
+                                )
+                                Text(
+                                    stringResource(R.string.custom_exercise_detail_disclosure),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Text(state.currentCatalogExercise?.let(vocabulary::coachingSummary)
+                                    ?: stringResource(R.string.exercise_detail_no_programming))
+                                if (state.currentCatalogExercise?.let(vocabulary::hasUntranslatedCoachingSummary) == true)
+                                    Text(stringResource(R.string.exercise_detail_original_language), style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }

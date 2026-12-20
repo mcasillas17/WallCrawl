@@ -17,6 +17,11 @@ interface WorkoutTemplateRepository {
     fun observeTemplate(templateId: String): Flow<WorkoutTemplate?>
     suspend fun getTemplate(templateId: String): WorkoutTemplate?
     /**
+     * Reads [templateId] for editing without refusing rows whose exercise was later deleted,
+     * so the editor can flag those rows and let the user remove or replace them.
+     */
+    suspend fun getTemplateForEditing(templateId: String): WorkoutTemplate? = getTemplate(templateId)
+    /**
      * Writes [template]. With [mustExist], the write is an edit of a template already
      * saved: if it is gone — deleted, or removed with all local data — this throws
      * [MissingTemplateException] rather than writing it back into existence.
@@ -56,6 +61,11 @@ class OfflineWorkoutTemplateRepository(
             ?: return null
         validateCatalogReferences(template)
         return template
+    }
+
+    override suspend fun getTemplateForEditing(templateId: String): WorkoutTemplate? {
+        requireValidTemplateId(templateId)
+        return templateDao.getTemplateWithExercises(templateId)?.toWorkoutTemplate()
     }
 
     override suspend fun saveTemplate(template: WorkoutTemplate, mustExist: Boolean) {

@@ -80,6 +80,16 @@ class GeneratedWorkoutValidator(
             )
         }
 
+        if (wallcrawl.elopenmike.com.core.model.CustomExercise.isCustomId(exercise.exerciseId)) {
+            return listOf(
+                ProgramViolation(
+                    code = ProgramViolationCode.UNKNOWN_EXERCISE_ID,
+                    exerciseId = exercise.exerciseId,
+                    orderIndex = index
+                )
+            )
+        }
+
         // Verify exercise exists in the official catalog.
         val catalogExercise = exerciseCatalog.getExerciseById(exercise.exerciseId)
             ?: return listOf(

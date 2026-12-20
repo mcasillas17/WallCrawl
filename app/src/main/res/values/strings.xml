@@ -1422,4 +1422,52 @@
         <item quantity="one">%1$s set row</item>
         <item quantity="other">%1$s set rows</item>
     </plurals>
+
+    <!-- Custom user-created exercises -->
+    <string name="progress_omission_custom_exercise">User-created exercises (not reviewed)</string>
+    <string name="custom_exercise_create_action">New exercise</string>
+    <string name="custom_exercise_filter_only">My exercises</string>
+    <string name="custom_exercise_badge">Custom</string>
+    <string name="custom_exercise_unreviewed_badge">User-created · Unreviewed</string>
+    <string name="custom_exercise_deleted_badge">Deleted custom exercise · Unreviewed</string>
+    <string name="custom_exercise_deleted_fallback">Deleted custom exercise</string>
+    <string name="custom_exercise_detail_disclosure">You created this exercise on this device. It can be used in custom templates and manual workouts. Automatic workout plans and reviewed weekly primary dose only use reviewed exercises from the bundled catalog.</string>
+    <string name="custom_exercise_progress_disclosure">User-created exercise (unreviewed). Excluded from automatic workout plans and reviewed weekly primary dose.</string>
+    <string name="custom_exercise_setup_notes_heading">Setup notes</string>
+    <string name="custom_exercise_no_setup_notes">User-created exercise. No setup notes added yet.</string>
+    <string name="custom_exercise_type_label">Exercise format</string>
+    <string name="custom_exercise_edit_action">Edit exercise</string>
+    <string name="custom_exercise_delete_action">Delete exercise</string>
+    <string name="custom_exercise_editor_create_title">New custom exercise</string>
+    <string name="custom_exercise_editor_edit_title">Edit custom exercise</string>
+    <string name="custom_exercise_field_name">Exercise name</string>
+    <string name="custom_exercise_field_name_placeholder">e.g. Belt squat, Meadow row</string>
+    <string name="custom_exercise_field_type">Tracking format</string>
+    <string name="custom_exercise_field_type_locked">Tracking format is locked because this exercise is already used in a saved template or workout.</string>
+    <string name="custom_exercise_field_primary_muscles">Primary muscles (choose 1–5)</string>
+    <string name="custom_exercise_field_secondary_muscles">Secondary muscles (optional)</string>
+    <string name="custom_exercise_field_equipment">Listed equipment (optional)</string>
+    <string name="custom_exercise_field_setup_notes">Personal setup notes (optional)</string>
+    <string name="custom_exercise_field_setup_notes_placeholder">Bench angle, attachment, stance, or personal cues</string>
+    <string name="custom_exercise_editor_scope_note">Stored locally on this device and preserved in local-data exports. Available for manual workouts and custom templates only; excluded from automatic workout planning and reviewed weekly primary dose.</string>
+    <string name="custom_exercise_error_name_required">Enter a name for this exercise.</string>
+    <string name="custom_exercise_error_primary_required">Choose at least one primary muscle.</string>
+    <string name="custom_exercise_error_primary_limit">Choose at most %1$s primary muscles.</string>
+    <string name="custom_exercise_error_secondary_limit">Choose at most %1$s secondary muscles.</string>
+    <string name="custom_exercise_error_equipment_limit">Choose at most %1$s equipment items.</string>
+    <string name="custom_exercise_error_type_locked">Tracking format cannot be changed while this exercise is used in a template or workout.</string>
+    <string name="custom_exercise_error_missing">This custom exercise no longer exists.</string>
+    <string name="custom_exercise_error_limit">You have reached the maximum number of custom exercises on this device.</string>
+    <string name="custom_exercise_error_load_failed">Could not load this custom exercise. Try again.</string>
+    <string name="custom_exercise_error_save_failed">Could not save this custom exercise. Try again.</string>
+    <string name="custom_exercise_error_delete_failed">Could not delete this custom exercise. Try again.</string>
+    <string name="custom_exercise_delete_title">Delete custom exercise?</string>
+    <string name="custom_exercise_delete_body">This removes “%1$s” from your exercise library and template picker. Any completed workout history and charts will keep its name.</string>
+    <plurals name="custom_exercise_delete_template_warning">
+        <item quantity="one">Used in %1$s custom workout template. Remove it from that template before starting it again.</item>
+        <item quantity="other">Used in %1$s custom workout templates. Remove it from those templates before starting them again.</item>
+    </plurals>
+    <string name="custom_exercise_delete_confirm">Delete</string>
+    <string name="custom_exercise_discard_title">Discard changes?</string>
+    <string name="custom_exercise_discard_message">Your unsaved edits to this custom exercise will be lost.</string>
 </resources>

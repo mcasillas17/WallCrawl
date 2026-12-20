@@ -39,6 +39,8 @@ object AppRoutes {
     const val TRENDS = "progress/trends"
     const val MUSCLES = "progress/muscles"
     const val EXERCISES = "exercises"
+    const val CUSTOM_EXERCISE_NEW = "custom_exercise/new"
+    const val CUSTOM_EXERCISE_EDIT = "custom_exercise/{exerciseId}"
     const val CONDITION_REFERENCE = "condition_reference"
     const val PROFILE = "profile"
     const val ACTIVE_WORKOUT = "workout_active/{sessionId}"
@@ -50,6 +52,7 @@ object AppRoutes {
     const val CREDITS = "credits"
 
     fun activeWorkout(sessionId: String) = "workout_active/${Uri.encode(sessionId)}"
+    fun editCustomExercise(exerciseId: String) = "custom_exercise/${Uri.encode(exerciseId)}"
     fun editTemplate(templateId: String) = "workout_template/$templateId"
     fun historyDetail(sessionId: String) = "history/${Uri.encode(sessionId)}"
 }

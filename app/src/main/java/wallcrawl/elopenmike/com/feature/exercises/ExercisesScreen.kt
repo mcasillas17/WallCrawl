@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Search
@@ -25,6 +26,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import wallcrawl.elopenmike.com.R
@@ -33,6 +35,8 @@ import wallcrawl.elopenmike.com.core.model.Exercise
 import wallcrawl.elopenmike.com.core.model.MechanicsType
 import wallcrawl.elopenmike.com.core.model.missingEquipmentAlternatives
 import wallcrawl.elopenmike.com.core.ui.components.ExerciseIllustration
+import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
+import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
@@ -47,6 +51,8 @@ fun ExercisesScreen(
     visualProvider: ExerciseVisualProvider,
     modifier: Modifier = Modifier,
     onOpenConditionReference: (() -> Unit)? = null,
+    onCreateCustomExercise: (() -> Unit)? = null,
+    onEditCustomExercise: ((String) -> Unit)? = null,
     templatesViewModel: WorkoutTemplatesViewModel? = null,
     onCreateTemplate: () -> Unit = {},
     onEditTemplate: (String) -> Unit = {},
@@ -83,9 +89,24 @@ fun ExercisesScreen(
                         TextButton(onClick = viewModel::retryLoad) { Text(stringResource(R.string.history_retry)) }
                     }
                     is ExercisesUiState.Success -> {
-                        ExerciseList(state, viewModel, visualProvider, onOpenConditionReference)
+                        ExerciseList(state, viewModel, visualProvider, onOpenConditionReference, onCreateCustomExercise)
                         state.selectedExerciseDetail?.let { exercise ->
-                            ExerciseDetailSheet(exercise, visualProvider, viewModel::closeExerciseDetail)
+                            ExerciseDetailSheet(
+                                exercise = exercise,
+                                visualProvider = visualProvider,
+                                onDismiss = viewModel::closeExerciseDetail,
+                                templateUsageCount = state.selectedExerciseTemplateUsageCount,
+                                deleteErrorRes = state.deleteErrorRes,
+                                onEditCustomExercise = if (exercise.isCustom && onEditCustomExercise != null) {
+                                    {
+                                        viewModel.closeExerciseDetail()
+                                        onEditCustomExercise(exercise.id)
+                                    }
+                                } else null,
+                                onDeleteCustomExercise = if (exercise.isCustom) {
+                                    { viewModel.deleteCustomExercise(exercise.id) }
+                                } else null
+                            )
                         }
                     }
                 }
@@ -100,12 +121,17 @@ private fun ExerciseList(
     state: ExercisesUiState.Success,
     viewModel: ExercisesViewModel,
     visualProvider: ExerciseVisualProvider,
-    onOpenConditionReference: (() -> Unit)?
+    onOpenConditionReference: (() -> Unit)?,
+    onCreateCustomExercise: (() -> Unit)?
 ) {
     var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val vocabulary = LocalExerciseVocabulary.current
     val locale = LocalConfiguration.current.locales[0]
-    val activeFilters = listOfNotNull(state.selectedMuscle?.let(vocabulary::muscle), state.selectedEquipment?.let(vocabulary::equipment))
+    val activeFilters = listOfNotNull(
+        if (state.customOnly) stringResource(R.string.custom_exercise_filter_only) else null,
+        state.selectedMuscle?.let(vocabulary::muscle),
+        state.selectedEquipment?.let(vocabulary::equipment)
+    )
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
         item {
             OutlinedTextField(
@@ -126,6 +152,16 @@ private fun ExerciseList(
                     Spacer(Modifier.width(6.dp))
                     Text(if (activeFilters.isEmpty()) stringResource(R.string.guided_filters) else
                         stringResource(R.string.guided_filter_count, LocaleFormatting.formatCount(activeFilters.size, locale)))
+                }
+                if (onCreateCustomExercise != null) {
+                    TextButton(
+                        onClick = dropUnlessResumed { onCreateCustomExercise() },
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                    ) {
+                        Icon(Icons.Default.Add, null)
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.custom_exercise_create_action))
+                    }
                 }
                 if (onOpenConditionReference != null) TextButton(onClick = dropUnlessResumed { onOpenConditionReference() },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)) {
@@ -158,6 +194,13 @@ private fun ExerciseList(
                 supportingContent = {
                     val equipment = vocabulary.equipment(exercise.listedEquipment)
                     Column {
+                        if (exercise.isCustom) {
+                            Text(
+                                text = stringResource(R.string.custom_exercise_unreviewed_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         Text(equipment.ifEmpty { vocabulary.muscles(exercise.primaryMuscles) }
                             .joinToString(stringResource(R.string.list_separator)))
                         // The smallest set of equipment that would make this exercise possible.
@@ -181,12 +224,20 @@ private fun ExerciseList(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.guided_filters), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                     TextButton(enabled = activeFilters.isNotEmpty(), onClick = {
+                        viewModel.setCustomOnly(false)
                         viewModel.selectMuscle(null)
                         viewModel.selectEquipment(null)
                     }) { Text(stringResource(R.string.guided_clear_filters)) }
                 }
                 Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(
+                            selected = state.customOnly,
+                            onClick = viewModel::toggleCustomOnly,
+                            label = { Text(stringResource(R.string.custom_exercise_filter_only)) }
+                        )
+                    }
                     FilterOptions(stringResource(R.string.guided_muscles), vocabulary.musclesByLabel(state.availableMuscles),
                         state.selectedMuscle, vocabulary::muscle, viewModel::selectMuscle)
                     FilterOptions(stringResource(R.string.guided_equipment), vocabulary.equipmentByLabel(state.availableEquipment),
@@ -218,20 +269,60 @@ private fun FilterOptions(
 internal fun ExerciseDetailSheet(
     exercise: Exercise,
     visualProvider: ExerciseVisualProvider,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    templateUsageCount: Int = 0,
+    deleteErrorRes: Int? = null,
+    onEditCustomExercise: (() -> Unit)? = null,
+    onDeleteCustomExercise: (() -> Unit)? = null
 ) {
     val vocabulary = LocalExerciseVocabulary.current
     val listSeparator = stringResource(R.string.list_separator)
+    var confirmDelete by rememberSaveable(exercise.id) { mutableStateOf(false) }
+
+    if (confirmDelete && onDeleteCustomExercise != null) {
+        CustomExerciseDeleteDialog(
+            exerciseName = vocabulary.exerciseName(exercise),
+            templateUsageCount = templateUsageCount,
+            onDismiss = { confirmDelete = false },
+            onConfirm = {
+                confirmDelete = false
+                onDeleteCustomExercise()
+            }
+        )
+    }
+
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(vocabulary.exerciseName(exercise), style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.semantics { heading() })
+            if (exercise.isCustom) {
+                WallCrawlCard {
+                    Text(
+                        text = stringResource(R.string.custom_exercise_unreviewed_badge),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.custom_exercise_detail_disclosure),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
             ExerciseIllustration(exercise, visualProvider, height = 200)
             vocabulary.coachingSummary(exercise)?.let { description ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(R.string.exercise_detail_how_to), style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { heading() })
+                    Text(
+                        stringResource(
+                            if (exercise.isCustom) R.string.custom_exercise_setup_notes_heading
+                            else R.string.exercise_detail_how_to
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.semantics { heading() }
+                    )
                     Text(description, style = MaterialTheme.typography.bodyLarge)
                     if (vocabulary.hasUntranslatedCoachingSummary(exercise)) {
                         Text(stringResource(R.string.exercise_detail_original_language), style = MaterialTheme.typography.bodySmall)
@@ -244,7 +335,28 @@ internal fun ExerciseDetailSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             ExerciseDetailsTable(exercise)
-            WallCrawlPrimaryButton(stringResource(R.string.exercise_detail_close), onClick = onDismiss)
+            deleteErrorRes?.let { errorRes ->
+                Text(stringResource(errorRes), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            if (exercise.isCustom) {
+                onEditCustomExercise?.let { editAction ->
+                    WallCrawlPrimaryButton(stringResource(R.string.custom_exercise_edit_action), onClick = editAction)
+                }
+                onDeleteCustomExercise?.let {
+                    WallCrawlOutlinedButton(
+                        text = stringResource(R.string.custom_exercise_delete_action),
+                        onClick = { confirmDelete = true },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                WallCrawlOutlinedButton(
+                    text = stringResource(R.string.exercise_detail_close),
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                WallCrawlPrimaryButton(stringResource(R.string.exercise_detail_close), onClick = onDismiss)
+            }
         }
     }
 }
@@ -256,21 +368,29 @@ private fun ExerciseDetailsTable(exercise: Exercise) {
     val separator = stringResource(R.string.list_separator)
     val noneListed = stringResource(R.string.exercise_detail_none_listed)
     val notRated = stringResource(R.string.exercise_detail_not_rated)
-    val programming = exercise.programming
-    val compound = stringResource(when (programming?.mechanics) {
-        MechanicsType.COMPOUND -> R.string.answer_yes
-        MechanicsType.ISOLATION -> R.string.answer_no
-        null -> R.string.exercise_detail_unclassified
-    })
-    val rows = listOf(
-        R.string.exercise_detail_primary to vocabulary.muscles(exercise.primaryMuscles).joinToString(separator).ifEmpty { noneListed },
-        R.string.exercise_detail_secondary to vocabulary.muscles(exercise.secondaryMuscles).joinToString(separator).ifEmpty { noneListed },
-        R.string.exercise_detail_compound to compound,
-        R.string.exercise_detail_difficulty to (programming?.let { stringResource(it.difficulty.labelRes) } ?: notRated),
-        R.string.exercise_detail_fatigue to (programming?.let {
-            stringResource(R.string.exercise_detail_score_out_of_five, LocaleFormatting.formatCount(it.fatigueScore, locale))
-        } ?: notRated)
-    )
+    val rows = if (exercise.isCustom) {
+        listOf(
+            R.string.custom_exercise_type_label to stringResource(exercise.type.labelRes),
+            R.string.exercise_detail_primary to vocabulary.muscles(exercise.primaryMuscles).joinToString(separator).ifEmpty { noneListed },
+            R.string.exercise_detail_secondary to vocabulary.muscles(exercise.secondaryMuscles).joinToString(separator).ifEmpty { noneListed }
+        )
+    } else {
+        val programming = exercise.programming
+        val compound = stringResource(when (programming?.mechanics) {
+            MechanicsType.COMPOUND -> R.string.answer_yes
+            MechanicsType.ISOLATION -> R.string.answer_no
+            null -> R.string.exercise_detail_unclassified
+        })
+        listOf(
+            R.string.exercise_detail_primary to vocabulary.muscles(exercise.primaryMuscles).joinToString(separator).ifEmpty { noneListed },
+            R.string.exercise_detail_secondary to vocabulary.muscles(exercise.secondaryMuscles).joinToString(separator).ifEmpty { noneListed },
+            R.string.exercise_detail_compound to compound,
+            R.string.exercise_detail_difficulty to (programming?.let { stringResource(it.difficulty.labelRes) } ?: notRated),
+            R.string.exercise_detail_fatigue to (programming?.let {
+                stringResource(R.string.exercise_detail_score_out_of_five, LocaleFormatting.formatCount(it.fatigueScore, locale))
+            } ?: notRated)
+        )
+    }
     Column(Modifier.fillMaxWidth().padding(top = 4.dp)) {
         Text(stringResource(R.string.exercise_detail_table), style = MaterialTheme.typography.titleMedium,
             modifier = Modifier.padding(bottom = 6.dp).semantics { heading() })

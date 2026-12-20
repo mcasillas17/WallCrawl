@@ -12,9 +12,12 @@ sealed interface ExercisesUiState {
         val query: String = "",
         val selectedMuscle: String? = null,
         val selectedEquipment: String? = null,
+        val customOnly: Boolean = false,
         val availableMuscles: List<String> = emptyList(),
         val availableEquipment: List<String> = emptyList(),
         val selectedExerciseDetail: Exercise? = null,
+        val selectedExerciseTemplateUsageCount: Int = 0,
+        @StringRes val deleteErrorRes: Int? = null,
         /** The user's equipment, which marks what each exercise is missing; null when unknown. */
         val ownedEquipment: Set<String>? = null
     ) : ExercisesUiState

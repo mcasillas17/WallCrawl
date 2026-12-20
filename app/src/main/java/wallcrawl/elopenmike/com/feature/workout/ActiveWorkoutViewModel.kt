@@ -87,7 +87,8 @@ class ActiveWorkoutViewModel(
     private val timerAlertFeedback: TimerAlertFeedback = NoOpTimerAlertFeedback,
     private val restTimerCoordinator: RestTimerCoordinator = RestTimerCoordinator(elapsedRealtimeClock),
     private val restNotificationBridge: RestTimerNotificationBridge = NoOpRestTimerNotificationBridge,
-    private val templateRepository: WorkoutTemplateRepository? = null
+    private val templateRepository: WorkoutTemplateRepository? = null,
+    private val deletedCustomExerciseLookup: (suspend (String) -> Exercise?)? = null
 ) : ViewModel() {
 
     private val currentExerciseIndexFlow = savedStateHandle.getStateFlow("exerciseIndex", 0)
@@ -400,6 +401,7 @@ class ActiveWorkoutViewModel(
         catalogRequest = viewModelScope.launch {
             try {
                 val current = exerciseCatalog.getExerciseById(exerciseId)
+                    ?: deletedCustomExerciseLookup?.invoke(exerciseId)
                 val lifts = mutableMapOf<String, Exercise>()
                 if (current != null) {
                     lifts[exerciseId] = current
@@ -625,6 +627,7 @@ class ActiveWorkoutViewModel(
     }
 
     private suspend fun offerPainExclusion(exerciseId: String) {
+        if (wallcrawl.elopenmike.com.core.model.CustomExercise.isCustomId(exerciseId)) return
         val repository = userProfileRepository ?: return
         val profile = try {
             repository.getUserProfile().first()
@@ -1463,7 +1466,8 @@ class ActiveWorkoutViewModel(
             timerAlertFeedback: TimerAlertFeedback = NoOpTimerAlertFeedback,
             restTimerCoordinator: RestTimerCoordinator = RestTimerCoordinator(ElapsedRealtimeClock.System),
             restNotificationBridge: RestTimerNotificationBridge = NoOpRestTimerNotificationBridge,
-            templateRepository: WorkoutTemplateRepository? = null
+            templateRepository: WorkoutTemplateRepository? = null,
+            deletedCustomExerciseLookup: (suspend (String) -> Exercise?)? = null
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ActiveWorkoutViewModel(
@@ -1479,7 +1483,8 @@ class ActiveWorkoutViewModel(
                     timerAlertFeedback = timerAlertFeedback,
                     restTimerCoordinator = restTimerCoordinator,
                     restNotificationBridge = restNotificationBridge,
-                    templateRepository = templateRepository
+                    templateRepository = templateRepository,
+                    deletedCustomExerciseLookup = deletedCustomExerciseLookup
                 )
             }
         }

@@ -1414,4 +1414,52 @@
         <item quantity="one">%1$s fila de serie</item>
         <item quantity="other">%1$s filas de series</item>
     </plurals>
+
+    <!-- Custom user-created exercises -->
+    <string name="progress_omission_custom_exercise">Ejercicios creados por ti (sin revisar)</string>
+    <string name="custom_exercise_create_action">Nuevo ejercicio</string>
+    <string name="custom_exercise_filter_only">Mis ejercicios</string>
+    <string name="custom_exercise_badge">Personalizado</string>
+    <string name="custom_exercise_unreviewed_badge">Creado por ti · Sin revisar</string>
+    <string name="custom_exercise_deleted_badge">Ejercicio personalizado eliminado · Sin revisar</string>
+    <string name="custom_exercise_deleted_fallback">Ejercicio personalizado eliminado</string>
+    <string name="custom_exercise_detail_disclosure">Creaste este ejercicio en este dispositivo. Puedes usarlo en plantillas personalizadas y entrenamientos manuales. Los entrenamientos automáticos y la dosis primaria semanal revisada solo usan ejercicios revisados del catálogo incluido.</string>
+    <string name="custom_exercise_progress_disclosure">Ejercicio creado por ti (sin revisar). Queda fuera de los entrenamientos automáticos y de la dosis primaria semanal revisada.</string>
+    <string name="custom_exercise_setup_notes_heading">Notas de preparación</string>
+    <string name="custom_exercise_no_setup_notes">Ejercicio creado por ti. Todavía no tiene notas de preparación.</string>
+    <string name="custom_exercise_type_label">Formato del ejercicio</string>
+    <string name="custom_exercise_edit_action">Editar ejercicio</string>
+    <string name="custom_exercise_delete_action">Eliminar ejercicio</string>
+    <string name="custom_exercise_editor_create_title">Nuevo ejercicio personalizado</string>
+    <string name="custom_exercise_editor_edit_title">Editar ejercicio personalizado</string>
+    <string name="custom_exercise_field_name">Nombre del ejercicio</string>
+    <string name="custom_exercise_field_name_placeholder">p. ej. Sentadilla con cinturón, Remo Meadows</string>
+    <string name="custom_exercise_field_type">Formato de registro</string>
+    <string name="custom_exercise_field_type_locked">El formato de registro está bloqueado porque este ejercicio ya se usa en una plantilla o entrenamiento guardado.</string>
+    <string name="custom_exercise_field_primary_muscles">Músculos principales (elige de 1 a 5)</string>
+    <string name="custom_exercise_field_secondary_muscles">Músculos secundarios (opcional)</string>
+    <string name="custom_exercise_field_equipment">Equipo indicado (opcional)</string>
+    <string name="custom_exercise_field_setup_notes">Notas personales de preparación (opcional)</string>
+    <string name="custom_exercise_field_setup_notes_placeholder">Ángulo del banco, accesorio, postura o recordatorios propios</string>
+    <string name="custom_exercise_editor_scope_note">Se guarda localmente en este dispositivo y se conserva al exportar tus datos locales. Solo está disponible para entrenamientos manuales y plantillas personalizadas; queda fuera de la planificación automática y de la dosis primaria semanal revisada.</string>
+    <string name="custom_exercise_error_name_required">Escribe un nombre para este ejercicio.</string>
+    <string name="custom_exercise_error_primary_required">Elige al menos un músculo principal.</string>
+    <string name="custom_exercise_error_primary_limit">Elige como máximo %1$s músculos principales.</string>
+    <string name="custom_exercise_error_secondary_limit">Elige como máximo %1$s músculos secundarios.</string>
+    <string name="custom_exercise_error_equipment_limit">Elige como máximo %1$s tipos de equipo.</string>
+    <string name="custom_exercise_error_type_locked">El formato de registro no se puede cambiar mientras este ejercicio esté en una plantilla o entrenamiento.</string>
+    <string name="custom_exercise_error_missing">Este ejercicio personalizado ya no existe.</string>
+    <string name="custom_exercise_error_limit">Alcanzaste el límite máximo de ejercicios personalizados en este dispositivo.</string>
+    <string name="custom_exercise_error_load_failed">No se pudo cargar este ejercicio personalizado. Inténtalo de nuevo.</string>
+    <string name="custom_exercise_error_save_failed">No se pudo guardar este ejercicio personalizado. Inténtalo de nuevo.</string>
+    <string name="custom_exercise_error_delete_failed">No se pudo eliminar este ejercicio personalizado. Inténtalo de nuevo.</string>
+    <string name="custom_exercise_delete_title">¿Eliminar ejercicio personalizado?</string>
+    <string name="custom_exercise_delete_body">Esto quita «%1$s» de tu biblioteca de ejercicios y del selector de plantillas. El historial de entrenamientos completados y las gráficas conservarán su nombre.</string>
+    <plurals name="custom_exercise_delete_template_warning">
+        <item quantity="one">Se usa en %1$s plantilla personalizada. Quítalo de esa plantilla antes de iniciarla de nuevo.</item>
+        <item quantity="other">Se usa en %1$s plantillas personalizadas. Quítalo de esas plantillas antes de iniciarlas de nuevo.</item>
+    </plurals>
+    <string name="custom_exercise_delete_confirm">Eliminar</string>
+    <string name="custom_exercise_discard_title">¿Descartar los cambios?</string>
+    <string name="custom_exercise_discard_message">Se perderán los cambios sin guardar de este ejercicio personalizado.</string>
 </resources>
