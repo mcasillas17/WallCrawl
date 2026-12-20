@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -331,12 +332,17 @@ class HoldTimerAndScreenAwakeUiTest {
             .performScrollTo()
             .assertHeightIsAtLeast(48.dp)
             .assertIsDisplayed()
+        composeRule.onNodeWithText(localized.getString(R.string.guided_log_set))
+            .performScrollTo()
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("hold-timer-options-toggle")
+            .performScrollTo()
+            .assertHeightIsAtLeast(48.dp)
+            .performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithText(localized.getString(R.string.hold_timer_switch_sides_toggle))
             .performScrollTo()
             .assertHeightIsAtLeast(48.dp)
-            .assertIsDisplayed()
-        composeRule.onNodeWithText(localized.getString(R.string.guided_log_set))
-            .performScrollTo()
             .assertIsDisplayed()
     }
 

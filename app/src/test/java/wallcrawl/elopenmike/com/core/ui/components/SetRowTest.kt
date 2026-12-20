@@ -223,4 +223,14 @@ class SetRowTest {
             .isEqualTo(TypedFieldInputResult.OutOfRange)
     }
 
+    @Test
+    fun stepRpe_startsAtRealisticWorkingRangeWhenUnsetAndClampsWithinBounds() {
+        assertThat(stepRpe(current = null, increase = true)).isEqualTo(7.0f)
+        assertThat(stepRpe(current = null, increase = false)).isEqualTo(6.0f)
+        assertThat(stepRpe(current = 7.0f, increase = true)).isEqualTo(7.5f)
+        assertThat(stepRpe(current = 7.0f, increase = false)).isEqualTo(6.5f)
+        assertThat(stepRpe(current = 10.0f, increase = true)).isEqualTo(10.0f)
+        assertThat(stepRpe(current = 0.0f, increase = false)).isEqualTo(0.0f)
+    }
+
 }

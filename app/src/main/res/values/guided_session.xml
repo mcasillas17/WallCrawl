@@ -7,7 +7,6 @@
     <string name="guided_discard_workout">Discard workout…</string>
     <string name="guided_previous_exercise">Previous exercise</string>
     <string name="guided_expand_demo">Expand %1$s demonstration</string>
-    <string name="guided_rest_options">Rest timer options</string>
     <string name="guided_dismiss_timer">Dismiss timer</string>
     <string name="guided_log_set">Log set</string>
     <string name="guided_save_changes">Save changes</string>
@@ -38,4 +37,21 @@
     <string name="guided_from_your_rack">From your dumbbell rack</string>
     <string name="guided_confirm_per_dumbbell">I logged that per dumbbell</string>
     <string name="guided_other_weight">Other weight</string>
+    <string name="guided_workout_progress_accessibility">Workout progress: %1$s of %2$s exercises completed</string>
+    <string name="guided_all_exercises_open">View all exercises</string>
+    <string name="guided_all_exercises_title">Workout exercises</string>
+    <string name="guided_all_exercises_sets_count">%1$s/%2$s sets</string>
+    <string name="guided_all_exercises_current">Current</string>
+    <string name="guided_warmup_action">Warm-up</string>
+    <string name="guided_more_actions">More</string>
+    <string name="guided_more_actions_title">Workout tools</string>
+    <string name="guided_leave_workout_body">Your logged sets stay saved if you leave and resume later.</string>
+    <string name="guided_set_marked_unlogged">Set %1$s marked unlogged</string>
+    <string name="guided_action_undo">Undo</string>
+    <string name="guided_clear_search">Clear search</string>
+    <string name="guided_filter_all">All</string>
+    <string name="guided_effort_help_toggle">Explain effort scale</string>
+    <string name="guided_rir_help">RIR = reps left in the tank before failure (0 = max effort, 2–3 = controlled working set).</string>
+    <string name="guided_effort_help">RPE: 1–10 effort scale (7–9 = hard working set). RIR: reps left in the tank before failure.</string>
+    <string name="guided_hold_timer_options">Timer options</string>
 </resources>

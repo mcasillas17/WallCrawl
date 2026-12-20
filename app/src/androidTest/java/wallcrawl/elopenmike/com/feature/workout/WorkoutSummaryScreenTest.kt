@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -77,11 +78,22 @@ class WorkoutSummaryScreenTest {
         assertThat(layouts.single().hasVisualOverflow).isFalse()
     }
 
+    @Test fun peakEndSummaryRendersMetricCardsAndHighlightsPersonalRecords() {
+        render(Locale.ENGLISH, ThemePreference.DARK, volume = 1250.0, prCount = 3)
+        compose.onNodeWithText("Workout complete").assertIsDisplayed()
+        compose.onNodeWithText("123 min").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("50").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("1,250 kg × reps").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("summary-pr-card").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("3").performScrollTo().assertIsDisplayed()
+    }
+
     private fun render(
         locale: Locale,
         theme: ThemePreference,
         scale: Float = 1f,
         volume: Double = 0.0,
+        prCount: Int = 0,
         openDetails: (() -> Unit)? = null,
         done: () -> Unit = {}
     ) {
@@ -103,7 +115,7 @@ class WorkoutSummaryScreenTest {
                             WorkoutSummary(
                                 sessionId = "finished", workoutName = "Nombre original del entrenamiento",
                                 durationMinutes = 123, totalSetsCompleted = 50, totalVolume = volume,
-                                prCount = 0, unit = WeightUnit.KG, completedAtTimestamp = 1_700_000_000_000L
+                                prCount = prCount, unit = WeightUnit.KG, completedAtTimestamp = 1_700_000_000_000L
                             ),
                             onDone = done,
                             onOpenDetails = openDetails

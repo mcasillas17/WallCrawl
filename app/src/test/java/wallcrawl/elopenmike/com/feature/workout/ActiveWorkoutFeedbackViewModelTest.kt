@@ -607,6 +607,48 @@ class ActiveWorkoutFeedbackViewModelTest {
         ).inOrder()
     }
 
+    @Test
+    fun restoreSetOutcome_restoresUnloggedSetAndFeedbackWithoutRestartingRest() = runTest {
+        val repository = FakeRepository(session(setCount = 2, restSeconds = 120))
+        val viewModel = viewModel(repository)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        viewModel.setCompletion("set-1", SetValuesDraft(reps = 10, weight = 40.0), completed = true)
+        advanceUntilIdle()
+        viewModel.recordFeltManageable("set-1", true)
+        viewModel.recordEffort("set-1", rpe = 8.0f, rir = 2)
+        advanceUntilIdle()
+        viewModel.cancelRest()
+        advanceUntilIdle()
+
+        val snapshot = SetPerformanceInput(
+            reps = 10,
+            weight = 40.0,
+            rpe = 8.0f,
+            rir = 2,
+            feltManageable = true,
+            completedAtTimestamp = WALL_CLOCK_MILLIS,
+            isCompleted = true
+        )
+
+        viewModel.setCompletion("set-1", SetValuesDraft(reps = 10, weight = 40.0), completed = false)
+        advanceUntilIdle()
+        assertThat(active(viewModel).currentExercise!!.sets.first().isCompleted).isFalse()
+
+        viewModel.restoreSetOutcome("set-1", snapshot)
+        advanceUntilIdle()
+
+        val restored = active(viewModel).currentExercise!!.sets.first()
+        assertThat(restored.isCompleted).isTrue()
+        assertThat(restored.completedWeight).isEqualTo(40.0)
+        assertThat(restored.completedReps).isEqualTo(10)
+        assertThat(restored.rpe).isEqualTo(8.0f)
+        assertThat(restored.rir).isEqualTo(2)
+        assertThat(restored.feltManageable).isTrue()
+        assertThat(active(viewModel).restTimer.state).isEqualTo(RestTimerState.Idle)
+    }
+
     private fun TestScope.collect(viewModel: ActiveWorkoutViewModel) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}

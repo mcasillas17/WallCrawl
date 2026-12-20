@@ -262,6 +262,56 @@ class ActiveWorkoutSwapAndLiveSetViewModelTest {
         assertThat((vm.uiState.value as ActiveWorkoutUiState.Active).setUpdateError).isNull()
     }
 
+    @Test
+    fun topSwapReasons_capsToThreeMostInformativeInPriorityOrder() {
+        val allNine = SubstitutionReasonCode.entries.reversed()
+
+        val top = topSwapReasons(allNine)
+
+        assertThat(top).containsExactly(
+            SubstitutionReasonCode.SAME_PRIMARY_MUSCLE,
+            SubstitutionReasonCode.SAME_MOVEMENT_PATTERN,
+            SubstitutionReasonCode.PRIOR_HISTORY_AVAILABLE
+        ).inOrder()
+    }
+
+    @Test
+    fun addExerciseSheet_filtersByMuscleChipAndQueryTogether() = runTest {
+        val bench = Exercise(
+            id = "bench-press",
+            name = "Barbell Bench Press",
+            primaryMuscles = listOf("Chest"),
+            type = ExerciseType.WEIGHT_REPS
+        )
+        val multiCatalog = InMemoryExerciseCatalog(listOf(curl, cableCurl, bench))
+        val stored = FakeRepository(activeSession(WorkoutOrigin.CUSTOM_TEMPLATE))
+        val vm = ActiveWorkoutViewModel(SESSION_ID, stored, multiCatalog, WorkoutHistoryAnalyzer())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.openAddExerciseSheet()
+        advanceUntilIdle()
+        val opened = (vm.uiState.value as ActiveWorkoutUiState.Active).addExerciseSheet
+        assertThat(opened.availableMuscles).containsExactly("Biceps", "Chest").inOrder()
+        assertThat(opened.results).hasSize(3)
+
+        vm.selectAddExerciseMuscleFilter("Chest")
+        advanceUntilIdle()
+        assertThat((vm.uiState.value as ActiveWorkoutUiState.Active).addExerciseSheet.results.map { it.id })
+            .containsExactly("bench-press")
+
+        vm.selectAddExerciseMuscleFilter("Biceps")
+        vm.updateAddExerciseQuery("cable")
+        advanceUntilIdle()
+        assertThat((vm.uiState.value as ActiveWorkoutUiState.Active).addExerciseSheet.results.map { it.id })
+            .containsExactly("cable-curl")
+
+        vm.selectAddExerciseMuscleFilter(null)
+        vm.updateAddExerciseQuery("")
+        advanceUntilIdle()
+        assertThat((vm.uiState.value as ActiveWorkoutUiState.Active).addExerciseSheet.results).hasSize(3)
+    }
+
     private fun activeSession(origin: WorkoutOrigin) = WorkoutSession(
         id = SESSION_ID,
         name = "Workout",

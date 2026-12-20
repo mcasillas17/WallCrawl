@@ -164,6 +164,27 @@ class RestTimerStateMachineTest {
         val running = timer.state.value as RestTimerState.Running
         assertThat(running.deadlineElapsedRealtime)
             .isEqualTo(RestTimerStateMachine.MAX_REST_SECONDS * 1_000L)
+        assertThat(timer.totalSeconds()).isEqualTo(RestTimerStateMachine.MAX_REST_SECONDS)
+    }
+
+    @Test
+    fun totalSeconds_tracksOriginalDurationExtensionsAndResetsOnCancel() {
+        timer.start(setId = "set-1", restSeconds = 90)
+        assertThat(timer.totalSeconds()).isEqualTo(90)
+
+        clock.advanceMillis(30_000L)
+        timer.addThirtySeconds()
+        assertThat(timer.totalSeconds()).isEqualTo(120)
+        assertThat(timer.remainingSeconds()).isEqualTo(90)
+
+        clock.advanceMillis(120_000L)
+        timer.refresh()
+        timer.addThirtySeconds()
+        assertThat(timer.totalSeconds()).isEqualTo(30)
+        assertThat(timer.remainingSeconds()).isEqualTo(30)
+
+        timer.cancel()
+        assertThat(timer.totalSeconds()).isEqualTo(0)
     }
 }
 
