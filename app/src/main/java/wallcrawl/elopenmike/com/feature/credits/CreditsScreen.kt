@@ -31,6 +31,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.LinkInteractionListener
@@ -49,8 +51,7 @@ import wallcrawl.elopenmike.com.core.exercise.workoutguide.CatalogAttribution
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlSecondaryButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedLight
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
 
 /**
  * Shows who made the bundled exercise artwork and under what license.
@@ -86,13 +87,14 @@ fun CreditsScreen(
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.5.sp,
-                        color = CrimsonRedPrimary
+                        color = WallCrawlTheme.extendedColors.accentText
                     )
                     Text(
                         text = stringResource(R.string.credits_title),
                         fontSize = 22.sp,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() }
                     )
                 }
             }
@@ -100,16 +102,16 @@ fun CreditsScreen(
             when (val current = state) {
                 is CreditsUiState.Loading -> {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(color = CrimsonRedPrimary)
+                        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                     }
                 }
 
                 is CreditsUiState.Error -> {
-                    WallCrawlCard(borderColor = CrimsonRedPrimary) {
+                    WallCrawlCard(borderColor = MaterialTheme.colorScheme.error) {
                         Text(
                             text = stringResource(R.string.credits_error_title),
                             fontWeight = FontWeight.Bold,
-                            color = CrimsonRedLight,
+                            color = MaterialTheme.colorScheme.error,
                             fontSize = 16.sp
                         )
                         Spacer(Modifier.height(8.dp))
@@ -131,7 +133,7 @@ fun CreditsScreen(
                         Text(
                             text = stringResource(R.string.credits_link_failed, failedUrl),
                             fontSize = 13.sp,
-                            color = CrimsonRedLight,
+                            color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.padding(bottom = 8.dp)
                         )
                     }
@@ -167,7 +169,7 @@ private fun CreditsContent(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp,
-                    color = CrimsonRedLight
+                    color = WallCrawlTheme.extendedColors.accentText
                 )
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -237,7 +239,7 @@ private fun CreditsContent(
                 Text(
                     text = stringResource(R.string.credits_notice_original_language),
                     fontSize = 11.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                    color = WallCrawlTheme.extendedColors.mutedText
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -284,15 +286,16 @@ private fun rememberNoticeText(
     body: String,
     onOpenUrl: (String) -> Unit
 ): AnnotatedString {
+    val linkColor = WallCrawlTheme.extendedColors.accentText
     val linkStyles = TextLinkStyles(
-        style = SpanStyle(color = CrimsonRedLight, textDecoration = TextDecoration.Underline)
+        style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)
     )
     // Routed through the same handler as the buttons so a device with no browser reports
     // it here too, rather than relying on the framework's default swallowing the failure.
     val linkListener = LinkInteractionListener { link ->
         (link as? LinkAnnotation.Url)?.let { onOpenUrl(it.url) }
     }
-    return remember(body, onOpenUrl) {
+    return remember(body, linkColor, onOpenUrl) {
         buildAnnotatedString {
             var cursor = 0
             // The source files are hand-wrapped at ~75 columns. Kept as-is every line wraps

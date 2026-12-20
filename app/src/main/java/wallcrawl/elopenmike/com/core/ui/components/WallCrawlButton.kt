@@ -2,7 +2,6 @@ package wallcrawl.elopenmike.com.core.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,12 +16,18 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
-import wallcrawl.elopenmike.com.core.ui.theme.TextWhite
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
+
+// Preserve Material 3's untrimmed centered line-height box when overriding LocalTextStyle
+// so single-line button labels honor their 20-22sp lineHeight instead of collapsing to raw glyph metrics.
+private val ButtonLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.None
+)
 
 @Composable
 fun WallCrawlPrimaryButton(
@@ -33,6 +38,7 @@ fun WallCrawlPrimaryButton(
     showForwardArrow: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
+    val extendedColors = WallCrawlTheme.extendedColors
     Button(
         onClick = onClick,
         modifier = modifier
@@ -41,10 +47,10 @@ fun WallCrawlPrimaryButton(
         enabled = enabled,
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = CrimsonRedPrimary,
-            contentColor = TextWhite,
-            disabledContainerColor = CrimsonRedPrimary.copy(alpha = 0.4f),
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+            containerColor = extendedColors.brandCta,
+            contentColor = extendedColors.onBrandCta,
+            disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
+            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
         ),
         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
     ) {
@@ -54,9 +60,11 @@ fun WallCrawlPrimaryButton(
         Text(
             text = text,
             modifier = if (showForwardArrow) Modifier.weight(1f).padding(end = 8.dp) else Modifier,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.3.sp
+            style = MaterialTheme.typography.titleMedium.copy(
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.3.sp,
+                lineHeightStyle = ButtonLineHeightStyle
+            )
         )
         if (showForwardArrow) {
             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
@@ -71,6 +79,7 @@ fun WallCrawlSecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true
 ) {
+    val disabledContent = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     Button(
         onClick = onClick,
         modifier = modifier
@@ -79,16 +88,24 @@ fun WallCrawlSecondaryButton(
         enabled = enabled,
         shape = RoundedCornerShape(12.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurface
+            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+            disabledContentColor = disabledContent
         ),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        border = BorderStroke(
+            1.dp,
+            if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant
+        )
     ) {
         Text(
             text = text,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeightStyle = ButtonLineHeightStyle
+            ),
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else disabledContent
         )
     }
 }
@@ -101,33 +118,31 @@ fun WallCrawlOutlinedButton(
     enabled: Boolean = true,
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
 ) {
+    val disabledContent = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = 52.dp),
         enabled = enabled,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        border = BorderStroke(
+            1.dp,
+            if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant
+        ),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = MaterialTheme.colorScheme.surface,
             contentColor = MaterialTheme.colorScheme.onSurface,
-            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+            disabledContentColor = disabledContent
         ),
         contentPadding = contentPadding
     ) {
-        // Named, and named per state. Dropping the colour so `disabledContentColor` could
-        // reach the label does not work here: `Text` prefers its style's colour over
-        // `LocalContentColor`, and `Typography` sets one on every style, so the label took
-        // `labelLarge`'s white and vanished into the container at 1:1. Naming it restores
-        // the label and still tells the two states apart.
         Text(
             text = text,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (enabled) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-            }
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeightStyle = ButtonLineHeightStyle
+            ),
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else disabledContent
         )
     }
 }

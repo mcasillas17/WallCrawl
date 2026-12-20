@@ -3,11 +3,13 @@ package wallcrawl.elopenmike.com.feature.personalize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -22,6 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
+import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 
 const val DISMISS_MILLIS = 7L * 24 * 60 * 60 * 1000
 
@@ -40,17 +43,28 @@ fun PersonalizeCard(
     dismissLabel: String?,
     modifier: Modifier = Modifier
 ) {
-    WallCrawlCard(modifier = modifier.fillMaxWidth(), contentPadding = 12.dp) {
+    WallCrawlCard(modifier = modifier.fillMaxWidth(), contentPadding = 16.dp) {
         Row(verticalAlignment = Alignment.Top) {
             Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
             if (dismissLabel == null) IconButton(onClick = onDismiss) {
                 Icon(Icons.Filled.Close, stringResource(R.string.personalize_dismiss_a11y))
             }
         }
-        Text(body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button(onClick = onPersonalize) { Text(stringResource(R.string.personalize_action)) }
-            if (dismissLabel != null) TextButton(onClick = onDismiss) { Text(dismissLabel) }
+        Text(body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            WallCrawlPrimaryButton(
+                text = stringResource(R.string.personalize_action),
+                onClick = onPersonalize
+            )
+            if (dismissLabel != null) {
+                Spacer(modifier = Modifier.height(2.dp))
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) {
+                    Text(dismissLabel)
+                }
+            }
         }
     }
 }

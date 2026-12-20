@@ -63,6 +63,14 @@ class WelcomeScreenTest {
         assertAbout()
     }
 
+    @Test fun tappingAnywhereDuringIntroSkipsToAbout() {
+        show(theme = ThemePreference.DARK)
+        compose.mainClock.advanceTimeBy(600)
+        compose.onNodeWithTag(WELCOME_INTRO_TEST_TAG).performClick()
+        compose.mainClock.advanceTimeBy(200)
+        assertAbout()
+    }
+
     @Test fun backDuringTheIntroSkips() {
         show()
         compose.mainClock.advanceTimeBy(400)
