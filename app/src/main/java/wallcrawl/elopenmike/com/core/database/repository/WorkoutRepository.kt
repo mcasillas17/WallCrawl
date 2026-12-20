@@ -111,6 +111,14 @@ interface WorkoutRepository {
      * and the active-session guard cannot be bypassed.
      */
     suspend fun logSetCompletion(setId: String, performance: SetPerformanceInput)
+    /**
+     * Prepends 1–2 optional progressive warm-up ramp sets (`SetType.WARMUP`) ahead of an
+     * ordinary loaded exercise's working sets while the session is in progress. Warm-up rows
+     * never change `targetSets`, working dose, or `ProgressionEngine` work-set accounting.
+     */
+    suspend fun addWarmupSets(workoutExerciseId: String, warmupSets: List<WarmupSetSpec>): Boolean = false
+    /** Removes unresolved `SetType.WARMUP` sets from an ordinary active exercise. */
+    suspend fun removeUnloggedWarmupSets(workoutExerciseId: String): Boolean = false
     suspend fun completeWorkout(sessionId: String, actualDurationMinutes: Int): WorkoutSummary
 
     /**
@@ -531,6 +539,40 @@ class OfflineWorkoutRepository(
         val affectedRows = localDataWriteGate.withLock { setDao.recordOutcomeAndConditionStops(setId, performance) }
         check(affectedRows == 1) {
             "Workout set '$setId' was not found or its session is not in progress."
+        }
+    }
+
+    override suspend fun addWarmupSets(
+        workoutExerciseId: String,
+        warmupSets: List<WarmupSetSpec>
+    ): Boolean {
+        require(workoutExerciseId.isNotBlank()) { "workoutExerciseId must not be blank." }
+        require(warmupSets.size in 1..2) { "Warm-up ramp must contain 1 or 2 sets." }
+        val entities = warmupSets.mapIndexed { index, spec ->
+            WorkoutSetEntity(
+                id = UUID.randomUUID().toString(),
+                workoutExerciseId = workoutExerciseId,
+                setNumber = index + 1,
+                exerciseType = ExerciseType.WEIGHT_REPS,
+                targetReps = spec.targetReps,
+                completedReps = null,
+                targetWeight = spec.targetWeight,
+                completedWeight = null,
+                isCompleted = false,
+                rpe = null,
+                rir = null,
+                type = SetType.WARMUP
+            )
+        }
+        return localDataWriteGate.withLock {
+            setDao.insertWarmupSetsForExercise(workoutExerciseId, entities)
+        }
+    }
+
+    override suspend fun removeUnloggedWarmupSets(workoutExerciseId: String): Boolean {
+        require(workoutExerciseId.isNotBlank()) { "workoutExerciseId must not be blank." }
+        return localDataWriteGate.withLock {
+            setDao.deleteUnloggedWarmupSetsForExercise(workoutExerciseId)
         }
     }
 

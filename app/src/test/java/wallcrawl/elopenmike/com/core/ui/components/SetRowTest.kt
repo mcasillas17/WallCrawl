@@ -200,4 +200,27 @@ class SetRowTest {
             .containsExactly(SetInputField.DISTANCE, SetInputField.DURATION).inOrder()
     }
 
+    @Test
+    fun parseTypedInput_acceptsLocaleDecimalsAndRejectsMalformedOrOutOfRange() {
+        assertThat(SetInputField.LOAD.parseTypedInput("135.5"))
+            .isEqualTo(TypedFieldInputResult.Valid(135.5))
+        assertThat(SetInputField.LOAD.parseTypedInput("62,25"))
+            .isEqualTo(TypedFieldInputResult.Valid(62.25))
+        assertThat(SetInputField.LOAD.parseTypedInput("   "))
+            .isEqualTo(TypedFieldInputResult.Empty)
+        assertThat(SetInputField.LOAD.parseTypedInput("12.345"))
+            .isEqualTo(TypedFieldInputResult.InvalidDecimal)
+        assertThat(SetInputField.LOAD.parseTypedInput("12."))
+            .isEqualTo(TypedFieldInputResult.InvalidDecimal)
+        assertThat(SetInputField.LOAD.parseTypedInput("100001"))
+            .isEqualTo(TypedFieldInputResult.OutOfRange)
+
+        assertThat(SetInputField.REPS.parseTypedInput("12"))
+            .isEqualTo(TypedFieldInputResult.Valid(12.0))
+        assertThat(SetInputField.REPS.parseTypedInput("8.5"))
+            .isEqualTo(TypedFieldInputResult.InvalidInteger)
+        assertThat(SetInputField.REPS.parseTypedInput("1001"))
+            .isEqualTo(TypedFieldInputResult.OutOfRange)
+    }
+
 }

@@ -132,6 +132,9 @@ object RecommendationContextIdentity {
             lines += line("progressionPolicy", ProgressionDecision.VERSION)
             lines += line("deloadPolicy", DeloadOfferPolicy.VERSION)
             lines += line("deloadChoice", context.deloadPreferences.toString())
+            context.userProfile.dumbbellRack?.let { rack ->
+                lines += line("dumbbellRack", rack.unit.name, rack.weights.joinToString(","))
+            }
             ProgressionEngine.requireBounded(context.progressionHistory)
             context.progressionHistory.sortedBy { it.id }.forEach { session ->
                 lines += line(

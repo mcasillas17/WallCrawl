@@ -12,6 +12,7 @@ import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.ai.FirstWeightGuidance
 import wallcrawl.elopenmike.com.core.ai.FirstWeightGuidancePolicy
 import wallcrawl.elopenmike.com.core.ai.CompletedExercisePerformance
+import wallcrawl.elopenmike.com.core.ai.WarmupRampGenerator
 import wallcrawl.elopenmike.com.core.ai.WorkoutHistoryAnalyzer
 import wallcrawl.elopenmike.com.core.database.repository.UserProfileRepository
 import wallcrawl.elopenmike.com.core.database.repository.WorkoutRepository
@@ -19,6 +20,8 @@ import wallcrawl.elopenmike.com.core.exercise.ExerciseCatalog
 import wallcrawl.elopenmike.com.core.exercise.ExerciseSearchIndex
 import wallcrawl.elopenmike.com.core.exercise.localization.ExerciseLocalization
 import wallcrawl.elopenmike.com.core.exercise.localization.ExerciseLocalizationSource
+import wallcrawl.elopenmike.com.core.model.BarbellPlateCalculator
+import wallcrawl.elopenmike.com.core.model.DumbbellRack
 import wallcrawl.elopenmike.com.core.model.Exercise
 import wallcrawl.elopenmike.com.core.model.ExerciseType
 import wallcrawl.elopenmike.com.core.model.LiveWorkoutEditException
@@ -27,6 +30,7 @@ import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
 import wallcrawl.elopenmike.com.core.model.SessionStatus
 import wallcrawl.elopenmike.com.core.model.SetPerformanceInput
 import wallcrawl.elopenmike.com.core.model.SetStopReason
+import wallcrawl.elopenmike.com.core.model.SetType
 import wallcrawl.elopenmike.com.core.model.SetValuesDraft
 import wallcrawl.elopenmike.com.core.model.SubstitutionCandidate
 import wallcrawl.elopenmike.com.core.model.SubstitutionCandidatesResult
@@ -113,13 +117,18 @@ class ActiveWorkoutViewModel(
             RestTimerUiState.Idle
         }
     }
+    private val quickFeedbackSetIdFlow = MutableStateFlow<String?>(null)
 
     private val confirmationFlow = MutableStateFlow(ConfirmationState())
     private val liveEditFlow = MutableStateFlow(LiveEditState())
     private var swapLoadJob: kotlinx.coroutines.Job? = null
     private var exerciseSearchIndex: ExerciseSearchIndex? = null
-    // A second tap cannot interleave with an uncommitted write to the same set.
+    // A second tap cannot interleave with an uncommitted write to the same set; a distinct
+    // follow-up edit (such as tapping Manageable then RIR back-to-back) is coalesced and
+    // drained once the active write lands so no gym-floor tap is silently dropped.
     private val writesInFlight = mutableSetOf<String>()
+    private val inFlightOutcomes = mutableMapOf<String, SetPerformanceInput>()
+    private val queuedOutcomes = mutableMapOf<String, SetPerformanceInput>()
     // The outcome most recently written for a set, held only until the observed session
     // catches up. Room commits a write before its invalidation-driven query re-emits, so
     // for a short window the session still reports the old row and the completion control
@@ -212,6 +221,14 @@ class ActiveWorkoutViewModel(
         liveEditFlow
     ) { screen, liveEdit -> screen.copy(liveEdit = liveEdit) }
 
+    private val profileDumbbellRack = userProfileRepository?.getUserProfile()
+        ?.map { it.dumbbellRack }
+        ?.onStart { emit(null) }
+        ?.catch { error ->
+            if (error is CancellationException) throw error
+            emit(null)
+        } ?: flowOf(null)
+
     // An unavailable profile or reassessment read leaves manual logging available.
     private val guidanceProfile = userProfileRepository?.getUserProfile()?.flatMapLatest { profile ->
         workoutRepository.observePendingConditionReassessments(profile.id)
@@ -252,9 +269,17 @@ class ActiveWorkoutViewModel(
             emit(false)
         } ?: flowOf(false)
 
+    private val auxiliaryUiFlow = combine(
+        quickFeedbackSetIdFlow,
+        profileDumbbellRack,
+        offerPersonalize
+    ) { quickFeedbackSetId, rack, showPersonalize ->
+        AuxiliaryUiState(quickFeedbackSetId, rack, showPersonalize)
+    }
+
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
-        workoutRead, errorStateFlow, associationFlow, offerPersonalize
-    ) { read, screenState, associationState, showPersonalize ->
+        workoutRead, errorStateFlow, associationFlow, auxiliaryUiFlow
+    ) { read, screenState, associationState, auxiliary ->
         val (sessionHistory, exerciseIndex, catalogEx, guidance) = read
         val (session, completedSessions) = sessionHistory
         latestSession = session
@@ -270,7 +295,7 @@ class ActiveWorkoutViewModel(
             sessionHistory.summary?.let {
                 ActiveWorkoutUiState.Completed(it, associationState.association?.supportedSnapshot != null &&
                     session.exercises.any { exercise -> exercise.sets.any { set -> !set.isCompleted } },
-                    showPersonalize)
+                    auxiliary.showPersonalize)
             }
                 ?: ActiveWorkoutUiState.Error(R.string.workout_no_longer_active)
         } else if (error != null) {
@@ -294,6 +319,10 @@ class ActiveWorkoutViewModel(
             ) ?: sessionHistory.olderWorkingSets[currentEx.exerciseId]?.takeIf {
                 currentEx.prescription.purpose == PrescriptionPurpose.ORDINARY && !currentEx.isLegacyMobility &&
                     currentEx.prescription.exerciseType == ExerciseType.WEIGHT_REPS
+            }
+
+            val visibleQuickFeedbackSetId = auxiliary.quickFeedbackSetId?.takeIf { candidateId ->
+                currentEx.sets.any { it.id == candidateId && it.isCompleted && it.type != SetType.WARMUP }
             }
 
             ActiveWorkoutUiState.Active(
@@ -321,7 +350,10 @@ class ActiveWorkoutViewModel(
                 painExclusionOffer = screenState.confirmations.painExclusionOffer,
                 swapSheet = screenState.liveEdit.swapSheet,
                 addExerciseSheet = screenState.liveEdit.addExerciseSheet,
-                pendingSelectedSetId = screenState.liveEdit.pendingSelectedSetId
+                pendingSelectedSetId = screenState.liveEdit.pendingSelectedSetId,
+                userDumbbellRack = auxiliary.dumbbellRack,
+                quickFeedbackSetId = visibleQuickFeedbackSetId,
+                progressionReadiness = ProgressionFeedbackReadiness.evaluate(currentEx)
             )
         }
     }.stateIn(
@@ -413,36 +445,63 @@ class ActiveWorkoutViewModel(
             exerciseContaining(setId)?.exerciseId
         } else null
         val wasCompleted = current?.isCompleted == true
+        val targetSetType = findSet(setId)?.type
         // Rest starts only on a genuine false -> true completion transition, so editing a
         // value on an already-completed set never hands out another rest period.
         val startsRest = performance.isCompleted && !wasCompleted
         val resolvedSet = performance.isCompleted || performance.stopReason != null
-        if (!writesInFlight.add(setId)) return
+        if (!writesInFlight.add(setId)) {
+            queuedOutcomes[setId] = performance
+            return
+        }
+        inFlightOutcomes[setId] = performance
         confirmationFlow.update { it.copy(saving = true) }
         setUpdateErrorFlow.value = null
 
         viewModelScope.launch {
+            var succeeded = false
             try {
                 workoutRepository.logSetCompletion(
                     setId = setId,
                     performance = performance
                 )
+                succeeded = true
                 outcomesAwaitingObservation[setId] = performance
                 setUpdateErrorFlow.value = null
                 if (resolvedSet) {
                     holdTimer.resetIfForSet(setId)
                     publishHoldTimer()
                 }
-                if (startsRest) startRestFor(setId, exerciseDisplayName)
+                if (startsRest) {
+                    val isWarmup = targetSetType == SetType.WARMUP
+                    startRestFor(setId, exerciseDisplayName, isWarmup = isWarmup)
+                    if (!isWarmup) {
+                        quickFeedbackSetIdFlow.value = setId
+                    }
+                } else if (!performance.isCompleted && quickFeedbackSetIdFlow.value == setId) {
+                    quickFeedbackSetIdFlow.value = null
+                }
                 if (stoppedExerciseId != null) offerPainExclusion(stoppedExerciseId)
             } catch (e: CancellationException) {
+                queuedOutcomes.remove(setId)
                 throw e
             } catch (e: Exception) {
                 // The write did not land, so the observed session remains the truth.
+                queuedOutcomes.remove(setId)
                 setUpdateErrorFlow.value = R.string.workout_set_update_error
             } finally {
+                inFlightOutcomes.remove(setId)
                 writesInFlight.remove(setId)
-                confirmationFlow.update { it.copy(saving = writesInFlight.isNotEmpty()) }
+                val nextQueued = if (succeeded && !confirmationFlow.value.ending) {
+                    queuedOutcomes.remove(setId)
+                } else {
+                    queuedOutcomes.remove(setId)
+                    null
+                }
+                confirmationFlow.update { it.copy(saving = writesInFlight.isNotEmpty() || nextQueued != null) }
+                if (nextQueued != null) {
+                    updateSet(setId, nextQueued)
+                }
             }
         }
     }
@@ -616,6 +675,7 @@ class ActiveWorkoutViewModel(
     fun cancelRest() {
         restTimerCoordinator.cancel()
         restNotificationBridge.stop()
+        quickFeedbackSetIdFlow.value = null
     }
 
     fun syncRestNotification() {
@@ -695,6 +755,83 @@ class ActiveWorkoutViewModel(
     fun setRestNotificationEnabled(enabled: Boolean) {
         timerPreferencesRepository.setRestNotificationEnabled(enabled)
         syncRestNotification()
+    }
+
+    fun dismissQuickFeedback() {
+        quickFeedbackSetIdFlow.value = null
+    }
+
+    fun addWarmupSets(count: Int, workingWeightOverride: Double? = null) {
+        if (writePending()) return
+        val currentState = uiState.value as? ActiveWorkoutUiState.Active ?: return
+        val exercise = currentState.currentExercise ?: return
+        if (exercise.prescription.exerciseType != ExerciseType.WEIGHT_REPS ||
+            exercise.prescription.purpose != PrescriptionPurpose.ORDINARY ||
+            exercise.isLegacyMobility ||
+            exercise.sets.any { it.type == SetType.WARMUP || it.isResolved }
+        ) return
+
+        val workingWeight = workingWeightOverride ?: exercise.prescription.targetWeight ?: return
+        val workingReps = exercise.prescription.repRange?.max ?: exercise.prescription.repRange?.min ?: 8
+        val catalogExercise = currentState.currentCatalogExercise
+        val applicableRack = currentState.userDumbbellRack?.takeIf {
+            catalogExercise != null && FirstWeightGuidancePolicy.requiresDumbbellLoad(catalogExercise)
+        }
+        val minBarWeight = if (BarbellPlateCalculator.usesBarbell(catalogExercise)) {
+            BarbellPlateCalculator.defaultBarWeight(currentState.weightUnit, catalogExercise)
+        } else null
+        val specs = WarmupRampGenerator.generate(
+            workingWeight = workingWeight,
+            workingReps = workingReps,
+            unit = currentState.weightUnit,
+            count = count,
+            dumbbellRack = applicableRack,
+            minimumBarWeight = minBarWeight
+        )
+        if (specs.isEmpty()) return
+
+        val lockKey = "warmup-${exercise.id}"
+        if (!writesInFlight.add(lockKey)) return
+        confirmationFlow.update { it.copy(saving = true) }
+        setUpdateErrorFlow.value = null
+        viewModelScope.launch {
+            try {
+                workoutRepository.addWarmupSets(exercise.id, specs)
+                setUpdateErrorFlow.value = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                setUpdateErrorFlow.value = R.string.workout_set_update_error
+            } finally {
+                writesInFlight.remove(lockKey)
+                confirmationFlow.update { it.copy(saving = writesInFlight.isNotEmpty()) }
+            }
+        }
+    }
+
+    fun removeUnloggedWarmupSets() {
+        if (writePending()) return
+        val currentState = uiState.value as? ActiveWorkoutUiState.Active ?: return
+        val exercise = currentState.currentExercise ?: return
+        if (exercise.sets.none { it.type == SetType.WARMUP && !it.isResolved }) return
+
+        val lockKey = "warmup-${exercise.id}"
+        if (!writesInFlight.add(lockKey)) return
+        confirmationFlow.update { it.copy(saving = true) }
+        setUpdateErrorFlow.value = null
+        viewModelScope.launch {
+            try {
+                workoutRepository.removeUnloggedWarmupSets(exercise.id)
+                setUpdateErrorFlow.value = null
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                setUpdateErrorFlow.value = R.string.workout_set_update_error
+            } finally {
+                writesInFlight.remove(lockKey)
+                confirmationFlow.update { it.copy(saving = writesInFlight.isNotEmpty()) }
+            }
+        }
     }
 
     /**
@@ -1128,16 +1265,17 @@ class ActiveWorkoutViewModel(
             liveEditFlow.value.saving ||
             outcomesAwaitingObservation.isNotEmpty()
 
-    private fun startRestFor(setId: String, exerciseDisplayName: String?) {
+    private fun startRestFor(setId: String, exerciseDisplayName: String?, isWarmup: Boolean = false) {
         val exercise = exerciseContaining(setId) ?: return
         val restSeconds = exercise.prescription.restSeconds
+        val effectiveRest = if (isWarmup) minOf(restSeconds, WARMUP_REST_SECONDS) else restSeconds
         val label = exerciseDisplayName?.takeIf(String::isNotBlank)
             ?: currentCatalogLifts.value[exercise.exerciseId]?.name.orEmpty()
         restTimerCoordinator.start(
             sessionId = sessionId,
             setId = setId,
             exerciseName = label,
-            restSeconds = restSeconds
+            restSeconds = effectiveRest
         )
         syncRestNotification()
     }
@@ -1164,7 +1302,10 @@ class ActiveWorkoutViewModel(
      * the observed session has not caught up yet, otherwise whatever is persisted.
      */
     private fun currentOutcome(setId: String): SetPerformanceInput? =
-        outcomesAwaitingObservation[setId] ?: findSet(setId)?.toPerformanceInput()
+        queuedOutcomes[setId]
+            ?: inFlightOutcomes[setId]
+            ?: outcomesAwaitingObservation[setId]
+            ?: findSet(setId)?.toPerformanceInput()
 
     /** Drops pending outcomes the observed session now reports, so it becomes the truth again. */
     private fun forgetOutcomesObservedIn(session: WorkoutSession?) {
@@ -1192,6 +1333,7 @@ class ActiveWorkoutViewModel(
 
     companion object {
         private const val MAX_PREVIOUS_PERFORMANCE_SESSIONS = 50
+        internal const val WARMUP_REST_SECONDS = 45
 
         fun provideFactory(
             sessionId: String,
@@ -1285,6 +1427,12 @@ class ActiveWorkoutViewModel(
         val confirmations: ConfirmationState,
         val programFinishUnsupported: Boolean,
         val liveEdit: LiveEditState = LiveEditState()
+    )
+
+    private data class AuxiliaryUiState(
+        val quickFeedbackSetId: String?,
+        val dumbbellRack: DumbbellRack?,
+        val showPersonalize: Boolean
     )
 
 }

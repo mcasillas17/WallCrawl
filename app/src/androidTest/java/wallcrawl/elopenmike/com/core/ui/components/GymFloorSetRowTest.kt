@@ -18,8 +18,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -160,7 +162,6 @@ class GymFloorSetRowTest {
         val plus = composeRule.onNodeWithContentDescription("Increase Reps for set 1")
         val minus = composeRule.onNodeWithContentDescription("Decrease Reps for set 1")
         fun displayedReps() = value.fetchSemanticsNode().config[SemanticsProperties.Text].single().text.toInt()
-        value.assertHasNoClickAction().performTouchInput { click() }
         composeRule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         composeRule.runOnIdle {
             assertThat(checkNotNull(ViewCompat.getRootWindowInsets(view)).isVisible(WindowInsetsCompat.Type.ime())).isFalse()
@@ -168,6 +169,7 @@ class GymFloorSetRowTest {
 
         plus.performTouchInput { click() }
         assertThat(displayedReps()).isEqualTo(9)
+        composeRule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         composeRule.mainClock.autoAdvance = false
         try {
             plus.performTouchInput { down(center) }
@@ -410,6 +412,75 @@ class GymFloorSetRowTest {
             SetValuesDraft(durationSeconds = 16),
             SetValuesDraft(distanceMeters = 101.133456789)
         ).inOrder()
+    }
+
+    @Test
+    fun tapToTypeNumericEntry_validatesAndUpdatesDraftWithoutPrematureCommit() {
+        val committed = mutableListOf<SetValuesDraft>()
+        composeRule.setContent {
+            WallCrawlTheme {
+                GymFloorSetRow(
+                    set = weightRepsSet(),
+                    weightUnit = "kg",
+                    previousSet = null,
+                    onCompletionChanged = { draft, _ -> committed += draft },
+                    onSkipSet = { _, _ -> },
+                    onRecordEffort = { _, _ -> },
+                    onRecordFeltManageable = {}
+                )
+            }
+        }
+
+        // Resting state keeps no inline text fields.
+        composeRule.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+
+        composeRule.onNodeWithContentDescription("Load (kg) for set 1").performClick()
+        composeRule.onNodeWithText("Edit Load (kg)").assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction()).performTextClearance()
+        composeRule.onNode(hasSetTextAction()).performTextInput("62.345")
+        composeRule.onNodeWithText("Apply").assertIsNotEnabled()
+
+        composeRule.onNode(hasSetTextAction()).performTextClearance()
+        composeRule.onNode(hasSetTextAction()).performTextInput("62,5")
+        composeRule.onNodeWithText("Apply").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("62.5").assertIsDisplayed()
+        assertThat(committed).isEmpty()
+
+        composeRule.onNodeWithText("Log set").performClick()
+        assertThat(committed.single().weight).isEqualTo(62.5)
+    }
+
+    @Test
+    fun plateHelperSheet_showsPerSideBreakdownAndAppliesAchievableWeight() {
+        val committed = mutableListOf<SetValuesDraft>()
+        composeRule.setContent {
+            WallCrawlTheme {
+                GymFloorSetRow(
+                    set = weightRepsSet().copy(targetWeight = 185.0),
+                    weightUnit = "lb",
+                    previousSet = null,
+                    onCompletionChanged = { draft, _ -> committed += draft },
+                    onSkipSet = { _, _ -> },
+                    onRecordEffort = { _, _ -> },
+                    onRecordFeltManageable = {},
+                    showPlateHelper = true,
+                    plateHelperUnit = wallcrawl.elopenmike.com.core.model.WeightUnit.LBS,
+                    plateHelperDefaultBarWeight = 45.0
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Plates").performClick()
+        composeRule.onNodeWithText("Plate calculator").assertIsDisplayed()
+        composeRule.onNodeWithText("Loaded total: 185 lb").assertIsDisplayed()
+        composeRule.onNodeWithText("1 × 45 lb  ·  1 × 25 lb").assertIsDisplayed()
+        composeRule.onNodeWithText("Use 185 lb").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Log set").performClick()
+        assertThat(committed.single().weight).isEqualTo(185.0)
     }
 
     private fun weightRepsSet(isCompleted: Boolean = false) = WorkoutSet(

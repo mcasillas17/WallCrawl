@@ -502,6 +502,111 @@ class ActiveWorkoutFeedbackViewModelTest {
         }
     }
 
+    @Test
+    fun completingNormalSet_exposesQuickFeedbackSetAndUpdatesReadiness() = runTest {
+        val repository = FakeRepository(session(setCount = 2))
+        val viewModel = viewModel(repository)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        assertThat(active(viewModel).quickFeedbackSetId).isNull()
+        assertThat(active(viewModel).progressionReadiness)
+            .isEqualTo(ProgressionFeedbackReadiness.NotApplicable)
+
+        viewModel.setCompletion("set-1", SetValuesDraft(reps = 10, weight = 40.0), completed = true)
+        advanceUntilIdle()
+
+        assertThat(active(viewModel).quickFeedbackSetId).isEqualTo("set-1")
+        assertThat(active(viewModel).progressionReadiness).isEqualTo(
+            ProgressionFeedbackReadiness.NeedsFeedback(
+                missingManageableCount = 1,
+                missingEffortCount = 1,
+                completedWorkSets = 1,
+                totalWorkSets = 2
+            )
+        )
+
+        viewModel.recordFeltManageable("set-1", true)
+        viewModel.recordEffort("set-1", rpe = null, rir = 3)
+        advanceUntilIdle()
+
+        assertThat(active(viewModel).progressionReadiness).isEqualTo(
+            ProgressionFeedbackReadiness.RecordedQualifying(
+                completedWorkSets = 1,
+                totalWorkSets = 2,
+                allWorkSetsCompleted = false
+            )
+        )
+
+        viewModel.cancelRest()
+        advanceUntilIdle()
+        assertThat(active(viewModel).quickFeedbackSetId).isNull()
+    }
+
+    @Test
+    fun dismissQuickFeedbackAndUncomplete_clearQuickFeedbackWithoutAffectingSetData() = runTest {
+        val repository = FakeRepository(session(setCount = 2, restSeconds = 0))
+        val viewModel = viewModel(repository)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        viewModel.setCompletion("set-1", SetValuesDraft(reps = 10, weight = 40.0), completed = true)
+        advanceUntilIdle()
+        assertThat(active(viewModel).quickFeedbackSetId).isEqualTo("set-1")
+
+        viewModel.dismissQuickFeedback()
+        advanceUntilIdle()
+        assertThat(active(viewModel).quickFeedbackSetId).isNull()
+
+        viewModel.setCompletion("set-2", SetValuesDraft(reps = 10, weight = 40.0), completed = true)
+        advanceUntilIdle()
+        assertThat(active(viewModel).quickFeedbackSetId).isEqualTo("set-2")
+
+        viewModel.setCompletion("set-2", SetValuesDraft(reps = 10, weight = 40.0), completed = false)
+        advanceUntilIdle()
+        assertThat(active(viewModel).quickFeedbackSetId).isNull()
+    }
+
+    @Test
+    fun addAndRemoveWarmupSets_usesShortWarmupRestAndSkipsQuickFeedbackPrompt() = runTest {
+        val repository = FakeRepository(session(setCount = 2, restSeconds = 120))
+        val viewModel = viewModel(repository)
+        collect(viewModel)
+        advanceUntilIdle()
+
+        viewModel.addWarmupSets(count = 2)
+        advanceUntilIdle()
+
+        val sets = active(viewModel).currentExercise!!.sets
+        assertThat(sets.map { it.type }).containsExactly(
+            wallcrawl.elopenmike.com.core.model.SetType.WARMUP,
+            wallcrawl.elopenmike.com.core.model.SetType.WARMUP,
+            wallcrawl.elopenmike.com.core.model.SetType.NORMAL,
+            wallcrawl.elopenmike.com.core.model.SetType.NORMAL
+        ).inOrder()
+
+        val firstWarmup = sets.first()
+        viewModel.setCompletion(
+            firstWarmup.id,
+            SetValuesDraft(reps = firstWarmup.targetReps, weight = firstWarmup.targetWeight),
+            completed = true
+        )
+        advanceUntilIdle()
+
+        assertThat(active(viewModel).quickFeedbackSetId).isNull()
+        assertThat(active(viewModel).restTimer.remainingSeconds).isEqualTo(45)
+
+        // Removing unlogged warm-ups removes only the still-unlogged W2 and keeps completed W1.
+        viewModel.removeUnloggedWarmupSets()
+        advanceUntilIdle()
+        val afterRemove = active(viewModel).currentExercise!!.sets
+        assertThat(afterRemove.map { it.type }).containsExactly(
+            wallcrawl.elopenmike.com.core.model.SetType.WARMUP,
+            wallcrawl.elopenmike.com.core.model.SetType.NORMAL,
+            wallcrawl.elopenmike.com.core.model.SetType.NORMAL
+        ).inOrder()
+    }
+
     private fun TestScope.collect(viewModel: ActiveWorkoutViewModel) {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
             viewModel.uiState.collect {}

@@ -925,6 +925,85 @@ interface WorkoutSetDao {
 
     @Query("SELECT * FROM workout_sets WHERE workoutExerciseId = :workoutExerciseId ORDER BY setNumber ASC")
     suspend fun getSetsForExercise(workoutExerciseId: String): List<WorkoutSetEntity>
+
+    @Query(
+        """
+        SELECT e.* FROM workout_exercises e
+        INNER JOIN workout_sessions s ON s.id = e.sessionId
+        WHERE e.id = :workoutExerciseId AND s.status = :requiredStatus
+        LIMIT 1
+        """
+    )
+    suspend fun getActiveExerciseById(
+        workoutExerciseId: String,
+        requiredStatus: SessionStatus = SessionStatus.IN_PROGRESS
+    ): WorkoutExerciseEntity?
+
+    @Query("UPDATE workout_sets SET setNumber = :setNumber WHERE id = :setId")
+    suspend fun updateSetNumber(setId: String, setNumber: Int): Int
+
+    @Query("DELETE FROM workout_sets WHERE id IN (:setIds)")
+    suspend fun deleteSetsByIds(setIds: List<String>): Int
+
+    @Transaction
+    suspend fun insertWarmupSetsForExercise(
+        workoutExerciseId: String,
+        warmupSets: List<WorkoutSetEntity>
+    ): Boolean {
+        if (warmupSets.isEmpty() || warmupSets.size > 2) return false
+        val exercise = getActiveExerciseById(workoutExerciseId) ?: return false
+        if (exercise.exerciseType != ExerciseType.WEIGHT_REPS ||
+            exercise.purpose != PrescriptionPurpose.ORDINARY.name ||
+            exercise.legacyRole != "MAIN"
+        ) return false
+        val existing = getSetsForExercise(workoutExerciseId)
+        if (existing.isEmpty() ||
+            existing.any { it.type == SetType.WARMUP || it.isCompleted || it.stopReason != null } ||
+            existing.size + warmupSets.size > wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_SETS_PER_EXERCISE
+        ) return false
+        require(warmupSets.all {
+            it.workoutExerciseId == workoutExerciseId &&
+                it.type == SetType.WARMUP &&
+                it.exerciseType == ExerciseType.WEIGHT_REPS &&
+                !it.isCompleted &&
+                it.stopReason == null &&
+                it.completedAtTimestamp == null &&
+                it.stoppedAtTimestamp == null &&
+                it.rpe == null &&
+                it.rir == null &&
+                it.feltManageable == null &&
+                (it.targetWeight?.let { w -> w.isFinite() && w > 0.0 && w <= ExercisePrescription.MAX_WEIGHT } == true) &&
+                (it.targetReps?.let { r -> r in 1..ExercisePrescription.MAX_TARGET_REPS } == true)
+        }) { "Warm-up sets must be unresolved positive WEIGHT_REPS WARMUP sets." }
+        val shift = warmupSets.size
+        // Shift descending so setNumber never transiently collides.
+        for (index in existing.lastIndex downTo 0) {
+            updateSetNumber(existing[index].id, shift + index + 1)
+        }
+        val numberedWarmups = warmupSets.mapIndexed { index, set -> set.copy(setNumber = index + 1) }
+        insertSets(numberedWarmups)
+        return true
+    }
+
+    @Transaction
+    suspend fun deleteUnloggedWarmupSetsForExercise(workoutExerciseId: String): Boolean {
+        val exercise = getActiveExerciseById(workoutExerciseId) ?: return false
+        if (exercise.purpose != PrescriptionPurpose.ORDINARY.name || exercise.legacyRole != "MAIN") {
+            return false
+        }
+        val existing = getSetsForExercise(workoutExerciseId)
+        val removable = existing.filter {
+            it.type == SetType.WARMUP && !it.isCompleted && it.stopReason == null
+        }
+        if (removable.isEmpty()) return false
+        val removableIds = removable.mapTo(mutableSetOf()) { it.id }
+        deleteSetsByIds(removableIds.toList())
+        val remaining = existing.filterNot { it.id in removableIds }
+        remaining.forEachIndexed { index, set ->
+            updateSetNumber(set.id, index + 1)
+        }
+        return true
+    }
 }
 
 @Dao

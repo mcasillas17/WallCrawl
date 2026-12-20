@@ -1265,4 +1265,48 @@
     <string name="rest_notification_complete_body">Ready for your next set of %1$s.</string>
     <string name="rest_notification_complete_body_fallback">Ready for your next set.</string>
     <string name="rest_notification_action_dismiss">Dismiss</string>
+
+    <!-- Frictionless progression loop: tap-to-type, post-set feedback, plate helper, warm-up ramps -->
+    <string name="set_field_enter_value">Enter value</string>
+    <string name="set_field_edit_title">Edit %1$s</string>
+    <string name="set_field_value_hint">Type a number</string>
+    <string name="set_field_invalid_integer">Enter a whole number.</string>
+    <string name="set_field_invalid_decimal">Enter a valid number with up to 2 decimal places.</string>
+
+    <string name="post_set_feedback_heading">Set %1$s · Optional feedback</string>
+    <string name="post_set_feedback_dismiss">Dismiss feedback prompt</string>
+    <string name="progression_readiness_missing_both">Optional: confirm manageable and RIR so this set can count toward progression.</string>
+    <string name="progression_readiness_missing_manageable">Optional: confirm whether it felt manageable so this set can count toward progression.</string>
+    <string name="progression_readiness_missing_effort">Optional: pick an RIR so this set can count toward progression.</string>
+    <string name="progression_readiness_recorded_partial">Progression feedback recorded (%1$s of %2$s work sets).</string>
+    <string name="progression_readiness_recorded_all">Progression feedback recorded for all %1$s work sets.</string>
+    <string name="progression_readiness_hold_expected">Feedback recorded. Current target stays held when a set was unmanageable, below RIR 2, or under target.</string>
+
+    <string name="plate_helper_action">Plates</string>
+    <string name="plate_helper_title">Plate calculator</string>
+    <string name="plate_helper_target_label">Total weight (%1$s)</string>
+    <string name="plate_helper_decrease_weight">Decrease total weight</string>
+    <string name="plate_helper_increase_weight">Increase total weight</string>
+    <string name="plate_helper_bar_label">Bar weight</string>
+    <string name="plate_helper_bar_none">No bar (0 %1$s)</string>
+    <string name="plate_helper_plates_label">Available plates (per side)</string>
+    <string name="plate_helper_each_side">Each side</string>
+    <string name="plate_helper_bar_only">Bar only (%1$s %2$s) — no plates needed.</string>
+    <string name="plate_helper_below_bar">Target is lighter than the %1$s %2$s bar.</string>
+    <string name="plate_helper_exact">Loaded total: %1$s %2$s</string>
+    <string name="plate_helper_approximate">Closest with selected plates: %1$s %2$s (%3$s %2$s short)</string>
+    <string name="plate_helper_no_plates_selected">Select at least one plate size to calculate per-side loading.</string>
+    <string name="plate_helper_use_weight">Use %1$s %2$s</string>
+    <string name="plate_helper_plate_count" translatable="false">%1$s × %2$s %3$s</string>
+    <string name="plate_helper_diagram_accessibility">Plates per side: %1$s</string>
+
+    <string name="warmup_ramp_add">Add warm-up sets</string>
+    <string name="warmup_ramp_remove">Remove warm-ups</string>
+    <string name="warmup_ramp_dialog_title">Add warm-up ramp</string>
+    <string name="warmup_ramp_dialog_note">Warm-up sets use lighter progressive loads and never count toward working dose or progression.</string>
+    <string name="warmup_ramp_count_one">1 set</string>
+    <string name="warmup_ramp_count_two">2 sets</string>
+    <string name="warmup_ramp_preview_row">W%1$s · %2$s %3$s × %4$s</string>
+    <string name="warmup_set_short">W%1$s</string>
+    <string name="warmup_set_accessibility">Warm-up %1$s</string>
 </resources>

@@ -561,6 +561,43 @@ class ActiveWorkoutScreenTest {
         composeRule.onNodeWithText("Keep workout").assertDoesNotContainColor(destructive)
     }
 
+    @Test
+    fun inlinePostSetFeedbackStrip_capturesManageableAndRirWithoutReopeningSet() {
+        showScreen()
+
+        composeRule.onNodeWithText("Log set").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithText("Set 1 · Optional feedback").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Set 1 felt manageable, Yes").performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription("RIR 3 for set 1").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        val firstSet = runBlocking { repository.getActiveSessionOnce() }!!.exercises.single().sets.first()
+        assertThat(firstSet.feltManageable).isTrue()
+        assertThat(firstSet.rir).isEqualTo(3)
+        composeRule.onNodeWithText("Progression feedback recorded (1 of 2 work sets).").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun warmupRampFlow_addsAndRemovesWarmupSetsForLoadedExercise() {
+        showScreen()
+
+        composeRule.onNodeWithText("Add warm-up sets").performScrollTo().performClick()
+        composeRule.onNodeWithText("Add warm-up ramp").assertIsDisplayed()
+        composeRule.onNodeWithText("Apply").performClick()
+        composeRule.waitForIdle()
+
+        val withWarmups = runBlocking { repository.getActiveSessionOnce() }!!.exercises.single().sets
+        assertThat(withWarmups.count { it.type == SetType.WARMUP }).isEqualTo(2)
+        composeRule.onNodeWithContentDescription("Warm-up 1").performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithText("Remove warm-ups").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        val afterRemove = runBlocking { repository.getActiveSessionOnce() }!!.exercises.single().sets
+        assertThat(afterRemove.none { it.type == SetType.WARMUP }).isTrue()
+    }
+
     private fun showScreen() {
         composeRule.setContent {
             WallCrawlTheme {
@@ -742,6 +779,51 @@ private class ScreenTestRepository(initial: WorkoutSession, private val history:
                 )
             }
         )
+    }
+
+    override suspend fun addWarmupSets(
+        workoutExerciseId: String,
+        warmupSets: List<wallcrawl.elopenmike.com.core.ai.WarmupSetSpec>
+    ): Boolean {
+        check(!rejectWrites)
+        val current = session.value ?: return false
+        val target = current.exercises.firstOrNull { it.id == workoutExerciseId } ?: return false
+        if (warmupSets.isEmpty() || warmupSets.size > 2 ||
+            target.sets.any { it.type == SetType.WARMUP || it.isResolved }
+        ) return false
+        val inserted = warmupSets.mapIndexed { index, spec ->
+            WorkoutSet(
+                id = "warmup-$workoutExerciseId-${index + 1}",
+                workoutExerciseId = workoutExerciseId,
+                setNumber = index + 1,
+                exerciseType = ExerciseType.WEIGHT_REPS,
+                targetReps = spec.targetReps,
+                targetWeight = spec.targetWeight,
+                type = SetType.WARMUP
+            )
+        }
+        val shifted = target.sets.mapIndexed { index, set -> set.copy(setNumber = inserted.size + index + 1) }
+        session.value = current.copy(
+            exercises = current.exercises.map { ex ->
+                if (ex.id == workoutExerciseId) ex.copy(sets = inserted + shifted) else ex
+            }
+        )
+        return true
+    }
+
+    override suspend fun removeUnloggedWarmupSets(workoutExerciseId: String): Boolean {
+        check(!rejectWrites)
+        val current = session.value ?: return false
+        val target = current.exercises.firstOrNull { it.id == workoutExerciseId } ?: return false
+        val remaining = target.sets.filterNot { it.type == SetType.WARMUP && !it.isResolved }
+        if (remaining.size == target.sets.size) return false
+        val renumbered = remaining.mapIndexed { index, set -> set.copy(setNumber = index + 1) }
+        session.value = current.copy(
+            exercises = current.exercises.map { ex ->
+                if (ex.id == workoutExerciseId) ex.copy(sets = renumbered) else ex
+            }
+        )
+        return true
     }
 
     override suspend fun completeWorkout(

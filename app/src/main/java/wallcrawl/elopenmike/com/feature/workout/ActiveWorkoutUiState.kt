@@ -3,6 +3,7 @@ package wallcrawl.elopenmike.com.feature.workout
 import androidx.annotation.StringRes
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.ai.FirstWeightGuidance
+import wallcrawl.elopenmike.com.core.model.DumbbellRack
 import wallcrawl.elopenmike.com.core.model.Exercise
 import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
 import wallcrawl.elopenmike.com.core.model.SubstitutionCandidate
@@ -136,7 +137,11 @@ sealed interface ActiveWorkoutUiState {
         val firstWeightGuidance: FirstWeightGuidance = FirstWeightGuidance(),
         val swapSheet: SwapSheetUiState = SwapSheetUiState.Closed,
         val addExerciseSheet: AddExerciseSheetUiState = AddExerciseSheetUiState(),
-        val pendingSelectedSetId: String? = null
+        val pendingSelectedSetId: String? = null,
+        val userDumbbellRack: DumbbellRack? = null,
+        /** Most recently completed non-warmup set ID on the current exercise for 1-tap feedback. */
+        val quickFeedbackSetId: String? = null,
+        val progressionReadiness: ProgressionFeedbackReadiness = ProgressionFeedbackReadiness.NotApplicable
     ) : ActiveWorkoutUiState {
         val currentExercise: WorkoutExercise?
             get() = session.exercises.getOrNull(currentExerciseIndex)

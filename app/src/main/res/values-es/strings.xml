@@ -1258,4 +1258,47 @@
     <string name="rest_notification_complete_body">Listo para tu siguiente serie de %1$s.</string>
     <string name="rest_notification_complete_body_fallback">Listo para tu siguiente serie.</string>
     <string name="rest_notification_action_dismiss">Cerrar</string>
+
+    <!-- Ciclo de progresión fluido: entrada numérica, esfuerzo en línea, discos y calentamiento -->
+    <string name="set_field_enter_value">Escribir valor</string>
+    <string name="set_field_edit_title">Editar %1$s</string>
+    <string name="set_field_value_hint">Escribe un número</string>
+    <string name="set_field_invalid_integer">Escribe un número entero.</string>
+    <string name="set_field_invalid_decimal">Escribe un número válido con hasta 2 decimales.</string>
+
+    <string name="post_set_feedback_heading">Serie %1$s · Comentario opcional</string>
+    <string name="post_set_feedback_dismiss">Ocultar comentario</string>
+    <string name="progression_readiness_missing_both">Opcional: confirma si fue manejable y tu RIR para que esta serie cuente en la progresión.</string>
+    <string name="progression_readiness_missing_manageable">Opcional: confirma si se sintió manejable para que esta serie cuente en la progresión.</string>
+    <string name="progression_readiness_missing_effort">Opcional: elige un RIR para que esta serie cuente en la progresión.</string>
+    <string name="progression_readiness_recorded_partial">Comentario de progresión registrado (%1$s de %2$s series de trabajo).</string>
+    <string name="progression_readiness_recorded_all">Comentario de progresión registrado en las %1$s series de trabajo.</string>
+    <string name="progression_readiness_hold_expected">Comentario registrado. El objetivo actual se mantiene si una serie no fue manejable, tuvo RIR menor a 2 o quedó debajo del objetivo.</string>
+
+    <string name="plate_helper_action">Discos</string>
+    <string name="plate_helper_title">Calculadora de discos</string>
+    <string name="plate_helper_target_label">Peso total (%1$s)</string>
+    <string name="plate_helper_decrease_weight">Reducir peso total</string>
+    <string name="plate_helper_increase_weight">Aumentar peso total</string>
+    <string name="plate_helper_bar_label">Peso de la barra</string>
+    <string name="plate_helper_bar_none">Sin barra (0 %1$s)</string>
+    <string name="plate_helper_plates_label">Discos disponibles (por lado)</string>
+    <string name="plate_helper_each_side">Cada lado</string>
+    <string name="plate_helper_bar_only">Solo la barra (%1$s %2$s): no se necesitan discos.</string>
+    <string name="plate_helper_below_bar">El objetivo es menor que la barra de %1$s %2$s.</string>
+    <string name="plate_helper_exact">Total cargado: %1$s %2$s</string>
+    <string name="plate_helper_approximate">Más cercano con los discos elegidos: %1$s %2$s (faltan %3$s %2$s)</string>
+    <string name="plate_helper_no_plates_selected">Selecciona al menos un disco para calcular la carga por lado.</string>
+    <string name="plate_helper_use_weight">Usar %1$s %2$s</string>
+    <string name="plate_helper_diagram_accessibility">Discos por lado: %1$s</string>
+
+    <string name="warmup_ramp_add">Agregar calentamiento</string>
+    <string name="warmup_ramp_remove">Quitar calentamiento</string>
+    <string name="warmup_ramp_dialog_title">Agregar rampa de calentamiento</string>
+    <string name="warmup_ramp_dialog_note">Las series de calentamiento usan cargas progresivas más ligeras y nunca cuentan para la dosis de trabajo ni la progresión.</string>
+    <string name="warmup_ramp_count_one">1 serie</string>
+    <string name="warmup_ramp_count_two">2 series</string>
+    <string name="warmup_ramp_preview_row">C%1$s · %2$s %3$s × %4$s</string>
+    <string name="warmup_set_short">C%1$s</string>
+    <string name="warmup_set_accessibility">Calentamiento %1$s</string>
 </resources>

@@ -13,7 +13,8 @@ class ProgressionEngine {
         sessions: List<WorkoutSession>,
         unit: WeightUnit,
         nowTimestamp: Long,
-        baseConfigurationDigest: String
+        baseConfigurationDigest: String,
+        dumbbellRack: DumbbellRack? = null
     ): ProgressionDecision {
         requireBounded(sessions)
         fun hold(reason: ProgressionReason) = ProgressionDecision(
@@ -105,7 +106,7 @@ class ProgressionEngine {
         if (attempts[1].completedAtTimestamp!! > attempts[0].startedAtTimestamp) {
             return hold(ProgressionReason.HOLD_INVALID_OBSERVATION)
         }
-        val advanced = advance(reference, unit) ?: return hold(ProgressionReason.HOLD_AT_BOUND)
+        val advanced = advance(reference, unit, dumbbellRack) ?: return hold(ProgressionReason.HOLD_AT_BOUND)
         return ProgressionDecision(
             exerciseId, ProgressionReason.ADVANCED, advanced.first, reference, advanced.second,
             attempts.asReversed().map { it.id }, baseConfigurationDigest
@@ -113,12 +114,21 @@ class ProgressionEngine {
     }
 
     /** Distance shapes belong to this domain contract, not automatic strength eligibility. */
-    private fun advance(reference: ExercisePrescription, unit: WeightUnit): Pair<ProgressionAxis, ExercisePrescription>? {
+    private fun advance(
+        reference: ExercisePrescription,
+        unit: WeightUnit,
+        dumbbellRack: DumbbellRack?
+    ): Pair<ProgressionAxis, ExercisePrescription>? {
         val weightStep = convertWeight(WEIGHT_STEP_KG, WeightUnit.KG, unit)
         return when (reference.exerciseType) {
             ExerciseType.WEIGHT_REPS -> {
-                val next = requireNotNull(reference.targetWeight) + weightStep
-                if (next > ExercisePrescription.MAX_WEIGHT) null
+                val current = requireNotNull(reference.targetWeight)
+                val next = if (dumbbellRack != null) {
+                    nextRackWeight(current, unit, dumbbellRack)
+                } else {
+                    (current + weightStep).takeIf { it <= ExercisePrescription.MAX_WEIGHT }
+                }
+                if (next == null) null
                 else ProgressionAxis.LOAD to reference.copy(targetWeight = next)
             }
             ExerciseType.BODYWEIGHT_REPS -> {
@@ -144,6 +154,21 @@ class ProgressionEngine {
                 }
             }
         }
+    }
+
+    private fun nextRackWeight(current: Double, unit: WeightUnit, rack: DumbbellRack): Double? {
+        val currentKg = convertWeight(current, unit, WeightUnit.KG)
+        return rack.weights
+            .asSequence()
+            .filter { rawWeight ->
+                convertWeight(rawWeight, rack.unit, WeightUnit.KG) > currentKg + CONVERSION_TOLERANCE_KG
+            }
+            .map { rawWeight -> convertWeightForEditing(rawWeight, rack.unit, unit) }
+            .firstOrNull { candidate ->
+                candidate > current &&
+                    candidate <= ExercisePrescription.MAX_WEIGHT &&
+                    !equalWeight(candidate, unit, current, unit)
+            }
     }
 
     private fun matchesTargets(set: WorkoutSet, prescription: ExercisePrescription): Boolean =
