@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -33,13 +35,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.model.EquipmentProfile
@@ -67,6 +76,27 @@ internal fun sessionOverridesSummary(overrides: TodaySessionOverrides): String? 
         }
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(stringResource(R.string.detail_separator))
+}
+
+/**
+ * Consumes leftover upward scroll and fling so Material 3's ModalBottomSheet does not stretch
+ * and spring back when swiping up on content that already fits, while keeping downward swipe
+ * dismissal responsive.
+ */
+@Composable
+internal fun rememberConsumeUpwardOverscrollConnection(): NestedScrollConnection = remember {
+    object : NestedScrollConnection {
+        override fun onPostScroll(
+            consumed: Offset,
+            available: Offset,
+            source: NestedScrollSource
+        ): Offset = if (available.y < 0f) Offset(0f, available.y) else Offset.Zero
+
+        override suspend fun onPostFling(
+            consumed: Velocity,
+            available: Velocity
+        ): Velocity = if (available.y < 0f) Velocity(0f, available.y) else Velocity.Zero
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -103,11 +133,13 @@ internal fun TodayAdjustSheet(
         targetSplit = draftSplit,
         includePhases = if (hasActiveConditions) null else draftIncludePhases
     )
+    val overscrollConnection = rememberConsumeUpwardOverscrollConnection()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        sheetGesturesEnabled = false
+        sheetGesturesEnabled = true,
+        containerColor = MaterialTheme.colorScheme.surface
     ) {
         val pane = stringResource(R.string.today_adjust_title)
         Column(
@@ -130,12 +162,14 @@ internal fun TodayAdjustSheet(
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.semantics { heading() }
                     )
-                    Text(
-                        text = stringResource(R.string.today_adjust_subtitle),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
+                    if (equipmentProfiles.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.today_adjust_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
                 }
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.action_close))
@@ -146,6 +180,7 @@ internal fun TodayAdjustSheet(
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .fillMaxWidth()
+                    .nestedScroll(overscrollConnection)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -158,7 +193,7 @@ internal fun TodayAdjustSheet(
                             modifier = Modifier.semantics { heading() }
                         )
                         Text(
-                            text = stringResource(R.string.today_adjust_equipment_profile_hint),
+                            text = stringResource(R.string.guided_train_adjust_equipment_immediate),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -173,6 +208,23 @@ internal fun TodayAdjustSheet(
                                 )
                             }
                         }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            text = stringResource(R.string.guided_train_adjust_today_only),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.semantics { heading() }
+                        )
+                        Text(
+                            text = stringResource(R.string.today_adjust_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
 
@@ -249,10 +301,22 @@ internal fun TodayAdjustSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 } else {
+                    val includePhases = draftIncludePhases != false
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp),
+                            .clip(RoundedCornerShape(12.dp))
+                            .toggleable(
+                                value = includePhases,
+                                enabled = !busy,
+                                role = Role.Switch,
+                                onValueChange = { checked ->
+                                    draftIncludePhases = if (checked) null else false
+                                }
+                            )
+                            .testTag("today-adjust-phases-switch")
+                            .heightIn(min = 48.dp)
+                            .padding(vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -268,12 +332,9 @@ internal fun TodayAdjustSheet(
                             )
                         }
                         Switch(
-                            checked = draftIncludePhases != false,
+                            checked = includePhases,
                             enabled = !busy,
-                            onCheckedChange = { checked ->
-                                draftIncludePhases = if (checked) null else false
-                            },
-                            modifier = Modifier.testTag("today-adjust-phases-switch")
+                            onCheckedChange = null
                         )
                     }
                 }
