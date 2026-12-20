@@ -201,8 +201,13 @@ enum class WorkoutOrigin {
 data class PlannedExercise(
     val exerciseId: String,
     val prescription: ExercisePrescription,
-    val notes: String = ""
+    val notes: String = "",
+    val supersetGroupId: String? = null
 ) {
+    init {
+        SupersetGrouping.requireValidGroupId(supersetGroupId)
+    }
+
     /** Compatibility constructor for the existing repetition-only planner call sites. */
     constructor(
         exerciseId: String,

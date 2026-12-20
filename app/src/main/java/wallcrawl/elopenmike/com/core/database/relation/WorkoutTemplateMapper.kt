@@ -56,7 +56,8 @@ internal fun WorkoutTemplateWithExercises.toWorkoutTemplate(): WorkoutTemplate =
                 restTargetSource = exercise.restTargetSource,
                 purpose = PrescriptionPurpose.valueOf(exercise.purpose)
             ),
-            notes = exercise.notes
+            notes = exercise.notes,
+            supersetGroupId = exercise.supersetGroupId
         )
     }
 )

@@ -46,6 +46,8 @@ import wallcrawl.elopenmike.com.core.model.WorkoutTemplate
  * Version 11 preserves profile personalization completion state.
  * Version 12 preserves planned-versus-performed provenance for in-session exercise substitutions.
  * Version 13 preserves named multi-gym equipment profiles and the active equipment profile ID.
+ * Version 14 preserves optional superset group identifiers on template and session exercises;
+ * versions 1..13 omit them and keep their canonical checksums unchanged.
  *
  * ## What it contains
  *
@@ -69,7 +71,7 @@ import wallcrawl.elopenmike.com.core.model.WorkoutTemplate
 object LocalDataArchiveFormat {
 
     /** The only archive format this build writes. */
-    const val ARCHIVE_VERSION: Int = 13
+    const val ARCHIVE_VERSION: Int = 14
 
     /** Every archive format this build can read. */
     val SUPPORTED_ARCHIVE_VERSIONS: IntRange = 1..ARCHIVE_VERSION

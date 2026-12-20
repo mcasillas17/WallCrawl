@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
@@ -98,6 +100,8 @@ import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.model.Exercise
 import wallcrawl.elopenmike.com.core.model.ExercisePrescription
 import wallcrawl.elopenmike.com.core.model.ExerciseType
+import wallcrawl.elopenmike.com.core.model.SupersetGrouping
+import wallcrawl.elopenmike.com.core.model.SupersetLabel
 import wallcrawl.elopenmike.com.core.model.hasUnresolvedEquipmentRequirements
 import wallcrawl.elopenmike.com.core.model.missingEquipmentAlternatives
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
@@ -397,15 +401,24 @@ fun TemplateEditorScreen(
                         }
                     }
                 } else {
+                    val supersetLabels = SupersetGrouping.labelsFor(
+                        state.selectedExercises.map { it.supersetGroupId }
+                    )
                     itemsIndexed(
                         state.selectedExercises,
                         key = { _, draft -> draft.rowId }
                     ) { index, draft ->
+                        val label = supersetLabels[index]
+                        val nextDraft = state.selectedExercises.getOrNull(index + 1)
+                        val canPairWithNext = nextDraft != null &&
+                            !(draft.supersetGroupId != null && draft.supersetGroupId == nextDraft.supersetGroupId)
                         SelectedExerciseCard(
                             index = index,
                             total = state.selectedExercises.size,
                             draft = draft,
                             exercise = state.exerciseFor(draft),
+                            supersetLabel = label,
+                            canPairWithNext = canPairWithNext,
                             isMissingFromCatalog = draft.rowId in state.unresolvedRowIds,
                             isSaving = state.isSaving,
                             availableEquipment = state.availableEquipment,
@@ -415,6 +428,8 @@ fun TemplateEditorScreen(
                             onSetsUp = { viewModel.changeSetCount(draft.rowId, 1) },
                             onMoveUp = { viewModel.moveExercise(draft.rowId, -1) },
                             onMoveDown = { viewModel.moveExercise(draft.rowId, 1) },
+                            onPairWithNext = { viewModel.pairWithNext(draft.rowId) },
+                            onUnlinkSuperset = { viewModel.unlinkSuperset(draft.rowId) },
                             onRemove = { viewModel.removeExercise(draft.rowId) }
                         )
                     }
@@ -608,12 +623,15 @@ private fun EditorErrorCard(messageRes: Int) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SelectedExerciseCard(
     index: Int,
     total: Int,
     draft: TemplateExerciseDraft,
     exercise: Exercise?,
+    supersetLabel: SupersetLabel?,
+    canPairWithNext: Boolean,
     isMissingFromCatalog: Boolean,
     isSaving: Boolean,
     availableEquipment: Set<String>,
@@ -623,6 +641,8 @@ private fun SelectedExerciseCard(
     onSetsUp: () -> Unit,
     onMoveUp: () -> Unit,
     onMoveDown: () -> Unit,
+    onPairWithNext: () -> Unit,
+    onUnlinkSuperset: () -> Unit,
     onRemove: () -> Unit
 ) {
     val locale = LocalConfiguration.current.locales[0]
@@ -633,13 +653,13 @@ private fun SelectedExerciseCard(
     val currentSets = LocaleFormatting.parseIntInput(draft.sets) ?: 0
     val canDecreaseSets = currentSets > ExercisePrescription.MIN_TARGET_SETS && !isSaving
     val canIncreaseSets = currentSets < ExercisePrescription.MAX_TARGET_SETS && !isSaving
-    WallCrawlCard {
+    WallCrawlCard(borderColor = if (supersetLabel != null) CrimsonRedPrimary else Color.Unspecified) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
         ) {
             Text(
-                text = stringResource(
+                text = supersetLabel?.shortTag ?: stringResource(
                     R.string.editor_position,
                     LocaleFormatting.formatCount(index + 1, locale)
                 ),
@@ -649,6 +669,14 @@ private fun SelectedExerciseCard(
                 modifier = Modifier.padding(end = 8.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
+                if (supersetLabel != null) {
+                    Text(
+                        text = stringResource(R.string.superset_badge, supersetLabel.shortTag),
+                        color = CrimsonRedPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+                }
                 Text(
                     text = exerciseName,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -742,6 +770,48 @@ private fun SelectedExerciseCard(
                         },
                         modifier = Modifier.size(16.dp)
                     )
+                }
+            }
+        }
+
+        if (supersetLabel != null || canPairWithNext) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (supersetLabel != null) {
+                    TextButton(
+                        onClick = onUnlinkSuperset,
+                        enabled = !isSaving
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LinkOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.size(4.dp))
+                        Text(
+                            stringResource(R.string.superset_unlink),
+                            fontSize = 12.sp
+                        )
+                    }
+                }
+                if (canPairWithNext) {
+                    TextButton(
+                        onClick = onPairWithNext,
+                        enabled = !isSaving
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Link,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.size(4.dp))
+                        Text(
+                            stringResource(R.string.superset_pair_with_next),
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             }
         }

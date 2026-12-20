@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -43,12 +44,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveFormat
+import wallcrawl.elopenmike.com.core.backup.WorkoutCsvExporter
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
+import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 
 const val LOCAL_DATA_EXPORT_TEST_TAG = "local_data_export"
+const val LOCAL_DATA_CSV_EXPORT_TEST_TAG = "local_data_csv_export"
+const val LOCAL_DATA_CSV_SHARE_TEST_TAG = "local_data_csv_share"
 const val LOCAL_DATA_RESTORE_TEST_TAG = "local_data_restore"
 const val LOCAL_DATA_RESTORE_ENTRY_TEST_TAG = "local_data_restore_entry"
 const val LOCAL_DATA_RESTORE_SHEET_TEST_TAG = "local_data_restore_sheet"
@@ -76,6 +81,9 @@ fun LocalDataSection(
         Spacer(modifier = Modifier.height(12.dp))
 
         ExportControl(viewModel = viewModel, state = state)
+
+        Spacer(modifier = Modifier.height(16.dp))
+        CsvExportControl(viewModel = viewModel, state = state)
 
         Spacer(modifier = Modifier.height(16.dp))
         RestoreControl(viewModel = viewModel, state = state)
@@ -255,6 +263,60 @@ private fun ExportControl(viewModel: LocalDataViewModel, state: LocalDataUiState
 }
 
 @Composable
+private fun CsvExportControl(viewModel: LocalDataViewModel, state: LocalDataUiState) {
+    val context = LocalContext.current
+    val vocabulary = LocalExerciseVocabulary.current
+    val chooserTitle = stringResource(R.string.local_data_csv_share_chooser)
+    val createCsvDocument = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(WorkoutCsvExporter.MIME_TYPE)
+    ) { destination ->
+        if (destination != null) {
+            viewModel.exportWorkoutsCsvTo(destination, exerciseNameResolver = vocabulary::exerciseName)
+        }
+    }
+
+    Text(
+        text = stringResource(R.string.local_data_csv_title),
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurface
+    )
+    Spacer(modifier = Modifier.height(2.dp))
+    BodyText(stringResource(R.string.local_data_csv_hint))
+    Spacer(modifier = Modifier.height(8.dp))
+    WallCrawlOutlinedButton(
+        text = stringResource(
+            if (state.operation == LocalDataOperation.EXPORTING_CSV) {
+                R.string.local_data_csv_export_progress
+            } else {
+                R.string.local_data_csv_export
+            }
+        ),
+        onClick = { createCsvDocument.launch(viewModel.suggestedCsvFileName()) },
+        enabled = !state.isBusy,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(LOCAL_DATA_CSV_EXPORT_TEST_TAG)
+    )
+    Spacer(modifier = Modifier.height(8.dp))
+    WallCrawlOutlinedButton(
+        text = stringResource(R.string.local_data_csv_share),
+        onClick = {
+            viewModel.prepareShareWorkoutsCsv(
+                context = context,
+                chooserTitle = chooserTitle,
+                exerciseNameResolver = vocabulary::exerciseName
+            ) { intent -> context.startActivity(intent) }
+        },
+        enabled = !state.isBusy,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(LOCAL_DATA_CSV_SHARE_TEST_TAG)
+    )
+    BusyIndicator(visible = state.operation == LocalDataOperation.EXPORTING_CSV)
+}
+
+@Composable
 private fun RestoreControl(viewModel: LocalDataViewModel, state: LocalDataUiState) {
     // Providers disagree about the type they report for a saved .json document, and every
     // archive is fully validated after it is opened, so the picker does not filter by type.
@@ -355,6 +417,12 @@ private fun LocalDataMessageText(state: LocalDataUiState) {
             templateCount(message.templateCount)
         )
 
+        is LocalDataMessage.CsvExportSucceeded -> stringResource(
+            R.string.local_data_csv_export_success,
+            workoutCount(message.sessionCount),
+            csvRowCount(message.rowCount)
+        )
+
         is LocalDataMessage.RestoreSucceeded -> stringResource(
             R.string.local_data_restore_success,
             workoutCount(message.sessionCount),
@@ -421,6 +489,13 @@ private fun workoutCount(count: Int): String = pluralStringResource(
 @Composable
 private fun templateCount(count: Int): String = pluralStringResource(
     R.plurals.count_templates,
+    count,
+    LocaleFormatting.formatCount(count, LocalConfiguration.current.locales[0])
+)
+
+@Composable
+private fun csvRowCount(count: Int): String = pluralStringResource(
+    R.plurals.count_csv_rows,
     count,
     LocaleFormatting.formatCount(count, LocalConfiguration.current.locales[0])
 )

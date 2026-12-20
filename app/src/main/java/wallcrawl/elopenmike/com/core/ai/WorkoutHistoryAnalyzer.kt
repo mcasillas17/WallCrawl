@@ -138,6 +138,38 @@ class WorkoutHistoryAnalyzer {
             .firstOrNull()
     }
 
+    /**
+     * Returns the most recent user-authored note recorded on [exerciseId] in a completed
+     * session, ignoring blank notes and unmodified catalog coaching summaries.
+     */
+    fun latestExerciseNote(
+        sessions: List<WorkoutSession>,
+        exerciseId: String,
+        catalogCoachingSummary: String? = null
+    ): PreviousExerciseNote? {
+        require(exerciseId.isNotBlank()) { "exerciseId must not be blank." }
+        val normalizedCatalogNote = catalogCoachingSummary?.trim()
+        return sessions
+            .asSequence()
+            .filter { it.status == SessionStatus.COMPLETED && it.completedAtTimestamp != null }
+            .sortedByDescending { it.completedAtTimestamp }
+            .mapNotNull { session ->
+                val note = session.exercises
+                    .asSequence()
+                    .filter { it.exerciseId == exerciseId }
+                    .map { it.notes.trim() }
+                    .firstOrNull { trimmed ->
+                        trimmed.isNotEmpty() && trimmed != normalizedCatalogNote
+                    }
+                    ?: return@mapNotNull null
+                PreviousExerciseNote(
+                    note = note,
+                    sessionCompletedAtTimestamp = requireNotNull(session.completedAtTimestamp)
+                )
+            }
+            .firstOrNull()
+    }
+
     private fun List<WorkoutSet>.completedPerformanceSets(): List<WorkoutSet> =
         filter { set ->
             set.isCompleted &&
@@ -184,4 +216,9 @@ data class CompletedExercisePerformance(
     val sessionCompletedAtTimestamp: Long,
     val weightUnit: WeightUnit,
     val sets: List<WorkoutSet>
+)
+
+data class PreviousExerciseNote(
+    val note: String,
+    val sessionCompletedAtTimestamp: Long
 )

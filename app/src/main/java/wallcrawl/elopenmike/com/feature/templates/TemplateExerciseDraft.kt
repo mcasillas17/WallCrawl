@@ -18,6 +18,7 @@ import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
 import wallcrawl.elopenmike.com.core.model.RepRange
 import wallcrawl.elopenmike.com.core.model.RestClass
 import wallcrawl.elopenmike.com.core.model.RestTargetSource
+import wallcrawl.elopenmike.com.core.model.SupersetGrouping
 import wallcrawl.elopenmike.com.core.model.UserRestPreference
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 
@@ -97,7 +98,8 @@ data class TemplateExerciseDraft(
      * in a later one leaves the original classification alone.
      */
     val originalRestSeconds: String = "",
-    val purpose: PrescriptionPurpose = PrescriptionPurpose.ORDINARY
+    val purpose: PrescriptionPurpose = PrescriptionPurpose.ORDINARY,
+    val supersetGroupId: String? = null
 ) {
 
     /**
@@ -186,7 +188,8 @@ data class TemplateExerciseDraft(
                 } else {
                     prescription
                 },
-                notes = notes.trim()
+                notes = notes.trim(),
+                supersetGroupId = supersetGroupId
             )
         }.fold(
             onSuccess = { DraftValidation.Valid(it) },
@@ -271,29 +274,30 @@ data class TemplateExerciseDraft(
     }
 
     /** The row as one saved-state record. See [decode] for the shape. */
-    fun encode(): String = listOf(
-        rowId,
-        exerciseId,
-        exerciseType.name,
-        sets,
-        repMin,
-        repMax,
-        load,
-        assistance,
-        durationSeconds,
-        distanceMeters,
-        restSeconds,
-        effortMinRir,
-        effortMaxRir,
-        sanitize(notes),
-        restWasEdited.toString(),
-        originalRestClass?.name.orEmpty(),
-        originalRestTargetSource?.name.orEmpty(),
-        loadBeforeConversion.encodeNullable(),
-        assistanceBeforeConversion.encodeNullable(),
-        originalRestSeconds,
-        purpose.name
-    ).joinToString(FIELD_SEPARATOR.toString())
+    fun encode(): String = buildList {
+        add(rowId)
+        add(exerciseId)
+        add(exerciseType.name)
+        add(sets)
+        add(repMin)
+        add(repMax)
+        add(load)
+        add(assistance)
+        add(durationSeconds)
+        add(distanceMeters)
+        add(restSeconds)
+        add(effortMinRir)
+        add(effortMaxRir)
+        add(sanitize(notes))
+        add(restWasEdited.toString())
+        add(originalRestClass?.name.orEmpty())
+        add(originalRestTargetSource?.name.orEmpty())
+        add(loadBeforeConversion.encodeNullable())
+        add(assistanceBeforeConversion.encodeNullable())
+        add(originalRestSeconds)
+        add(purpose.name)
+        supersetGroupId?.let { add("$SUPERSET_FIELD_PREFIX${sanitize(it)}") }
+    }.joinToString(FIELD_SEPARATOR.toString())
 
     /** A whole-number field, held to [rule]: required or optional, and its bounds. */
     private fun readInt(field: DraftField, text: String, errors: MutableMap<DraftField, Int>): Int? {
@@ -396,8 +400,10 @@ data class TemplateExerciseDraft(
          * so no value can split its own record.
          */
         private const val FIELD_SEPARATOR = '\u001F'
+        private const val SUPERSET_FIELD_PREFIX = "S="
         private const val LEGACY_ENCODED_FIELD_COUNT = 20
         private const val ENCODED_FIELD_COUNT = 21
+        private const val SUPERSET_ENCODED_FIELD_COUNT = 22
         /** `RepRange` requires a positive minimum; the maximum is the prescription's. */
         internal const val MIN_TARGET_REPS = 1
 
@@ -509,16 +515,28 @@ data class TemplateExerciseDraft(
                 restWasEdited = false,
                 originalRestClass = prescription.restClass,
                 originalRestTargetSource = prescription.restTargetSource,
-                purpose = prescription.purpose
+                purpose = prescription.purpose,
+                supersetGroupId = exercise.supersetGroupId
             )
         }
 
         /** Reads one [encode]d row, or null if the record is not one this build wrote. */
         fun decode(text: String): TemplateExerciseDraft? {
             val parts = text.split(FIELD_SEPARATOR)
-            if (parts.size != LEGACY_ENCODED_FIELD_COUNT && parts.size != ENCODED_FIELD_COUNT) return null
+            if (parts.size != LEGACY_ENCODED_FIELD_COUNT &&
+                parts.size != ENCODED_FIELD_COUNT &&
+                parts.size != SUPERSET_ENCODED_FIELD_COUNT
+            ) return null
             val purpose = if (parts.size == LEGACY_ENCODED_FIELD_COUNT) PrescriptionPurpose.ORDINARY
                 else enumOrNull<PrescriptionPurpose>(parts[20]) ?: return null
+            val supersetGroupId = if (parts.size == SUPERSET_ENCODED_FIELD_COUNT) {
+                if (!parts[21].startsWith(SUPERSET_FIELD_PREFIX)) return null
+                parts[21].removePrefix(SUPERSET_FIELD_PREFIX).takeIf {
+                    it.isNotBlank() && it.length <= SupersetGrouping.MAX_GROUP_ID_LENGTH && it.none(Char::isISOControl)
+                } ?: return null
+            } else {
+                null
+            }
             val exerciseType = enumOrNull<ExerciseType>(parts[2]) ?: return null
             val restClass = parts[15].takeIf(String::isNotEmpty)?.let {
                 enumOrNull<RestClass>(it) ?: return null
@@ -551,7 +569,8 @@ data class TemplateExerciseDraft(
                 loadBeforeConversion = parts[17].decodeNullable(),
                 assistanceBeforeConversion = parts[18].decodeNullable(),
                 originalRestSeconds = parts[19],
-                purpose = purpose
+                purpose = purpose,
+                supersetGroupId = supersetGroupId
             )
         }
 

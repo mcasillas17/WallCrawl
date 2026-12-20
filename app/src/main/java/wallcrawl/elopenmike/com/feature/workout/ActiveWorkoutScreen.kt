@@ -9,10 +9,13 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +49,8 @@ import wallcrawl.elopenmike.com.core.ai.WarmupSetSpec
 import wallcrawl.elopenmike.com.core.model.BarbellPlateCalculator
 import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
 import wallcrawl.elopenmike.com.core.model.SetType
+import wallcrawl.elopenmike.com.core.model.SupersetGrouping
+import wallcrawl.elopenmike.com.core.model.WorkoutTemplate
 import wallcrawl.elopenmike.com.core.model.convertWeightForEditing
 import wallcrawl.elopenmike.com.core.ui.components.MIN_TOUCH_TARGET
 import wallcrawl.elopenmike.com.core.ui.components.stopReasonLabel
@@ -125,6 +130,7 @@ fun ActiveWorkoutScreen(
     onWorkoutFinished: (summarySessionId: String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenHistory: ((String) -> Unit)? = null,
+    onEditTemplate: ((String) -> Unit)? = null,
     onLeaveForLater: () -> Unit = onNavigateBack,
     onPersonalize: () -> Unit = {}
 ) {
@@ -179,13 +185,17 @@ fun ActiveWorkoutScreen(
             }
 
             is ActiveWorkoutUiState.Completed -> {
+                val fallbackRoutineName = stringResource(R.string.routine_default_name)
                 WorkoutSummaryScreen(
                     summary = state.summary,
                     advancedPartialProgram = state.advancedPartialProgram,
                     onDone = { onWorkoutFinished(state.summary.sessionId) },
                     onOpenDetails = onOpenHistory?.let { open -> { open(state.summary.sessionId) } },
                     showPersonalize = state.showPersonalize,
-                    onPersonalize = onPersonalize
+                    onPersonalize = onPersonalize,
+                    saveRoutineState = state.saveRoutineState,
+                    onSaveAsRoutine = { viewModel.saveCompletedAsRoutine(fallbackRoutineName) },
+                    onOpenSavedRoutine = onEditTemplate
                 )
             }
 
@@ -488,6 +498,14 @@ private fun ActiveWorkoutContent(
                             liveRegion = LiveRegionMode.Polite
                             contentDescription = "$position, $name"
                         })
+                    state.supersetLabel?.let { label ->
+                        Text(
+                            stringResource(R.string.superset_group_header, label.groupLetter),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = CrimsonRedPrimary,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                     WorkoutPhaseLabel(exercise.prescription.purpose)
                     Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     val effort = exercise.prescription.effortTarget?.let {
@@ -518,8 +536,20 @@ private fun ActiveWorkoutContent(
                         color = MaterialTheme.colorScheme.secondary
                     )
                 }
+                if (state.supersetLabel != null && state.supersetMemberIndices.size >= 2) {
+                    SupersetSwitcherRow(
+                        state = state,
+                        onSelectExercise = viewModel::goToExercise
+                    )
+                }
                 if (exercise.notes.isNotBlank() && exercise.notes != state.currentCatalogExercise?.programming?.coachingSummary) {
                     Text(exercise.notes, style = MaterialTheme.typography.bodyMedium)
+                }
+                state.previousExerciseNote?.let { priorNote ->
+                    PreviousExerciseNoteReminder(
+                        note = priorNote,
+                        timestamp = state.previousExerciseNoteTimestamp
+                    )
                 }
                 wallcrawl.elopenmike.com.core.ui.components.ConditionExecution(
                     state.session.conditionContext, exercise.exerciseId, exercise.prescription.purpose)
@@ -777,6 +807,15 @@ private fun ActiveWorkoutContent(
                         Text(stringResource(R.string.workout_action_next), color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
+                LiveNotesSection(
+                    exerciseId = exercise.id,
+                    exerciseNotes = exercise.notes,
+                    catalogSummary = state.currentCatalogExercise?.programming?.coachingSummary,
+                    sessionNotes = state.session.notes,
+                    isSaving = state.isSaving || state.isSavingNote,
+                    onSaveExerciseNotes = { viewModel.updateExerciseNotes(exercise.id, it) },
+                    onSaveSessionNotes = viewModel::updateSessionNotes
+                )
                 if (state.previousSets.isNotEmpty()) {
                     var showHistory by rememberSaveable { mutableStateOf(false) }
                     TextButton(onClick = { showHistory = !showHistory }) {
@@ -1503,3 +1542,225 @@ private const val REST_TICK_MILLIS = 250L
 
 /** How often the live hold timer re-derives itself from the monotonic clock. */
 private const val HOLD_TICK_MILLIS = 100L
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SupersetSwitcherRow(
+    state: ActiveWorkoutUiState.Active,
+    onSelectExercise: (Int) -> Unit
+) {
+    val vocabulary = LocalExerciseVocabulary.current
+    val locale = LocalConfiguration.current.locales[0]
+    val labels = SupersetGrouping.labelsFor(state.session.exercises.map { it.supersetGroupId })
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        state.supersetMemberIndices.forEach { index ->
+            val member = state.session.exercises.getOrNull(index) ?: return@forEach
+            val memberTag = labels.getOrNull(index)?.shortTag.orEmpty()
+            val memberName = vocabulary.exerciseName(member.exerciseId)
+            val doneCount = LocaleFormatting.formatCount(member.sets.count { it.isResolved }, locale)
+            val totalCount = LocaleFormatting.formatCount(member.sets.size, locale)
+            FilterChip(
+                selected = index == state.currentExerciseIndex,
+                enabled = !state.isSaving,
+                onClick = { onSelectExercise(index) },
+                label = {
+                    Text(
+                        "$memberTag · $memberName ($doneCount/$totalCount)",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviousExerciseNoteReminder(
+    note: String,
+    timestamp: Long?
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    val dateLabel = timestamp?.let {
+        DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(it))
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = if (dateLabel != null) {
+                stringResource(R.string.workout_notes_previous_title, dateLabel)
+            } else {
+                stringResource(R.string.workout_notes_previous_no_date)
+            },
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Text(
+            text = note,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LiveNotesSection(
+    exerciseId: String,
+    exerciseNotes: String,
+    catalogSummary: String?,
+    sessionNotes: String,
+    isSaving: Boolean,
+    onSaveExerciseNotes: (String) -> Unit,
+    onSaveSessionNotes: (String) -> Unit
+) {
+    val effectiveExerciseNote = if (exerciseNotes == catalogSummary) "" else exerciseNotes
+    var exerciseEditorOpen by rememberSaveable(exerciseId) { mutableStateOf(false) }
+    var exerciseDraft by rememberSaveable(exerciseId) { mutableStateOf(effectiveExerciseNote) }
+    var sessionEditorOpen by rememberSaveable { mutableStateOf(false) }
+    var sessionDraft by rememberSaveable { mutableStateOf(sessionNotes) }
+
+    LaunchedEffect(effectiveExerciseNote, exerciseEditorOpen) {
+        if (!exerciseEditorOpen) exerciseDraft = effectiveExerciseNote
+    }
+    LaunchedEffect(sessionNotes, sessionEditorOpen) {
+        if (!sessionEditorOpen) sessionDraft = sessionNotes
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            TextButton(
+                onClick = {
+                    if (!exerciseEditorOpen) exerciseDraft = effectiveExerciseNote
+                    exerciseEditorOpen = !exerciseEditorOpen
+                },
+                enabled = !isSaving
+            ) {
+                Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(
+                        if (effectiveExerciseNote.isBlank()) R.string.workout_notes_exercise_add
+                        else R.string.workout_notes_exercise_edit
+                    )
+                )
+            }
+            TextButton(
+                onClick = {
+                    if (!sessionEditorOpen) sessionDraft = sessionNotes
+                    sessionEditorOpen = !sessionEditorOpen
+                },
+                enabled = !isSaving
+            ) {
+                Icon(Icons.Default.EditNote, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    stringResource(
+                        if (sessionNotes.isBlank()) R.string.workout_notes_session_add
+                        else R.string.workout_notes_session_edit
+                    )
+                )
+            }
+        }
+
+        if (exerciseEditorOpen) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = exerciseDraft,
+                    onValueChange = { exerciseDraft = it.take(WorkoutTemplate.MAX_EXERCISE_NOTES_LENGTH) },
+                    enabled = !isSaving,
+                    label = { Text(stringResource(R.string.workout_notes_exercise_edit)) },
+                    placeholder = { Text(stringResource(R.string.workout_notes_exercise_placeholder)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = {
+                            exerciseDraft = effectiveExerciseNote
+                            exerciseEditorOpen = false
+                        },
+                        enabled = !isSaving
+                    ) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    TextButton(
+                        onClick = {
+                            onSaveExerciseNotes(exerciseDraft)
+                            exerciseEditorOpen = false
+                        },
+                        enabled = !isSaving
+                    ) {
+                        Text(stringResource(R.string.workout_notes_save))
+                    }
+                }
+            }
+        }
+
+        if (sessionEditorOpen) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = sessionDraft,
+                    onValueChange = { sessionDraft = it.take(WorkoutTemplate.MAX_NOTES_LENGTH) },
+                    enabled = !isSaving,
+                    label = { Text(stringResource(R.string.workout_notes_session_edit)) },
+                    placeholder = { Text(stringResource(R.string.workout_notes_session_placeholder)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(
+                        onClick = {
+                            sessionDraft = sessionNotes
+                            sessionEditorOpen = false
+                        },
+                        enabled = !isSaving
+                    ) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    TextButton(
+                        onClick = {
+                            onSaveSessionNotes(sessionDraft)
+                            sessionEditorOpen = false
+                        },
+                        enabled = !isSaving
+                    ) {
+                        Text(stringResource(R.string.workout_notes_save))
+                    }
+                }
+            }
+        }
+    }
+}

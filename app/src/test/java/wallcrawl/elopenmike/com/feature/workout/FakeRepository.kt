@@ -34,6 +34,8 @@ internal class FakeRepository(initialSession: WorkoutSession?) : WorkoutReposito
     var cancelCalls: Int = 0
         private set
     var failSetUpdates: Boolean = false
+    var failNoteUpdates: Boolean = false
+    var completedSessions: List<WorkoutSession> = emptyList()
 
     /**
      * When true a write is accepted and recorded but is not published to the observed
@@ -51,7 +53,7 @@ internal class FakeRepository(initialSession: WorkoutSession?) : WorkoutReposito
     override suspend fun getSessionById(sessionId: String): WorkoutSession? = session.value
     override fun observeSession(sessionId: String): Flow<WorkoutSession?> = session
     override fun observeCompletedSessions(limit: Int): Flow<List<WorkoutSession>> =
-        flowOf(emptyList())
+        flowOf(completedSessions.take(limit))
 
     override fun observeCompletedWorkoutCount(): Flow<Int> = flowOf(0)
     override fun observeCompletedWorkoutCountInRange(startTimestamp: Long, endTimestampExclusive: Long): Flow<Int> = flowOf(0)
@@ -185,6 +187,27 @@ internal class FakeRepository(initialSession: WorkoutSession?) : WorkoutReposito
             }
         )
         return true
+    }
+
+    override suspend fun updateSessionNotes(sessionId: String, notes: String) {
+        if (failNoteUpdates) error("Note update failed")
+        val current = session.value ?: error("No session")
+        check(current.id == sessionId && current.status == SessionStatus.IN_PROGRESS) {
+            "Session is not in progress"
+        }
+        session.value = current.copy(notes = notes.trim())
+    }
+
+    override suspend fun updateExerciseNotes(workoutExerciseId: String, notes: String) {
+        if (failNoteUpdates) error("Note update failed")
+        val current = session.value ?: error("No session")
+        check(current.status == SessionStatus.IN_PROGRESS) { "Session is not in progress" }
+        check(current.exercises.any { it.id == workoutExerciseId }) { "Exercise not found" }
+        session.value = current.copy(
+            exercises = current.exercises.map { ex ->
+                if (ex.id == workoutExerciseId) ex.copy(notes = notes.trim()) else ex
+            }
+        )
     }
 
     override suspend fun completeWorkout(

@@ -324,6 +324,32 @@ interface WorkoutSessionDao : CompletedWorkoutHistoryDao, WorkoutHistoryDao, Con
         updateSessionRow(session)
     }
 
+    @Query("UPDATE workout_sessions SET notes = :notes WHERE id = :sessionId AND status = :requiredStatus")
+    suspend fun updateSessionNotesIfActive(
+        sessionId: String,
+        notes: String,
+        requiredStatus: SessionStatus = SessionStatus.IN_PROGRESS
+    ): Int
+
+    @Query(
+        """
+        UPDATE workout_exercises
+        SET notes = :notes
+        WHERE id = :workoutExerciseId
+          AND EXISTS (
+              SELECT 1
+              FROM workout_sessions
+              WHERE workout_sessions.id = workout_exercises.sessionId
+                AND workout_sessions.status = :requiredStatus
+          )
+        """
+    )
+    suspend fun updateExerciseNotesIfActive(
+        workoutExerciseId: String,
+        notes: String,
+        requiredStatus: SessionStatus = SessionStatus.IN_PROGRESS
+    ): Int
+
     @Query("UPDATE workout_sessions SET status = :completedStatus, completedAtTimestamp = :completedAt, actualDurationMinutes = :actualDuration WHERE id = :sessionId AND status = :requiredStatus")
     suspend fun completeSessionRow(
         sessionId: String, completedStatus: SessionStatus, requiredStatus: SessionStatus,

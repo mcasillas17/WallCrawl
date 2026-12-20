@@ -13,7 +13,9 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -38,12 +40,26 @@ import wallcrawl.elopenmike.com.core.ui.localization.labelRes
 import wallcrawl.elopenmike.com.core.ui.localization.recordedDeloadRes
 import wallcrawl.elopenmike.com.core.ui.localization.recordedProgressionText
 import wallcrawl.elopenmike.com.core.ui.localization.workoutRankingNotice
+import wallcrawl.elopenmike.com.feature.workout.SaveRoutineState
 import wallcrawl.elopenmike.com.feature.workout.substitutionReasonRes
 
 @Composable
-fun WorkoutHistoryDetailScreen(viewModel: WorkoutHistoryDetailViewModel, onBack: () -> Unit) {
+fun WorkoutHistoryDetailScreen(
+    viewModel: WorkoutHistoryDetailViewModel,
+    onBack: () -> Unit,
+    onEditTemplate: ((String) -> Unit)? = null
+) {
     val state by resumedHistoryState(viewModel.uiState, WorkoutHistoryDetailUiState.Loading)
-    WorkoutHistoryDetailScreen(state, viewModel::retry, onBack)
+    val saveRoutineState by viewModel.saveRoutineState.collectAsState()
+    val fallbackName = stringResource(R.string.routine_default_name)
+    WorkoutHistoryDetailScreen(
+        state = state,
+        onRetry = viewModel::retry,
+        onBack = onBack,
+        saveRoutineState = saveRoutineState,
+        onSaveAsRoutine = { viewModel.saveAsRoutine(fallbackName) },
+        onOpenSavedRoutine = onEditTemplate
+    )
 }
 
 @Composable
@@ -116,7 +132,12 @@ fun WorkoutHistoryListScreen(
 
 @Composable
 fun WorkoutHistoryDetailScreen(
-    state: WorkoutHistoryDetailUiState, onRetry: () -> Unit, onBack: () -> Unit
+    state: WorkoutHistoryDetailUiState,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    saveRoutineState: SaveRoutineState = SaveRoutineState.Idle,
+    onSaveAsRoutine: (() -> Unit)? = null,
+    onOpenSavedRoutine: ((String) -> Unit)? = null
 ) {
     var technicalExpanded by rememberSaveable((state as? WorkoutHistoryDetailUiState.Loaded)?.detail?.session?.id) {
         mutableStateOf(false)
@@ -138,14 +159,65 @@ fun WorkoutHistoryDetailScreen(
                 }
                 is WorkoutHistoryDetailUiState.Loaded -> {
                     sessionFacts(state.detail)
+                    if (onSaveAsRoutine != null) {
+                        item(key = "save-as-routine") {
+                            when (saveRoutineState) {
+                                is SaveRoutineState.Saved -> {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        HistoryText(
+                                            stringResource(R.string.routine_saved),
+                                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                                        )
+                                        if (onOpenSavedRoutine != null) {
+                                            OutlinedButton(
+                                                onClick = { onOpenSavedRoutine(saveRoutineState.templateId) },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) {
+                                                HistoryText(stringResource(R.string.routine_open_saved))
+                                            }
+                                        }
+                                    }
+                                }
+                                else -> {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedButton(
+                                            onClick = onSaveAsRoutine,
+                                            enabled = saveRoutineState !is SaveRoutineState.Saving,
+                                            modifier = Modifier.fillMaxWidth().testTag("history-save-routine")
+                                        ) {
+                                            HistoryText(
+                                                stringResource(
+                                                    if (saveRoutineState is SaveRoutineState.Saving) R.string.routine_saving
+                                                    else R.string.routine_save_action
+                                                )
+                                            )
+                                        }
+                                        if (saveRoutineState is SaveRoutineState.Failed) {
+                                            Text(
+                                                stringResource(saveRoutineState.messageRes),
+                                                color = MaterialTheme.colorScheme.error,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                     state.detail.session.conditionContext?.let { context ->
                         item { wallcrawl.elopenmike.com.core.ui.components.RecordedConditions(context) }
                     }
                     recordedReasons(state.reasons)
-                    state.detail.session.exercises.sortedWith(compareBy({ it.orderIndex }, { it.id })).forEach { exercise ->
+                    val sortedExercises = state.detail.session.exercises.sortedWith(compareBy({ it.orderIndex }, { it.id }))
+                    val supersetLabels = SupersetGrouping.labelsFor(sortedExercises.map { it.supersetGroupId })
+                    sortedExercises.forEachIndexed { exerciseIdx, exercise ->
                         item {
                             HistoryHeading(exercise.exerciseId)
                             WorkoutPhaseLabel(exercise.prescription.purpose)
+                        }
+                        supersetLabels[exerciseIdx]?.let { label ->
+                            field(R.string.history_superset) { stringResource(R.string.superset_badge, label.shortTag) }
                         }
                         item { wallcrawl.elopenmike.com.core.ui.components.ConditionExecution(
                             state.detail.session.conditionContext, exercise.exerciseId, exercise.prescription.purpose) }

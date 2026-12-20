@@ -1347,4 +1347,71 @@
     <string name="today_adjust_reset_short">Restablecer</string>
     <string name="today_adjust_active_banner">Ajustado para hoy: %1$s</string>
     <string name="today_error_equipment_profile_switch_failed">No se pudo cambiar de perfil de equipo. Inténtalo de nuevo.</string>
+
+    <!-- Rutinas, superseries, notas en vivo, exportación CSV y transferencia de rutinas -->
+    <string name="routine_save_action">Guardar como rutina</string>
+    <string name="routine_saving">Guardando rutina…</string>
+    <string name="routine_saved">Guardada en Mis rutinas</string>
+    <string name="routine_open_saved">Editar rutina</string>
+    <string name="routine_save_error">No se pudo guardar la rutina. Inténtalo de nuevo.</string>
+    <string name="routine_save_error_no_exercises">Este entrenamiento no tiene ejercicios que se puedan guardar como rutina.</string>
+    <string name="routine_save_error_catalog">Uno o más ejercicios de este entrenamiento ya no están en el catálogo y no se pudieron guardar como rutina.</string>
+    <string name="routine_default_name">Entrenamiento guardado</string>
+
+    <string name="template_action_duplicate">Duplicar rutina</string>
+    <string name="template_duplicate_name">%1$s (Copia)</string>
+    <string name="template_duplicated">Duplicada en Mis rutinas</string>
+    <string name="template_error_duplicate_failed">No se pudo duplicar la rutina. Inténtalo de nuevo.</string>
+
+    <string name="template_action_import">Importar</string>
+    <string name="template_action_import_description">Importar un archivo JSON de rutina</string>
+    <string name="template_action_share">Compartir rutina</string>
+    <string name="template_action_export_file">Guardar archivo de rutina (.json)</string>
+    <string name="template_action_more">Más opciones de la rutina</string>
+    <string name="template_export_success">Archivo de rutina guardado: %1$s</string>
+    <string name="template_export_failed">No se pudo guardar el archivo de la rutina. Inténtalo de nuevo.</string>
+    <string name="template_share_failed">No se pudo compartir la rutina. Inténtalo de nuevo.</string>
+    <string name="template_share_chooser">Compartir rutina</string>
+    <string name="template_import_success">Rutina importada: %1$s</string>
+    <string name="template_import_failed">No se pudo importar la rutina. No se cambió nada.</string>
+    <string name="template_import_rejected_version">Este archivo de rutina se creó con una versión más reciente de WallCrawl y no se puede importar aquí.</string>
+    <string name="template_import_rejected_checksum">Este archivo de rutina no superó la comprobación de integridad. Puede estar dañado o editado.</string>
+    <string name="template_import_rejected_too_large">Este archivo de rutina es demasiado grande para importarlo.</string>
+    <string name="template_import_rejected_malformed">Este archivo no es una rutina válida de WallCrawl.</string>
+    <string name="template_import_rejected_invalid_value">Este archivo de rutina contiene un objetivo fuera de los límites admitidos.</string>
+    <string name="template_import_rejected_unconfirmed_unit">Esta rutina tiene cargas sin unidad de peso confirmada y no se puede importar.</string>
+    <string name="template_import_rejected_unknown_exercise">Esta rutina incluye un ejercicio que no está en el catálogo de esta versión.</string>
+    <string name="template_import_rejected_exercise_type">El formato de ejercicio de esta rutina no coincide con el catálogo.</string>
+
+    <string name="superset_badge">Superserie %1$s</string>
+    <string name="superset_group_header">Superserie %1$s · Alternando</string>
+    <string name="superset_pair_with_next">Emparejar con el siguiente</string>
+    <string name="superset_unlink">Quitar superserie</string>
+    <string name="superset_next_hint">Alternando con %1$s</string>
+    <string name="history_superset">Superserie</string>
+
+    <string name="workout_notes_exercise_add">Añadir nota del ejercicio</string>
+    <string name="workout_notes_exercise_edit">Nota del ejercicio</string>
+    <string name="workout_notes_exercise_placeholder">Técnica, altura del asiento, agarre…</string>
+    <string name="workout_notes_session_add">Añadir nota del entrenamiento</string>
+    <string name="workout_notes_session_edit">Nota del entrenamiento</string>
+    <string name="workout_notes_session_placeholder">Energía, descanso, notas de la sesión…</string>
+    <string name="workout_notes_save">Guardar nota</string>
+    <string name="workout_notes_saved">Nota guardada</string>
+    <string name="workout_notes_save_error">No se pudo guardar la nota. Inténtalo de nuevo.</string>
+    <string name="workout_notes_previous_title">Última vez (%1$s)</string>
+    <string name="workout_notes_previous_no_date">Última vez</string>
+
+    <string name="local_data_csv_title">Registro de entrenamientos (CSV)</string>
+    <string name="local_data_csv_hint">Exporta los entrenamientos completados como una hoja CSV en UTF-8 con una fila por serie, conservando unidades, superseries y notas.</string>
+    <string name="local_data_csv_export">Exportar registro (CSV)</string>
+    <string name="local_data_csv_export_progress">Exportando CSV…</string>
+    <string name="local_data_csv_share">Compartir registro (CSV)</string>
+    <string name="local_data_csv_share_chooser">Compartir registro (CSV)</string>
+    <string name="local_data_csv_export_success">Se exportó %1$s (%2$s) a CSV.</string>
+    <string name="local_data_csv_export_failed">No se pudo exportar el CSV del registro de entrenamientos. Inténtalo de nuevo.</string>
+    <plurals name="count_csv_rows">
+        <item quantity="one">%1$s fila de serie</item>
+        <item quantity="other">%1$s filas de series</item>
+    </plurals>
 </resources>

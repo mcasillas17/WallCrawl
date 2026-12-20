@@ -1355,4 +1355,71 @@
     <string name="today_adjust_reset_short">Reset</string>
     <string name="today_adjust_active_banner">Adjusted for today: %1$s</string>
     <string name="today_error_equipment_profile_switch_failed">Could not switch equipment profiles. Try again.</string>
+
+    <!-- Routine craft, supersets, live notes, CSV & single-template transfer -->
+    <string name="routine_save_action">Save as routine</string>
+    <string name="routine_saving">Saving routine…</string>
+    <string name="routine_saved">Saved to My Workouts</string>
+    <string name="routine_open_saved">Edit routine</string>
+    <string name="routine_save_error">The routine could not be saved. Try again.</string>
+    <string name="routine_save_error_no_exercises">This workout has no exercises that can be saved as a routine.</string>
+    <string name="routine_save_error_catalog">One or more exercises in this workout are no longer in the catalog and could not be saved as a routine.</string>
+    <string name="routine_default_name">Saved workout</string>
+
+    <string name="template_action_duplicate">Duplicate routine</string>
+    <string name="template_duplicate_name">%1$s (Copy)</string>
+    <string name="template_duplicated">Duplicated to My Workouts</string>
+    <string name="template_error_duplicate_failed">The routine could not be duplicated. Try again.</string>
+
+    <string name="template_action_import">Import</string>
+    <string name="template_action_import_description">Import a routine JSON file</string>
+    <string name="template_action_share">Share routine</string>
+    <string name="template_action_export_file">Save routine file (.json)</string>
+    <string name="template_action_more">More routine options</string>
+    <string name="template_export_success">Routine file saved: %1$s</string>
+    <string name="template_export_failed">The routine file could not be saved. Try again.</string>
+    <string name="template_share_failed">The routine could not be shared. Try again.</string>
+    <string name="template_share_chooser">Share routine</string>
+    <string name="template_import_success">Imported routine: %1$s</string>
+    <string name="template_import_failed">The routine could not be imported. Nothing was changed.</string>
+    <string name="template_import_rejected_version">This routine file was created by a newer version of WallCrawl and cannot be imported here.</string>
+    <string name="template_import_rejected_checksum">This routine file did not pass its integrity check. It may be damaged or edited.</string>
+    <string name="template_import_rejected_too_large">This routine file is too large to import.</string>
+    <string name="template_import_rejected_malformed">This file is not a valid WallCrawl routine.</string>
+    <string name="template_import_rejected_invalid_value">This routine file contains a target outside the supported bounds.</string>
+    <string name="template_import_rejected_unconfirmed_unit">This routine carries loads without a confirmed weight unit and cannot be imported.</string>
+    <string name="template_import_rejected_unknown_exercise">This routine references an exercise that is not in this version\'s catalog.</string>
+    <string name="template_import_rejected_exercise_type">This routine\'s exercise format does not match the catalog.</string>
+
+    <string name="superset_badge">Superset %1$s</string>
+    <string name="superset_group_header">Superset %1$s · Alternating</string>
+    <string name="superset_pair_with_next">Pair with next</string>
+    <string name="superset_unlink">Unlink superset</string>
+    <string name="superset_next_hint">Alternating with %1$s</string>
+    <string name="history_superset">Superset</string>
+
+    <string name="workout_notes_exercise_add">Add exercise note</string>
+    <string name="workout_notes_exercise_edit">Exercise note</string>
+    <string name="workout_notes_exercise_placeholder">Form cue, seat height, grip…</string>
+    <string name="workout_notes_session_add">Add workout note</string>
+    <string name="workout_notes_session_edit">Workout note</string>
+    <string name="workout_notes_session_placeholder">Energy, sleep, session notes…</string>
+    <string name="workout_notes_save">Save note</string>
+    <string name="workout_notes_saved">Note saved</string>
+    <string name="workout_notes_save_error">The note could not be saved. Try again.</string>
+    <string name="workout_notes_previous_title">Last time (%1$s)</string>
+    <string name="workout_notes_previous_no_date">Last time</string>
+
+    <string name="local_data_csv_title">Workout log (CSV)</string>
+    <string name="local_data_csv_hint">Export completed workouts as a UTF-8 CSV spreadsheet with one row per set, preserving recorded units, supersets, and notes.</string>
+    <string name="local_data_csv_export">Export workout log (CSV)</string>
+    <string name="local_data_csv_export_progress">Exporting CSV…</string>
+    <string name="local_data_csv_share">Share workout log (CSV)</string>
+    <string name="local_data_csv_share_chooser">Share workout log (CSV)</string>
+    <string name="local_data_csv_export_success">Exported %1$s (%2$s) to CSV.</string>
+    <string name="local_data_csv_export_failed">The workout log CSV could not be exported. Try again.</string>
+    <plurals name="count_csv_rows">
+        <item quantity="one">%1$s set row</item>
+        <item quantity="other">%1$s set rows</item>
+    </plurals>
 </resources>

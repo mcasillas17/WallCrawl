@@ -8,6 +8,7 @@ import wallcrawl.elopenmike.com.core.backup.ArchiveRejection
 enum class LocalDataOperation {
     IDLE,
     EXPORTING,
+    EXPORTING_CSV,
     RESTORING,
     DELETING
 }
@@ -27,6 +28,10 @@ sealed interface LocalDataMessage {
         override val isError: Boolean get() = false
     }
 
+    data class CsvExportSucceeded(val sessionCount: Int, val rowCount: Int) : LocalDataMessage {
+        override val isError: Boolean get() = false
+    }
+
     data class RestoreSucceeded(val sessionCount: Int, val templateCount: Int) : LocalDataMessage {
         override val isError: Boolean get() = false
     }
@@ -37,6 +42,7 @@ sealed interface LocalDataMessage {
 
     companion object {
         val exportFailed = Failure(R.string.local_data_export_failed)
+        val csvExportFailed = Failure(R.string.local_data_csv_export_failed)
         val exportTooLarge = Failure(R.string.local_data_export_too_large)
         val exportRefused = Failure(R.string.local_data_export_refused)
         val documentUnavailable = Failure(R.string.local_data_document_unavailable)

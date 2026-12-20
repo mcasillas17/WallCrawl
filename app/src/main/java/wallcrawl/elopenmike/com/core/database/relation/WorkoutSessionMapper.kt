@@ -90,6 +90,7 @@ internal fun WorkoutExerciseWithSets.toWorkoutExercise(): WorkoutExercise {
             else -> error("Unrecognized stored exercise role.")
         },
         substitution = exercise.substitutionJson?.let(ExerciseSubstitutionCodec::decode),
+        supersetGroupId = exercise.supersetGroupId,
         sets = sets.sortedWith(compareBy<WorkoutSetEntity> { it.setNumber }.thenBy { it.id }).map { setEntity ->
             WorkoutSet(
                 id = setEntity.id,
