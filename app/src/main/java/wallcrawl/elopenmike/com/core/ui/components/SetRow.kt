@@ -31,12 +31,14 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -45,9 +47,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -68,6 +72,10 @@ import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.model.WorkoutSet
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.labelRes
+import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
+import wallcrawl.elopenmike.com.feature.workout.HoldTimerMode
+import wallcrawl.elopenmike.com.feature.workout.HoldTimerState
+import wallcrawl.elopenmike.com.feature.workout.HoldTimerUiState
 
 /** One editable measurement of a set, with the step a gym-floor adjustment actually uses. */
 enum class SetInputField(
@@ -178,7 +186,15 @@ fun GymFloorSetRow(
     saving: Boolean = false,
     precedingWorkSet: WorkoutSet? = null,
     firstWeightGuidance: FirstWeightGuidance = FirstWeightGuidance(),
-    prescription: ExercisePrescription? = null
+    prescription: ExercisePrescription? = null,
+    holdTimer: HoldTimerUiState = HoldTimerUiState.Idle,
+    defaultUnilateralHold: Boolean = false,
+    onStartHoldTimer: (targetSeconds: Int, mode: HoldTimerMode, usePrep: Boolean, switchSides: Boolean) -> Unit = { _, _, _, _ -> },
+    onSkipHoldPrep: () -> Unit = {},
+    onPauseHoldTimer: () -> Unit = {},
+    onResumeHoldTimer: () -> Unit = {},
+    onFinishHoldTimer: () -> Unit = {},
+    onResetHoldTimer: () -> Unit = {}
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val decimal = DecimalFormatSymbols.getInstance(locale).decimalSeparator.takeIf { it == ',' } ?: '.'
@@ -192,6 +208,7 @@ fun GymFloorSetRow(
         firstWeightGuidance.reference?.weight, firstWeightGuidance.reference?.unit) { mutableStateOf(false) }
     var manualWeight by rememberSaveable(set.id) { mutableStateOf(false) }
     var submitted by rememberSaveable(set.id) { mutableStateOf(false) }
+    var appliedHoldSequence by rememberSaveable(set.id) { mutableLongStateOf(0L) }
 
     val carriedLoad = precedingWorkSet?.completedWeight?.takeIf {
         !set.isResolved && set.exerciseType == ExerciseType.WEIGHT_REPS && set.targetWeight == null &&
@@ -252,9 +269,35 @@ fun GymFloorSetRow(
         }
     }
 
+    val finishedHold = (holdTimer.state as? HoldTimerState.Finished)?.takeIf { it.setId == set.id }
+    LaunchedEffect(finishedHold?.completionSequence) {
+        if (finishedHold != null && finishedHold.completionSequence > appliedHoldSequence) {
+            appliedHoldSequence = finishedHold.completionSequence
+            edit(SetInputField.DURATION, finishedHold.completedSeconds.toString())
+        }
+    }
+
     val needsStartingWeight = set.exerciseType == ExerciseType.WEIGHT_REPS && !set.isResolved &&
         textFor(SetInputField.LOAD).isBlank()
     Column(modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (set.exerciseType == ExerciseType.DURATION && (!set.isResolved || holdTimer.isForSet(set.id))) {
+            val targetSeconds = parsed(SetInputField.DURATION)?.toInt()?.takeIf { it > 0 }
+                ?: set.targetDurationSeconds
+                ?: 30
+            HoldTimerCard(
+                setId = set.id,
+                targetSeconds = targetSeconds,
+                holdTimer = holdTimer,
+                defaultUnilateral = defaultUnilateralHold,
+                enabled = !saving,
+                onStart = onStartHoldTimer,
+                onSkipPrep = onSkipHoldPrep,
+                onPause = onPauseHoldTimer,
+                onResume = onResumeHoldTimer,
+                onFinish = onFinishHoldTimer,
+                onReset = onResetHoldTimer
+            )
+        }
         val targetLoad = if (set.exerciseType == ExerciseType.ASSISTED_BODYWEIGHT) set.targetAssistanceWeight else set.targetWeight
         if (!set.isResolved && targetLoad != null) {
             Text(stringResource(if (set.exerciseType == ExerciseType.ASSISTED_BODYWEIGHT) R.string.workout_assistance
@@ -634,6 +677,334 @@ private fun EffortControls(
                         .heightIn(min = MIN_TOUCH_TARGET)
                         .semantics { contentDescription = description }
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HoldTimerCard(
+    setId: String,
+    targetSeconds: Int,
+    holdTimer: HoldTimerUiState,
+    defaultUnilateral: Boolean,
+    enabled: Boolean,
+    onStart: (targetSeconds: Int, mode: HoldTimerMode, usePrep: Boolean, switchSides: Boolean) -> Unit,
+    onSkipPrep: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
+    onFinish: () -> Unit,
+    onReset: () -> Unit
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    var modeName by rememberSaveable(setId) { mutableStateOf(HoldTimerMode.COUNTDOWN.name) }
+    var usePrep by rememberSaveable(setId) { mutableStateOf(true) }
+    var switchSides by rememberSaveable(setId, defaultUnilateral) { mutableStateOf(defaultUnilateral) }
+    val selectedMode = HoldTimerMode.entries.firstOrNull { it.name == modeName } ?: HoldTimerMode.COUNTDOWN
+
+    val forThisSet = holdTimer.isForSet(setId)
+    val stateForSet = if (forThisSet) holdTimer.state else HoldTimerState.Idle
+    val activeOnOtherSet = holdTimer.activeSetId != null && !forThisSet && holdTimer.isTicking
+    val isLive = stateForSet is HoldTimerState.Preparing ||
+        stateForSet is HoldTimerState.Running ||
+        stateForSet is HoldTimerState.Paused
+
+    val activeMode = when (stateForSet) {
+        is HoldTimerState.Preparing -> stateForSet.mode
+        is HoldTimerState.Running -> stateForSet.mode
+        is HoldTimerState.Paused -> stateForSet.mode
+        is HoldTimerState.Finished -> stateForSet.mode
+        HoldTimerState.Idle -> selectedMode
+    }
+    val activeSwitchSides = when (stateForSet) {
+        is HoldTimerState.Preparing -> stateForSet.switchSidesEnabled
+        is HoldTimerState.Running -> stateForSet.switchSidesEnabled
+        is HoldTimerState.Paused -> stateForSet.switchSidesEnabled
+        else -> switchSides
+    }
+
+    val displaySeconds = when (stateForSet) {
+        HoldTimerState.Idle -> if (selectedMode == HoldTimerMode.COUNTDOWN) targetSeconds else 0
+        else -> holdTimer.displaySeconds
+    }
+    val formattedTime = restCountdownLabel(displaySeconds)
+    val phaseAnnouncement: String? = when (stateForSet) {
+        is HoldTimerState.Preparing -> stringResource(
+            R.string.hold_timer_preparing_status,
+            LocaleFormatting.formatCount(holdTimer.prepRemainingSeconds, locale)
+        )
+        is HoldTimerState.Running -> when {
+            activeSwitchSides && holdTimer.isSideTwo -> stringResource(R.string.hold_timer_side_two_switch)
+            activeSwitchSides -> stringResource(R.string.hold_timer_side_one)
+            else -> stringResource(R.string.hold_timer_running_status)
+        }
+        is HoldTimerState.Paused -> stringResource(R.string.hold_timer_paused_status, formattedTime)
+        is HoldTimerState.Finished -> stringResource(
+            R.string.hold_timer_finished_status,
+            LocaleFormatting.formatCount(stateForSet.completedSeconds, locale)
+        )
+        HoldTimerState.Idle -> null
+    }
+
+    WallCrawlCard(
+        cornerRadius = 12.dp,
+        contentPadding = 12.dp,
+        borderColor = if (holdTimer.isSideTwo && forThisSet) CrimsonRedPrimary else MaterialTheme.colorScheme.outline
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.hold_timer_title),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (activeMode == HoldTimerMode.COUNT_UP && targetSeconds > 0) {
+                    Text(
+                        text = stringResource(
+                            R.string.hold_timer_target_reference,
+                            LocaleFormatting.formatCount(targetSeconds, locale)
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            if (activeOnOtherSet) {
+                Text(
+                    text = stringResource(R.string.hold_timer_active_on_other_set),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            // Readout: big high-contrast clock with on-demand TalkBack description.
+            when (stateForSet) {
+                is HoldTimerState.Preparing -> {
+                    val prepCount = LocaleFormatting.formatCount(holdTimer.prepRemainingSeconds, locale)
+                    val prepA11y = stringResource(R.string.hold_timer_preparing_accessibility, prepCount)
+                    Text(
+                        text = prepCount,
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = prepA11y }
+                    )
+                }
+                else -> {
+                    val timeA11y = if (activeMode == HoldTimerMode.COUNTDOWN) {
+                        stringResource(R.string.hold_timer_remaining_accessibility, formattedTime)
+                    } else {
+                        stringResource(R.string.hold_timer_elapsed_accessibility, formattedTime)
+                    }
+                    Text(
+                        text = formattedTime,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = timeA11y }
+                    )
+                }
+            }
+
+            if (phaseAnnouncement != null) {
+                // LiveRegion announces phase changes only (prep, start, side switch, paused, done),
+                // never spamming TalkBack on every second tick.
+                Text(
+                    text = phaseAnnouncement,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = if (holdTimer.isSideTwo && forThisSet) FontWeight.Bold else FontWeight.Medium,
+                    color = if (holdTimer.isSideTwo && forThisSet) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                )
+            }
+
+            if (activeMode == HoldTimerMode.COUNTDOWN &&
+                (stateForSet is HoldTimerState.Running || stateForSet is HoldTimerState.Paused || stateForSet is HoldTimerState.Finished)
+            ) {
+                LinearProgressIndicator(
+                    progress = { holdTimer.progress.coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                    color = CrimsonRedPrimary,
+                    trackColor = MaterialTheme.colorScheme.outlineVariant
+                )
+            }
+
+            if (!isLive) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedMode == HoldTimerMode.COUNTDOWN,
+                        enabled = enabled,
+                        onClick = { modeName = HoldTimerMode.COUNTDOWN.name },
+                        label = {
+                            Text(
+                                stringResource(R.string.hold_timer_mode_countdown),
+                                color = LocalContentColor.current
+                            )
+                        },
+                        modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                    )
+                    FilterChip(
+                        selected = selectedMode == HoldTimerMode.COUNT_UP,
+                        enabled = enabled,
+                        onClick = { modeName = HoldTimerMode.COUNT_UP.name },
+                        label = {
+                            Text(
+                                stringResource(R.string.hold_timer_mode_count_up),
+                                color = LocalContentColor.current
+                            )
+                        },
+                        modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                    )
+                    FilterChip(
+                        selected = usePrep,
+                        enabled = enabled,
+                        onClick = { usePrep = !usePrep },
+                        label = {
+                            Text(
+                                stringResource(R.string.hold_timer_prep_toggle),
+                                color = LocalContentColor.current
+                            )
+                        },
+                        modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                    )
+                    FilterChip(
+                        selected = switchSides,
+                        enabled = enabled && targetSeconds >= 2,
+                        onClick = { switchSides = !switchSides },
+                        label = {
+                            Text(
+                                stringResource(R.string.hold_timer_switch_sides_toggle),
+                                color = LocalContentColor.current
+                            )
+                        },
+                        modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                    )
+                }
+            }
+
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                when (stateForSet) {
+                    HoldTimerState.Idle,
+                    is HoldTimerState.Finished -> {
+                        WallCrawlOutlinedButton(
+                            text = stringResource(R.string.hold_timer_start),
+                            onClick = {
+                                onStart(
+                                    targetSeconds,
+                                    selectedMode,
+                                    usePrep,
+                                    switchSides && targetSeconds >= 2
+                                )
+                            },
+                            enabled = enabled && (selectedMode == HoldTimerMode.COUNT_UP || targetSeconds > 0)
+                        )
+                        if (stateForSet is HoldTimerState.Finished) {
+                            TextButton(
+                                onClick = onReset,
+                                enabled = enabled,
+                                modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                            ) {
+                                Text(
+                                    stringResource(R.string.hold_timer_reset),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+
+                    is HoldTimerState.Preparing -> {
+                        WallCrawlOutlinedButton(
+                            text = stringResource(R.string.hold_timer_start_now),
+                            onClick = onSkipPrep,
+                            enabled = enabled
+                        )
+                        TextButton(
+                            onClick = onReset,
+                            enabled = enabled,
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        ) {
+                            Text(
+                                stringResource(R.string.hold_timer_reset),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    is HoldTimerState.Running -> {
+                        WallCrawlOutlinedButton(
+                            text = stringResource(R.string.hold_timer_pause),
+                            onClick = onPause,
+                            enabled = enabled
+                        )
+                        if (holdTimer.elapsedSeconds >= 1) {
+                            WallCrawlOutlinedButton(
+                                text = stringResource(
+                                    R.string.hold_timer_finish_use_time,
+                                    LocaleFormatting.formatCount(holdTimer.elapsedSeconds, locale)
+                                ),
+                                onClick = onFinish,
+                                enabled = enabled
+                            )
+                        }
+                        TextButton(
+                            onClick = onReset,
+                            enabled = enabled,
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        ) {
+                            Text(
+                                stringResource(R.string.hold_timer_reset),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+
+                    is HoldTimerState.Paused -> {
+                        WallCrawlOutlinedButton(
+                            text = stringResource(R.string.hold_timer_resume),
+                            onClick = onResume,
+                            enabled = enabled
+                        )
+                        if (holdTimer.elapsedSeconds >= 1) {
+                            WallCrawlOutlinedButton(
+                                text = stringResource(
+                                    R.string.hold_timer_finish_use_time,
+                                    LocaleFormatting.formatCount(holdTimer.elapsedSeconds, locale)
+                                ),
+                                onClick = onFinish,
+                                enabled = enabled
+                            )
+                        }
+                        TextButton(
+                            onClick = onReset,
+                            enabled = enabled,
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        ) {
+                            Text(
+                                stringResource(R.string.hold_timer_reset),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
             }
         }
     }

@@ -77,14 +77,36 @@ internal class FakeRepository(initialSession: WorkoutSession?) : WorkoutReposito
     override suspend fun logSetCompletion(setId: String, performance: SetPerformanceInput) {
         if (failSetUpdates) error("Session is already complete")
         // Mirrors OfflineWorkoutRepository's guards so this fake rejects exactly what
-        // production rejects: the typed outcome invariants plus the completed
-        // weight-and-reps requirement of a positive load and positive reps.
+        // production rejects: the typed outcome invariants plus type-specific completion rules.
         SetOutcomeRules.requireValidOutcome(performance)
-        require(
-            !performance.isCompleted ||
-                ((performance.reps ?: 0) > 0 && (performance.weight ?: 0.0) > 0.0)
-        ) {
-            "A completed weight and repetition set must have a positive load."
+        val targetType = session.value
+            ?.exercises
+            ?.firstNotNullOfOrNull { ex -> ex.sets.firstOrNull { it.id == setId }?.exerciseType }
+            ?: wallcrawl.elopenmike.com.core.model.ExerciseType.WEIGHT_REPS
+        if (performance.isCompleted) {
+            when (targetType) {
+                wallcrawl.elopenmike.com.core.model.ExerciseType.WEIGHT_REPS -> require(
+                    (performance.reps ?: 0) > 0 && (performance.weight ?: 0.0) > 0.0
+                ) {
+                    "A completed weight and repetition set must have a positive load."
+                }
+                wallcrawl.elopenmike.com.core.model.ExerciseType.DURATION -> require(
+                    (performance.durationSeconds ?: 0) > 0
+                ) {
+                    "A completed duration set must have a positive duration."
+                }
+                wallcrawl.elopenmike.com.core.model.ExerciseType.BODYWEIGHT_REPS,
+                wallcrawl.elopenmike.com.core.model.ExerciseType.ASSISTED_BODYWEIGHT -> require(
+                    (performance.reps ?: 0) > 0
+                ) {
+                    "A completed rep set must have positive reps."
+                }
+                wallcrawl.elopenmike.com.core.model.ExerciseType.DISTANCE_DURATION -> require(
+                    (performance.distanceMeters ?: 0.0) > 0.0 || (performance.durationSeconds ?: 0) > 0
+                ) {
+                    "A completed distance/duration set must have a positive distance or duration."
+                }
+            }
         }
         persistedInputs += performance
         if (deferPublishing) return

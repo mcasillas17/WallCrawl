@@ -1408,16 +1408,20 @@ is in flight the editor refuses edits, discards and both leave routes, so the
 write cannot be cancelled halfway by a navigation pop; the back handler stays
 armed and swallows the press rather than letting it reach the navigation host.
 
-The rest timer is in-memory ViewModel state driven by an injected monotonic
-elapsed-realtime clock. Remaining time is always derived from a deadline rather
-than decremented, so backgrounding, a paused UI, or a missed tick cannot make it
-drift, and a device clock change cannot lengthen or shorten a rest period in
-progress. It survives recomposition and configuration changes, and it is
-deliberately **not** restored after process death: a deadline captured against a
-previous process's elapsed-realtime baseline would restore as a misleading
-countdown, so the timer resets to `Idle` while the session itself is resumed
-intact. This milestone adds no foreground service, notification, alarm, or Wear
-behaviour.
+The rest timer and in-set hold timer are in-memory state machines driven by an
+injected monotonic elapsed-realtime clock (`ElapsedRealtimeClock`). Remaining
+and elapsed times are always derived from monotonic timestamps rather than
+decremented, so backgrounding, a paused UI, or a missed tick cannot make them
+drift, and a device clock change cannot lengthen or shorten an active timer.
+They survive recomposition and configuration changes, and are deliberately
+**not** restored after process death: a deadline captured against a previous
+process's elapsed-realtime baseline would restore as a misleading countdown, so
+the timers reset to `Idle` while the session itself resumes intact. Opt-in
+device-local timer preferences (keep screen awake, haptic cues, synthesized
+audio cues, and the `specialUse` background rest notification foreground
+service) live in excluded `SharedPreferences` and synchronize with the
+process-scoped `RestTimerCoordinator`; denying notification permission never
+blocks workouts, set logging, or in-app timers.
 
 History ViewModels collect only while RESUMED and clear replay when hidden.
 Loading, loaded, missing/deleted session, unsupported status and recoverable read

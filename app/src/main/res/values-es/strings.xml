@@ -1204,4 +1204,58 @@
     <string name="history_substitution_replaced_id">ID de instancia reemplazada</string>
     <string name="history_substitution_planned_id">ID del ejercicio planeado originalmente</string>
     <string name="history_substitution_raw_reason">Código registrado del motivo del cambio</string>
+
+    <!-- ============================ Hold & rest timer suite ============================ -->
+    <string name="hold_timer_title">Temporizador de duración</string>
+    <string name="hold_timer_mode_countdown">Cuenta regresiva</string>
+    <string name="hold_timer_mode_count_up">Cronómetro</string>
+    <string name="hold_timer_prep_toggle">Prep. 3 s</string>
+    <string name="hold_timer_switch_sides_toggle">Cambiar de lado</string>
+    <string name="hold_timer_start">Iniciar temporizador</string>
+    <string name="hold_timer_start_now">Empezar ya</string>
+    <string name="hold_timer_pause">Pausar</string>
+    <string name="hold_timer_resume">Reanudar</string>
+    <string name="hold_timer_finish_use_time">Usar %1$s s</string>
+    <string name="hold_timer_reset">Reiniciar</string>
+    <string name="hold_timer_preparing_status">Prepárate: %1$s</string>
+    <string name="hold_timer_running_status">Temporizador activo</string>
+    <string name="hold_timer_side_one">Lado 1</string>
+    <string name="hold_timer_side_two_switch">Cambia de lado · Lado 2</string>
+    <string name="hold_timer_paused_status">En pausa en %1$s</string>
+    <string name="hold_timer_finished_status">Se completaron %1$s s · toca Registrar serie para guardar</string>
+    <string name="hold_timer_target_reference">Meta · %1$s s</string>
+    <string name="hold_timer_active_on_other_set">Temporizador activo en otra serie</string>
+    <string name="hold_timer_remaining_accessibility">Tiempo restante de la serie: %1$s</string>
+    <string name="hold_timer_elapsed_accessibility">Tiempo transcurrido de la serie: %1$s</string>
+    <string name="hold_timer_preparing_accessibility">El temporizador empieza en %1$s segundos</string>
+
+    <string name="timer_prefs_heading">TEMPORIZADORES DEL ENTRENAMIENTO</string>
+    <string name="timer_prefs_device_only">Se guarda solo en este dispositivo.</string>
+    <string name="timer_prefs_keep_screen_awake_title">Mantener la pantalla encendida</string>
+    <string name="timer_prefs_keep_screen_awake_description">Evita que la pantalla se apague mientras tienes un entrenamiento activo abierto.</string>
+    <string name="timer_prefs_haptic_title">Señales hápticas</string>
+    <string name="timer_prefs_haptic_description">Vibra en la preparación, al cambiar de lado y cuando termina un tiempo o descanso.</string>
+    <string name="timer_prefs_audio_title">Señales de audio</string>
+    <string name="timer_prefs_audio_description">Reproduce un tono breve en la preparación, al cambiar de lado y al terminar un tiempo o descanso.</string>
+    <string name="timer_prefs_rest_notification_title">Notificación de descanso en segundo plano</string>
+    <string name="timer_prefs_rest_notification_description">Muestra una cuenta regresiva activa para que el descanso continúe al cambiar de app o bloquear la pantalla.</string>
+    <string name="timer_prefs_notification_denied">Las notificaciones de WallCrawl están desactivadas en los ajustes del sistema. Los temporizadores en la app, la vibración y el audio siguen funcionando sin ellas.</string>
+    <string name="timer_prefs_open_settings">Ajustes del sistema</string>
+    <string name="timer_settings_dialog_title">Temporizadores y pantalla</string>
+    <string name="timer_settings_button_accessibility">Ajustes de temporizadores y pantalla</string>
+    <string name="timer_settings_screen_awake_on">Pantalla encendida activada</string>
+    <string name="timer_settings_screen_awake_off">Pantalla encendida desactivada</string>
+    <string name="timer_settings_menu_item">Ajustes de temporizador y alertas</string>
+
+    <string name="rest_notification_channel_ongoing_name">Temporizador de descanso activo</string>
+    <string name="rest_notification_channel_ongoing_description">Cuenta regresiva activa mientras descansas entre series.</string>
+    <string name="rest_notification_channel_complete_name">Descanso terminado</string>
+    <string name="rest_notification_channel_complete_description">Aviso cuando termina una cuenta regresiva de descanso mientras WallCrawl está en segundo plano.</string>
+    <string name="rest_notification_ongoing_title">Descanso · %1$s</string>
+    <string name="rest_notification_ongoing_title_fallback">Descanso</string>
+    <string name="rest_notification_ongoing_body">Toca para volver a tu entrenamiento.</string>
+    <string name="rest_notification_complete_title">Descanso terminado</string>
+    <string name="rest_notification_complete_body">Listo para tu siguiente serie de %1$s.</string>
+    <string name="rest_notification_complete_body_fallback">Listo para tu siguiente serie.</string>
+    <string name="rest_notification_action_dismiss">Cerrar</string>
 </resources>
