@@ -12,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import wallcrawl.elopenmike.com.core.database.relation.toWorkoutSession
 import wallcrawl.elopenmike.com.core.database.relation.toWorkoutTemplate
+import wallcrawl.elopenmike.com.core.database.repository.OfflineUserProfileRepository
 import wallcrawl.elopenmike.com.core.database.repository.OfflineWorkoutRepository
 import wallcrawl.elopenmike.com.core.database.repository.OfflineWorkoutTemplateRepository
 import wallcrawl.elopenmike.com.core.database.repository.toUserProfile
@@ -21,6 +22,7 @@ import wallcrawl.elopenmike.com.core.model.ExerciseType
 import wallcrawl.elopenmike.com.core.model.PlannedExercise
 import wallcrawl.elopenmike.com.core.model.RepRange
 import wallcrawl.elopenmike.com.core.model.SessionStatus
+import wallcrawl.elopenmike.com.core.model.StandardEquipment
 import wallcrawl.elopenmike.com.core.model.WeightUnit
 import wallcrawl.elopenmike.com.core.model.WorkoutTemplate
 
@@ -96,8 +98,20 @@ class Migration22To23Test {
         assertThat(loadedTemplate.exercises.map { it.supersetGroupId }).containsExactly("ss-a", "ss-a")
 
         val workoutRepo = OfflineWorkoutRepository(db.workoutSessionDao(), db.workoutSetDao(), exerciseCatalog = catalog)
-        val profile = db.userProfileDao().getProfile("default_user")!!.toUserProfile()
-        val activeSession = workoutRepo.startWorkoutFromTemplate(loadedTemplate, profile)
+        val profileRepo = OfflineUserProfileRepository(db.userProfileDao())
+        val migratedProfile = db.userProfileDao().getProfile("default_user")!!.toUserProfile()
+        val profile = migratedProfile.copy(
+            trainingConstraints = emptySet(),
+            availableEquipment = listOf(
+                StandardEquipment.BODYWEIGHT,
+                StandardEquipment.DUMBBELL,
+                StandardEquipment.BARBELL,
+                StandardEquipment.BENCH
+            )
+        )
+        profileRepo.saveUserProfile(profile)
+        val savedProfile = profileRepo.getProfileOnce()
+        val activeSession = workoutRepo.startWorkoutFromTemplate(loadedTemplate, savedProfile)
         assertThat(activeSession.status).isEqualTo(SessionStatus.IN_PROGRESS)
         assertThat(activeSession.exercises.map { it.supersetGroupId }).containsExactly("ss-a", "ss-a")
 

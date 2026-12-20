@@ -139,8 +139,8 @@ fun WorkoutTemplatesScreen(
     LaunchedEffect(state.startedSessionId, lifecycle) {
         val sessionId = state.startedSessionId ?: return@LaunchedEffect
         lifecycle.withResumed {
-            onWorkoutStarted(sessionId)
             viewModel.onStartHandled()
+            onWorkoutStarted(sessionId)
         }
     }
 
