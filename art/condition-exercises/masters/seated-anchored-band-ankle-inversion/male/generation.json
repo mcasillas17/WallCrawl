@@ -1,0 +1,30 @@
+{
+  "tool": "wallcrawl-vector",
+  "exerciseId": "seated-anchored-band-ankle-inversion",
+  "variant": "male",
+  "authoring": "tools/workout-guide/motion/band.mjs",
+  "sources": [
+    {
+      "path": "exercise-motion/male/seated-anchored-band-ankle-inversion/frame-1.svg",
+      "sha256": "74ce05bbe1c1796917a57afc34206030179dc587e9cad76e873642d7d23d5cae"
+    },
+    {
+      "path": "exercise-motion/male/seated-anchored-band-ankle-inversion/frame-3.svg",
+      "sha256": "7b5c6ebfea8bd23fa1d940b16b03a59911121f89839c83f655d4d44da483604c"
+    },
+    {
+      "path": "exercise-motion/male/seated-anchored-band-ankle-inversion/frame-5.svg",
+      "sha256": "0d840f20a5c7aa6f7962de73e365129b6fb28aecffdf337506eaba7bf548836f"
+    }
+  ],
+  "nativeStrip": {
+    "path": "masters/seated-anchored-band-ankle-inversion/male/native-strip.png",
+    "sha256": "561e0ac73dbdc464585495edc4b3b48e231187651d99c97a5ac2c3e2db5f6647"
+  },
+  "outputSha256": "561e0ac73dbdc464585495edc4b3b48e231187651d99c97a5ac2c3e2db5f6647",
+  "render": {
+    "sharp": "0.35.5",
+    "cell": 768,
+    "mask": "white strokes over black occlusion fills, luminance to alpha"
+  }
+}

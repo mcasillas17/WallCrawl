@@ -18,16 +18,24 @@ class WorkoutGuideVisualProvider(
     override suspend fun playbackFor(frames: List<ExerciseVisual>): List<PlaybackFrame> =
         playback?.prepare(frames) ?: super.playbackFor(frames)
 
-    override fun framesFor(exerciseId: String): List<ExerciseVisual> =
+    private fun catalogFrames(id: String): List<ExerciseVisual> =
         source.currentSnapshot()
             ?.framesByExerciseId
-            ?.get(WallStretchIdentity.forLookup(exerciseId.trim().lowercase(Locale.ROOT)))
+            ?.get(id)
             .orEmpty()
 
-    override suspend fun framesFor(exerciseId: String, variant: IllustrationVariant): List<ExerciseVisual> {
-        val originals = framesFor(exerciseId)
-        if (originals.isEmpty()) return emptyList()
+    override fun framesFor(exerciseId: String): List<ExerciseVisual> {
         val id = WallStretchIdentity.forLookup(exerciseId.trim().lowercase(Locale.ROOT))
+        val originals = catalogFrames(id)
+        if (originals.isEmpty()) return originals
+        return motionFrames(id, IllustrationVariant.MALE, originals.first()) ?: originals
+    }
+
+    override suspend fun framesFor(exerciseId: String, variant: IllustrationVariant): List<ExerciseVisual> {
+        val id = WallStretchIdentity.forLookup(exerciseId.trim().lowercase(Locale.ROOT))
+        val originals = catalogFrames(id)
+        if (originals.isEmpty()) return emptyList()
+        motionFrames(id, variant, originals.first())?.let { return it }
         val paths = illustrations?.framesFor(id, variant).orEmpty()
         // A whole sequence falls back together, so an incomplete variant never alternates people.
         return if (paths.size == 3) paths.mapIndexed { index, path ->

@@ -7,7 +7,8 @@ data class ExerciseVisual(
     val assetPath: String,
     val widthPx: Int = 512,
     val heightPx: Int = 512,
-    val attribution: ExerciseAttribution? = null
+    val attribution: ExerciseAttribution? = null,
+    val motion: ExerciseMotion? = null
 )
 
 interface ExerciseVisualProvider {

@@ -487,6 +487,78 @@
       "exerciseType": "bodyweight_reps",
       "isStretch": false,
       "executionGuidance": "Keep your wrist straight. Start with open fingers. For the hook, bend the middle and end joints while keeping the base knuckles straight. For a full fist, curl all the finger joints. For the tabletop, bend only the base knuckles, keeping the fingers straight. For the long fist, bend the base and middle joints while keeping the end joints straight. Fully straighten your fingers between shapes."
+    },
+    {
+      "id": "seated-anchored-band-ankle-dorsiflexion",
+      "sourceId": "seated-anchored-band-ankle-dorsiflexion",
+      "sourceSlug": "seated-anchored-band-ankle-dorsiflexion",
+      "name": "Seated Band Ankle Dorsiflexion",
+      "searchAliases": [],
+      "primaryMuscles": [
+        "Calves"
+      ],
+      "secondaryMuscles": [],
+      "listedEquipment": [
+        "Resistance Band",
+        "Band Anchor - Low"
+      ],
+      "exerciseType": "bodyweight_reps",
+      "isStretch": false,
+      "executionGuidance": "Sit on the floor facing a secure low anchor. Loop the band over the forefoot just behind the toes. Keep the knee straight and the heel on the floor. Pull the forefoot toward the shin, then slowly release the tension."
+    },
+    {
+      "id": "seated-anchored-band-ankle-inversion",
+      "sourceId": "seated-anchored-band-ankle-inversion",
+      "sourceSlug": "seated-anchored-band-ankle-inversion",
+      "name": "Seated Band Ankle Inversion",
+      "searchAliases": [],
+      "primaryMuscles": [
+        "Calves"
+      ],
+      "secondaryMuscles": [],
+      "listedEquipment": [
+        "Resistance Band",
+        "Band Anchor - Low"
+      ],
+      "exerciseType": "bodyweight_reps",
+      "isStretch": false,
+      "executionGuidance": "Sit with the working leg straight and heel supported. Secure the band to a low anchor outside that foot and loop it around the big-toe side of the forefoot. Keep the hip and knee still. Turn the sole toward the other leg and return slowly."
+    },
+    {
+      "id": "seated-anchored-band-ankle-eversion",
+      "sourceId": "seated-anchored-band-ankle-eversion",
+      "sourceSlug": "seated-anchored-band-ankle-eversion",
+      "name": "Seated Band Ankle Eversion",
+      "searchAliases": [],
+      "primaryMuscles": [
+        "Calves"
+      ],
+      "secondaryMuscles": [],
+      "listedEquipment": [
+        "Resistance Band",
+        "Band Anchor - Low"
+      ],
+      "exerciseType": "bodyweight_reps",
+      "isStretch": false,
+      "executionGuidance": "Sit with the working leg straight and heel supported. Secure the band to a low anchor inside that foot and loop it around the little-toe side of the forefoot. Keep the hip and knee still. Turn the sole away from the other leg and return slowly."
+    },
+    {
+      "id": "standing-band-external-rotation-at-side-zero-to-forty-five",
+      "sourceId": "standing-band-external-rotation-at-side-zero-to-forty-five",
+      "sourceSlug": "standing-band-external-rotation-at-side-zero-to-forty-five",
+      "name": "Standing Band Shoulder External Rotation to 45°",
+      "searchAliases": [],
+      "primaryMuscles": [
+        "Shoulders"
+      ],
+      "secondaryMuscles": [],
+      "listedEquipment": [
+        "Resistance Band",
+        "Band Anchor - Upper Body"
+      ],
+      "exerciseType": "bodyweight_reps",
+      "isStretch": false,
+      "executionGuidance": "Stand sideways to a secure waist-high anchor. Hold the band in the farther hand with the elbow bent at your side and the forearm pointing forward. Rotate the forearm outward up to 45 degrees. Keep the elbow close to the ribs and the torso still as you return slowly."
     }
   ]
 }

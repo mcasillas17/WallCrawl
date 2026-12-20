@@ -56,6 +56,34 @@
     }
   },
   "exercises": {
+    "seated-anchored-band-ankle-dorsiflexion": {
+      "es": {
+        "name": "Dorsiflexión de tobillo con banda en posición sentada",
+        "aliases": [],
+        "coachingSummary": "Siéntate en el suelo frente a un anclaje bajo y firme. Pasa la banda sobre el antepié, justo detrás de los dedos. Mantén la rodilla extendida y el talón apoyado. Acerca el antepié a la espinilla y vuelve despacio al inicio."
+      }
+    },
+    "seated-anchored-band-ankle-inversion": {
+      "es": {
+        "name": "Inversión de tobillo con banda en posición sentada",
+        "aliases": [],
+        "coachingSummary": "Siéntate con la pierna extendida y el talón apoyado. Fija la banda a un anclaje bajo por fuera del pie y pásala alrededor del antepié por el lado del dedo gordo. Sin mover la cadera ni la rodilla, gira la planta hacia la otra pierna y vuelve despacio."
+      }
+    },
+    "seated-anchored-band-ankle-eversion": {
+      "es": {
+        "name": "Eversión de tobillo con banda en posición sentada",
+        "aliases": [],
+        "coachingSummary": "Siéntate con la pierna extendida y el talón apoyado. Fija la banda a un anclaje bajo por dentro del pie y pásala alrededor del antepié por el lado del dedo pequeño. Sin mover la cadera ni la rodilla, gira la planta hacia fuera y vuelve despacio."
+      }
+    },
+    "standing-band-external-rotation-at-side-zero-to-forty-five": {
+      "es": {
+        "name": "Rotación externa de hombro de pie con banda hasta 45°",
+        "aliases": [],
+        "coachingSummary": "Colócate de lado junto a un anclaje firme a la altura de la cintura. Sujeta la banda con la mano más alejada, el codo flexionado junto al cuerpo y el antebrazo hacia delante. Gira el antebrazo hacia fuera hasta un máximo de 45 grados. Vuelve despacio con el codo junto a las costillas y el torso quieto."
+      }
+    },
     "tendon-gliding-sequence": {
       "es": {
         "name": "Secuencia de deslizamiento de los dedos en cinco posiciones",

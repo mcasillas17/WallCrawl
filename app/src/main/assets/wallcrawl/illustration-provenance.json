@@ -5071,6 +5071,1176 @@
       "variant": "male"
     },
     {
+      "exerciseId": "seated-anchored-band-ankle-dorsiflexion",
+      "frameNumber": 1,
+      "generationRecordSha256": "f1686cd7a4e1817378ff876ceb8e68afb0d4211f09aad51f8ce84d73c716d552",
+      "masterSha256": "97bc0fab2784ff9d0ed966169a9dc564c536fca7780a19aae81bead9f04e805c",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/seated-anchored-band-ankle-dorsiflexion/frame-1.svg",
+      "sha256": "a298382534b5170753290be7138ad5838ed9f3d46211db9b8180ff1b8ebe2f7c",
+      "sourceSha256": "585ad8b1f0f6ce541e5427b7fd527098b5d07e621681547a2176bdd32ea123e2",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "b3a767be31bf6d27a69dbd9ab491deb8a38cce75f4ac0947fdb044d9bc9a1383",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-dorsiflexion",
+      "frameNumber": 2,
+      "generationRecordSha256": "f1686cd7a4e1817378ff876ceb8e68afb0d4211f09aad51f8ce84d73c716d552",
+      "masterSha256": "0755bfed3bf076751805ae3f7467c39b5fb23c083d6f0063a30b9387f4ec22ab",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/seated-anchored-band-ankle-dorsiflexion/frame-2.svg",
+      "sha256": "49126147aba7f0ad65a69b6716ad18f1343d745d667ba70966d08403ddeadac1",
+      "sourceSha256": "997f1efbc615af2cc19a64d7d1defa33ecf2aaae5f88d9604a3f90836dfb5f5c",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "3efb7399c84ccecbfc483f0aff8020a997895e9800f5611fcb7159cd50929da5",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-dorsiflexion",
+      "frameNumber": 3,
+      "generationRecordSha256": "f1686cd7a4e1817378ff876ceb8e68afb0d4211f09aad51f8ce84d73c716d552",
+      "masterSha256": "9e402404dcb0a550cdde6620f2a86d27fd2b45e4829a6b4cbe9e236c462076f7",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/seated-anchored-band-ankle-dorsiflexion/frame-3.svg",
+      "sha256": "540b2cf3cea4c601bbbe90c15055a0246455abc819aafc6d3c4bf2ad7bace4a7",
+      "sourceSha256": "e31b39fe5b867d7c95672e93435fb3f1d8db768dbd354c41a324d478fc943bdb",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "371c999d85ced8a55228b8e5763284f47589c7864eea5a482712531a6cb26f6b",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-dorsiflexion",
+      "frameNumber": 1,
+      "generationRecordSha256": "9637ff92e1505ec31006f73fa8c33ecfcf739dcde3fdbb6ac5024845f0d1f602",
+      "masterSha256": "b528b163ca45bf2fd36fbf549d17348ab89b960f25e8733e139cc364b348fae9",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/seated-anchored-band-ankle-dorsiflexion/frame-1.svg",
+      "sha256": "c631fb9bf0eaf1ea9a2c92f7f874507efc37bf39f60f29b1304344cb3b2889dc",
+      "sourceSha256": "eac753397eaf226d8fece72bfae4b26b05a80d7fad1ad3fb25b1ff2c509dd15d",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "376b83204456c0385e0ac14de7e5c7b619c09556d28c51da1d4f07941189b2e3",
+      "variant": "male"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-dorsiflexion",
+      "frameNumber": 2,
+      "generationRecordSha256": "9637ff92e1505ec31006f73fa8c33ecfcf739dcde3fdbb6ac5024845f0d1f602",
+      "masterSha256": "f8afd15bcffe60e9783c82ce890eac0e837bff2f75ca8b2f451a928c336e2279",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/seated-anchored-band-ankle-dorsiflexion/frame-2.svg",
+      "sha256": "a9fb15517376443ea9548de1f95876d0672db949a17c29dc9ce20c7e0d0dd750",
+      "sourceSha256": "fef39d92fb49c879fcd985bfdf63b0ecfdf8862190dd641024e756e3fe4d4024",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "606a0f4f3fa0f3746ab4f5736ee09a7aac16c1a73a51087d7b58c90f852fa35a",
+      "variant": "male"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-dorsiflexion",
+      "frameNumber": 3,
+      "generationRecordSha256": "9637ff92e1505ec31006f73fa8c33ecfcf739dcde3fdbb6ac5024845f0d1f602",
+      "masterSha256": "57399ff87fba885fe0ba6fef78434855bf63096c430677ecb088592ac9c49dd6",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/seated-anchored-band-ankle-dorsiflexion/frame-3.svg",
+      "sha256": "a12942d78952a9c411add2063a20718aece186b2650703c01d2096322fb8c7b4",
+      "sourceSha256": "528c70b7010dc9cf3969350d5b59827461d07f3114c65c162412c46a87c695b3",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "c98c574b82cb27f9e7a19fca507ab5f0a1f4d6c4b1f3648f0280d39654eef4f3",
+      "variant": "male"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-eversion",
+      "frameNumber": 1,
+      "generationRecordSha256": "b13152e4663195df46d24521f7e84525b8c538203e7d2af0b2908732ddbd7642",
+      "masterSha256": "3f181964259753655f2495f812096f0e6a8fa01eaac9790fbe7ca465903933e3",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/seated-anchored-band-ankle-eversion/frame-1.svg",
+      "sha256": "658765a6685832858c0d4d8d2bafab492f7485707925559c0fd24c4b0e77aabd",
+      "sourceSha256": "164359955e496dd11e024b2e310ba722517e333b5a540692c836025ff750c63a",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "51a19115c9caf90ed0b87aa532e4eacdd99df98f43123b03bc7fe8a248d2c5c1",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-eversion",
+      "frameNumber": 2,
+      "generationRecordSha256": "b13152e4663195df46d24521f7e84525b8c538203e7d2af0b2908732ddbd7642",
+      "masterSha256": "f300da4f8b986ddca3ba89a295bebcb9200de0b0eb50b6f0ac6d558a2fb7cdf1",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/seated-anchored-band-ankle-eversion/frame-2.svg",
+      "sha256": "109187e49c001abc3f81708f2584f7ed59b2340fd1472f5c82615af2464ac9cf",
+      "sourceSha256": "f62787a35114ee23791a2874f2e336a9860fadfde68a876722583b39b50b7957",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "a75097a269450028486cdb4d1414e3fda6600f2e9ef978acc4af394c66109b00",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-eversion",
+      "frameNumber": 3,
+      "generationRecordSha256": "b13152e4663195df46d24521f7e84525b8c538203e7d2af0b2908732ddbd7642",
+      "masterSha256": "d7eb6735d870b26929581d8e365a485a2b7a439f57545454fe114584ff4d256b",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/seated-anchored-band-ankle-eversion/frame-3.svg",
+      "sha256": "b9e1174f0462327e35c75c1332ee21c440d98585e09c7261b6b6b46bdd384829",
+      "sourceSha256": "1eebed72adc61d36d5b1b8f5c09033868b44e137e7bf7a4678bbeb0927fd5ce7",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "0a13a42c53d70644af491431e836aa2c5f54b6dd840b2419a519f59326c0de35",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-eversion",
+      "frameNumber": 1,
+      "generationRecordSha256": "f6ed404defcbd6f5ee26f7faba459a74ed49f46aed4b3f856d8007453df71d25",
+      "masterSha256": "a35dd002f57558e6f205dcc5ac5ce43d19d6dddcf41e1a0b77e229346c8885af",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/seated-anchored-band-ankle-eversion/frame-1.svg",
+      "sha256": "cb05bc6d9cca00c082c9f77334e36e0800c0aed93f5282e67c4dde426a17357f",
+      "sourceSha256": "79b7745d983b5c61d4f17a2f9f53b867b3935af22ce01187810e5c19c8f804d2",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "501fbec2c5292b9bf31b27e18de7823b60b73466538059aab085fa22235ccfbb",
+      "variant": "male"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-eversion",
+      "frameNumber": 2,
+      "generationRecordSha256": "f6ed404defcbd6f5ee26f7faba459a74ed49f46aed4b3f856d8007453df71d25",
+      "masterSha256": "ac30194aa81892fd9ce6334167b5bf28e1412cffa1760673587e5f4e39d24ae7",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/seated-anchored-band-ankle-eversion/frame-2.svg",
+      "sha256": "31c660348d65f7fe3be52dff352f8f608f940da41f8e50fef399f47ce86e24c3",
+      "sourceSha256": "9824ac3531396b68461666620e3b41fc5e84a7c687d47e6fc76935f7645da434",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "9b9d751e656418053e84575f907e434c1cdb73dc51d7c7f9301f8451170171e9",
+      "variant": "male"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-eversion",
+      "frameNumber": 3,
+      "generationRecordSha256": "f6ed404defcbd6f5ee26f7faba459a74ed49f46aed4b3f856d8007453df71d25",
+      "masterSha256": "fd908b1c52c584864d1b7bc28c9cedd282542cbffe579f6da6956c7d29a50638",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/seated-anchored-band-ankle-eversion/frame-3.svg",
+      "sha256": "98f4a13c525a2634a207cbf3f9c28e32afe3482a884d7125f8d37d9b1dcbdbab",
+      "sourceSha256": "7e037006fe6e40965825e08625cb12eec4a2c620797d2078d5c736c31e2f209e",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "dbb6628cbba15983856a704beaf89d18234f26b8851f3b972c65e73de5fcc271",
+      "variant": "male"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-inversion",
+      "frameNumber": 1,
+      "generationRecordSha256": "aa6847abc242a902defebdb0f07126cf2a410311c5795421dacfa95bcceaa57d",
+      "masterSha256": "ddb300f4745282e4b6c3ea618faafa0a42a8fded3cd16e12e89d72d983a42fa9",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/seated-anchored-band-ankle-inversion/frame-1.svg",
+      "sha256": "5408ee6c5e4a74d56ec17e28e076df441c2ce97cf10f26933f4ce70aa03f356b",
+      "sourceSha256": "d916944dbf0dc75f5b748b463f7b1e4d98ff394fbfa3c84d0a72a0436ca74598",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "38df80a02904d85a3de6fb34b44d49fabf34031ecfdf4df3ab9d27c79ff2cd5f",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-inversion",
+      "frameNumber": 2,
+      "generationRecordSha256": "aa6847abc242a902defebdb0f07126cf2a410311c5795421dacfa95bcceaa57d",
+      "masterSha256": "2e06f4d1e239ce67ae5d0b8d532e429b23d1b8c41a9a2962a4a6d25f08183ecd",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/seated-anchored-band-ankle-inversion/frame-2.svg",
+      "sha256": "8cdb5487f9cf2bb9ca8b31c03c5ffc6615a597c38d72cae147b81e1919e4a84d",
+      "sourceSha256": "64e5bdb87d6494633bb2d125cec20a015b040d81821188f87b62317311e0bb62",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "e38a6696c366292b1f30c5d0fd369ca3254d64faa0dfbfeedc77027c22fcd5cc",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-inversion",
+      "frameNumber": 3,
+      "generationRecordSha256": "aa6847abc242a902defebdb0f07126cf2a410311c5795421dacfa95bcceaa57d",
+      "masterSha256": "53c0daf85d7c0e4c32368322158d30f608586425f0c9dae7d9d2609181769763",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/seated-anchored-band-ankle-inversion/frame-3.svg",
+      "sha256": "c228d8b95324499017769252b3dea6694e3ce239630164efb673ae7bbabbc842",
+      "sourceSha256": "78b64dbfe56ce48d4d0bb3388c968f1a4adb3a576b666305a7a555368737196b",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "98d27875fbb160f1cd78fba084e71c4deecb7b789bcbadafea7f3a514d797b55",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-inversion",
+      "frameNumber": 1,
+      "generationRecordSha256": "98101784f67250abee1fce4d3145065d3496f9cb3739f469afdb233d82022dab",
+      "masterSha256": "216b260ac2a3d34443e36b74348e9d35a83768b0f783e2e0821417e1ad3462fa",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/seated-anchored-band-ankle-inversion/frame-1.svg",
+      "sha256": "f181e998c4baaff7ba615c5ee273a49f59fafb206fa001fb3f50899da69005ca",
+      "sourceSha256": "74ce05bbe1c1796917a57afc34206030179dc587e9cad76e873642d7d23d5cae",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "24a6cce98700f1cf24b1f349467f873f5ec546d03cf939fb9812ae075bc0cf30",
+      "variant": "male"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-inversion",
+      "frameNumber": 2,
+      "generationRecordSha256": "98101784f67250abee1fce4d3145065d3496f9cb3739f469afdb233d82022dab",
+      "masterSha256": "14ebcce90e882f8403298c6522f9f7cf01a3e1ff22ce1e743b58571f7604b2bd",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/seated-anchored-band-ankle-inversion/frame-2.svg",
+      "sha256": "6fb406114cbb4c74434a77ba0ad7c8c6726fe985b261f6cc3b70cbd51fbfd9d6",
+      "sourceSha256": "7b5c6ebfea8bd23fa1d940b16b03a59911121f89839c83f655d4d44da483604c",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "615cdd2bed5659b3fb401a51745157c07629558903c7e597df4fb18fdce081a8",
+      "variant": "male"
+    },
+    {
+      "exerciseId": "seated-anchored-band-ankle-inversion",
+      "frameNumber": 3,
+      "generationRecordSha256": "98101784f67250abee1fce4d3145065d3496f9cb3739f469afdb233d82022dab",
+      "masterSha256": "67ed426f88e913840bf09d5360917aa39644905f1d631f09ba257b452d8b6e53",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/seated-anchored-band-ankle-inversion/frame-3.svg",
+      "sha256": "51e9369dde1875c5768aa90ef6cd72c42b53cc2bc27813f623614454db312d59",
+      "sourceSha256": "0d840f20a5c7aa6f7962de73e365129b6fb28aecffdf337506eaba7bf548836f",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "3aa1dc47bba57dab8196746b5d7ee4d0a2cae1347ad006b1539f13a9dd9d872a",
+      "variant": "male"
+    },
+    {
       "exerciseId": "seated-hand-assisted-plantar-fascia-stretch",
       "frameNumber": 1,
       "generationRecordSha256": "81b87c9f9a2c80a037e75ad1dbd526953c9e938ec32dd1fc6404e8a10edac9e6",
@@ -6628,6 +7798,396 @@
         "vips": "8.18.7"
       },
       "traceRecordSha256": "79326ae080c011ce06349c4d92c7567663f0286b2f733d33612cc7dae10563ea",
+      "variant": "male"
+    },
+    {
+      "exerciseId": "standing-band-external-rotation-at-side-zero-to-forty-five",
+      "frameNumber": 1,
+      "generationRecordSha256": "298f00bc4707c657b6dc223934be4f68600b80260aacd7851f846ce05bea3130",
+      "masterSha256": "132d2504d9ad75e7ebcbf8c79bec42d95987eac3ccf65974632abc2633125678",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/standing-band-external-rotation-at-side-zero-to-forty-five/frame-1.svg",
+      "sha256": "f627d142612298f8574a4196aea742e8882a2f8bcce5f8c40ec0be45dc9edab4",
+      "sourceSha256": "f86f47c1b25ddbff60476f028ccbbab1d94b0cbcdfcb44ed4bc351b3871c1dc0",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "9aed0bc28b5a172afc820514dd0d37ee51a6527d6c368cd40cef45c0614f42df",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "standing-band-external-rotation-at-side-zero-to-forty-five",
+      "frameNumber": 2,
+      "generationRecordSha256": "298f00bc4707c657b6dc223934be4f68600b80260aacd7851f846ce05bea3130",
+      "masterSha256": "f619d81db43a0cd1537a8d6335d3239fa8e84c94267070d1e7d92bf5037aac04",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/standing-band-external-rotation-at-side-zero-to-forty-five/frame-2.svg",
+      "sha256": "498918340aa0e5d89c5d4ea08d90374b72a96e6bef5a5ab65143cec26e9088be",
+      "sourceSha256": "b72c3ceae52d29694e3b41f460758cc6f22038237eabf0f0ff17c3a17e262094",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "0433fe430c472575efa590182592df44c40e6cfa78c70b50c2fd0d5e221922fd",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "standing-band-external-rotation-at-side-zero-to-forty-five",
+      "frameNumber": 3,
+      "generationRecordSha256": "298f00bc4707c657b6dc223934be4f68600b80260aacd7851f846ce05bea3130",
+      "masterSha256": "47b9e26055b43079f54059285cfbe9fd43c4ffe49ca670f4898d0b3729489afd",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/female/standing-band-external-rotation-at-side-zero-to-forty-five/frame-3.svg",
+      "sha256": "4d8cf8665ba6e5c1e7a6fb41a0842a950ce00f7e360c3b20414c9bff549313b5",
+      "sourceSha256": "6736279fe6f44ce0585763a63a24d9aaaa6beba1ceb921fab100eee70e2aa5f2",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "2efc8658ab4883af50b1fb29954eaf76085ab28fc3ce74cf3abf813907dfff29",
+      "variant": "female"
+    },
+    {
+      "exerciseId": "standing-band-external-rotation-at-side-zero-to-forty-five",
+      "frameNumber": 1,
+      "generationRecordSha256": "83b931c2f3162e773c207b285dd0d9a0bb7f67bcd54956ce8195a9cf5c2e3d9c",
+      "masterSha256": "364eb0c3ecaaa8dc0f3e6f045dac0b625b0e23c87b8a9505270d04f9f819e98d",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/standing-band-external-rotation-at-side-zero-to-forty-five/frame-1.svg",
+      "sha256": "388dcdba8b799f5ad15c703a1003c8dabb1de8a1b3c7017d9cb27cbe4af40ad0",
+      "sourceSha256": "08c95e81cdd21b41ded59dee584a8df8dafd69e0674e6363a96c5dd81abda56d",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "b94690319a2acda58fe8d4b734925fb33e22fcb87b4f491fb7bf13c31f3ba4e1",
+      "variant": "male"
+    },
+    {
+      "exerciseId": "standing-band-external-rotation-at-side-zero-to-forty-five",
+      "frameNumber": 2,
+      "generationRecordSha256": "83b931c2f3162e773c207b285dd0d9a0bb7f67bcd54956ce8195a9cf5c2e3d9c",
+      "masterSha256": "1a4572deddc79f2b20349cb8b9e87efee37c84ca89a4c6f8b6af90c2217d3375",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/standing-band-external-rotation-at-side-zero-to-forty-five/frame-2.svg",
+      "sha256": "050e1f9369e0fd452368c8b9d2f63a2c06043aae6ff457e4ff46a0b586429545",
+      "sourceSha256": "6420ba6c395ff47eb5ef4acd96cd971f37bf4e42c8ef203752ecc8fb9bf20e29",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "b58f101ec407510c4f9786fe9f34fb7e5615ac8a6338b420a0e6fc71ec8f3fa0",
+      "variant": "male"
+    },
+    {
+      "exerciseId": "standing-band-external-rotation-at-side-zero-to-forty-five",
+      "frameNumber": 3,
+      "generationRecordSha256": "83b931c2f3162e773c207b285dd0d9a0bb7f67bcd54956ce8195a9cf5c2e3d9c",
+      "masterSha256": "5bc6fd8d548624955f34d9f70b01ed7edad8385f90f352bfdbed0c8a5c8b36d6",
+      "options": {
+        "alphaThreshold": 128,
+        "canvas": {
+          "fit": "contain",
+          "height": 512,
+          "width": 512
+        },
+        "decode": {
+          "animated": false,
+          "failOn": "warning",
+          "limitInputPixels": 16777216
+        },
+        "mask": "alpha",
+        "maskResolution": "source-or-upscale-to512",
+        "pathOffset": {
+          "x": 0,
+          "y": 0
+        },
+        "pathScale": {
+          "x": 0.6666666666666666,
+          "y": 0.6666666666666666
+        },
+        "potrace": {
+          "alphaMax": 1,
+          "background": "transparent",
+          "blackOnWhite": true,
+          "color": "#fff",
+          "optCurve": true,
+          "optTolerance": 0.2,
+          "threshold": 128,
+          "turdSize": 2,
+          "turnPolicy": "minority"
+        },
+        "resize": {
+          "fit": "fill",
+          "height": 768,
+          "kernel": "lanczos3",
+          "width": 768
+        },
+        "svgo": {
+          "multipass": false,
+          "plugins": [
+            "convertPathData"
+          ]
+        }
+      },
+      "path": "exercise-illustrations/male/standing-band-external-rotation-at-side-zero-to-forty-five/frame-3.svg",
+      "sha256": "675fd75b75c14f00db3aff4506304394d740416a2bc3a33c7d7b296fce630fb9",
+      "sourceSha256": "880c40003a8ed4383678de374c25ca3d08484da5db13fc2ff2a14e8a49260f50",
+      "toolVersions": {
+        "jimp": "0.14.0",
+        "node": "v26.10.0",
+        "potrace": "2.1.8",
+        "sharp": "0.35.5",
+        "svgo": "4.1.0",
+        "vips": "8.18.7"
+      },
+      "traceRecordSha256": "c9945e26e95e137c1378fe70ef7b537ffc06ecc23ec763f549e2da1dacabcb58",
       "variant": "male"
     },
     {

@@ -1,0 +1,30 @@
+{
+  "tool": "wallcrawl-vector",
+  "exerciseId": "standing-band-external-rotation-at-side-zero-to-forty-five",
+  "variant": "male",
+  "authoring": "tools/workout-guide/motion/band.mjs",
+  "sources": [
+    {
+      "path": "exercise-motion/male/standing-band-external-rotation-at-side-zero-to-forty-five/frame-1.svg",
+      "sha256": "08c95e81cdd21b41ded59dee584a8df8dafd69e0674e6363a96c5dd81abda56d"
+    },
+    {
+      "path": "exercise-motion/male/standing-band-external-rotation-at-side-zero-to-forty-five/frame-3.svg",
+      "sha256": "6420ba6c395ff47eb5ef4acd96cd971f37bf4e42c8ef203752ecc8fb9bf20e29"
+    },
+    {
+      "path": "exercise-motion/male/standing-band-external-rotation-at-side-zero-to-forty-five/frame-5.svg",
+      "sha256": "880c40003a8ed4383678de374c25ca3d08484da5db13fc2ff2a14e8a49260f50"
+    }
+  ],
+  "nativeStrip": {
+    "path": "masters/standing-band-external-rotation-at-side-zero-to-forty-five/male/native-strip.png",
+    "sha256": "e36febf884d97ece9be22e3184919056b0d8705b8edfec61379afcfc3faa706d"
+  },
+  "outputSha256": "e36febf884d97ece9be22e3184919056b0d8705b8edfec61379afcfc3faa706d",
+  "render": {
+    "sharp": "0.35.5",
+    "cell": 768,
+    "mask": "white strokes over black occlusion fills, luminance to alpha"
+  }
+}

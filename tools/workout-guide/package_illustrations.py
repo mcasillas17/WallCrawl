@@ -287,7 +287,14 @@ def collect_supplement(ledger_path: Path) -> dict[str, bytes]:
         require(trace.get("schemaVersion") == 1 and trace.get("inputSha256") == frame["master"]["sha256"] and trace.get("outputSha256") == frame["derived"]["sha256"], "Trace does not bind master and derived SVG")
         versions, options = trace.get("toolVersions"), trace.get("options")
         require(isinstance(versions, dict) and all(isinstance(versions.get(key), str) and versions[key] for key in ["sharp", "potrace", "svgo", "node"]) and isinstance(options, dict) and options, "Missing effective trace versions/options")
-        require(generation.get("tool") == "native-imagegen" and isinstance(generation.get("prompt"), str) and generation["prompt"].strip(), "Missing native generation record")
+        if generation.get("tool") == "wallcrawl-vector":
+            sources = generation.get("sources")
+            require("nativeStrip" in generation and isinstance(sources, list) and len(sources) == 3
+                    and sources[number - 1] == frame["source"]
+                    and frame["source"]["path"] == f"exercise-motion/{variant}/{exercise_id}/frame-{2 * number - 1}.svg",
+                    "Vector strip must identify the matching three authored poses")
+        else:
+            require(generation.get("tool") == "native-imagegen" and isinstance(generation.get("prompt"), str) and generation["prompt"].strip(), "Missing native generation record")
         strip_id = None
         if "nativeStrip" in generation:
             strip = generation["nativeStrip"]

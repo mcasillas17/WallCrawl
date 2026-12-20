@@ -2041,7 +2041,9 @@
             "population": "Age 12–35, nontraumatic/nonstructural MDI, MRI exclusion of structural lesions.",
             "findings": "At 24 weeks WOSI difference 12.6, MISS 15.4, pain −2.0 favored Watson; no meaningful difference demonstrated for dislocation incidence.",
             "limitations": "Not traumatic structural instability, repair or unrestricted gym clearance.",
-            "exerciseIds": []
+            "exerciseIds": [
+              "standing-band-external-rotation-at-side-zero-to-forty-five"
+            ]
           },
           {
             "id": "kearney-2024",
@@ -5315,7 +5317,11 @@
             "population": "Young adults with CAI, questionnaire score≥11.",
             "findings": "Both active arms improved balance/strength/side-hop at6 weeks; strength also improved eccentric eversion.",
             "limitations": "Small sample; whole-program effects cannot be assigned to isolated stance/band exercise. Research candidate only; no clinical release.",
-            "exerciseIds": []
+            "exerciseIds": [
+              "seated-anchored-band-ankle-dorsiflexion",
+              "seated-anchored-band-ankle-eversion",
+              "seated-anchored-band-ankle-inversion"
+            ]
           },
           {
             "id": "cai-r2",

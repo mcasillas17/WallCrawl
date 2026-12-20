@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Render every bundled pose offline. Emit one CSV row per sequence and fail on playback regressions. */
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -12,6 +12,22 @@ const variants = (await read('exercise-illustrations/index.json')).exercises;
 const originals = (await read('workout-guide/catalog.json')).exercises;
 const playback = await read('exercise-playback.json');
 const sequences = [];
+const motion = new Map();
+for (const variant of ['female', 'male']) {
+  const folder = 'exercise-motion/' + variant + '/';
+  for (const id of await readdir(new URL(folder, assets))) {
+    const dir = folder + id;
+    assert(variants[id], 'No catalog entry for ' + dir);
+    const count = (await readdir(new URL(dir + '/', assets))).length;
+    assert(count > 3 && count <= 32, dir);
+    const entry = motion.get(id) ?? { count };
+    assert.equal(entry.count, count, 'Mismatched demonstrators for ' + id);
+    entry[variant] = dir;
+    motion.set(id, entry);
+  }
+}
+for (const { male, female } of motion.values()) assert(male && female);
+
 for (const [id, sets] of Object.entries(variants)) {
   for (const variant of ['female', 'male']) {
     const dir = 'exercise-illustrations/' + variant + '/' + id;
@@ -28,6 +44,8 @@ for (const dir of Object.keys(playback)) assert(directories.has(dir), 'Unknown p
 // Only use the bottom edge where a foot, a hand or a fixed base stays on the floor.
 // Jumps, hanging exercises and floor work have different landmarks.
 const grounded = new Set(`
+  ab-wheel hack-squat glute-bridge walking-lunge standing-band-external-rotation-at-side-zero-to-forty-five
+  seated-anchored-band-ankle-dorsiflexion seated-anchored-band-ankle-inversion seated-anchored-band-ankle-eversion
   arm-circles arnold-press band-pull-apart banded-face-pull banded-row banded-squat
   banded-standing-hip-abduction banded-woodchop barbell-back-squat barbell-bicep-curl
   barbell-deadlift barbell-row bent-over-rear-delt-raise bicep-curl bodyweight-squat
@@ -45,6 +63,7 @@ const grounded = new Set(`
   toe-touch trap-bar-deadlift tricep-kickback upright-row wall-handstand-push-up
 `.trim().split(/\s+/));
 const fixedStance = new Set(`
+  hack-squat glute-bridge standing-band-external-rotation-at-side-zero-to-forty-five
   arnold-press barbell-back-squat barbell-bicep-curl bicep-curl bodyweight-squat
   dumbbell-lateral-raise dumbbell-shrug dumbbell-side-bend front-squat goblet-squat
   hammer-curl overhead-press push-press shrug standing-dumbbell-press
@@ -78,9 +97,20 @@ const errors = [];
 let vertical = 0, horizontal = 0;
 console.log('id,variant,frames,adjusted,floorBeforePx,floorAfterPx,stanceBeforePx,stanceAfterPx');
 for (const { id, variant, dir } of sequences) {
-  const source = await Promise.all([1, 2, 3].map(i => measure(dir + '/frame-' + i + '.svg')));
-  const poses = playback[dir] ?? [1, 2, 3].map(frame => ({ frame }));
-  assert(poses.length >= 1 && poses.length <= 3, dir);
+  // Decode historical sources too, even where a new drawing replaces their playback.
+  let source = await Promise.all([1, 2, 3].map(i => measure(dir + '/frame-' + i + '.svg')));
+  const replacement = motion.get(id);
+  if (replacement) {
+    assert(!playback[dir], 'Stale playback entry ' + dir);
+    const folder = replacement[variant === 'original' ? 'male' : variant];
+    source = await Promise.all(Array.from({ length: replacement.count }, (_, i) =>
+      measure(folder + '/frame-' + (i + 1) + '.svg')));
+    for (const { left, top, right, bottom } of source) {
+      assert(left > 0 && top > 0 && right < size && bottom < size, 'Clipped motion ' + folder);
+    }
+  }
+  const poses = playback[dir] ?? source.map((_, i) => ({ frame: i + 1 }));
+  assert(poses.length >= 1 && poses.length <= source.length, dir);
   assert.equal(new Set(poses.map(p => p.frame)).size, poses.length, dir);
   const corrected = poses.map(({ frame, x = 0, y = 0, scale = 1, opacity = 1, ...extra }) => {
     assert(Object.keys(extra).length === 0 && Number.isInteger(frame) && source[frame - 1], dir);

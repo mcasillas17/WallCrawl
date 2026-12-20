@@ -1,0 +1,30 @@
+{
+  "tool": "wallcrawl-vector",
+  "exerciseId": "seated-anchored-band-ankle-eversion",
+  "variant": "male",
+  "authoring": "tools/workout-guide/motion/band.mjs",
+  "sources": [
+    {
+      "path": "exercise-motion/male/seated-anchored-band-ankle-eversion/frame-1.svg",
+      "sha256": "79b7745d983b5c61d4f17a2f9f53b867b3935af22ce01187810e5c19c8f804d2"
+    },
+    {
+      "path": "exercise-motion/male/seated-anchored-band-ankle-eversion/frame-3.svg",
+      "sha256": "9824ac3531396b68461666620e3b41fc5e84a7c687d47e6fc76935f7645da434"
+    },
+    {
+      "path": "exercise-motion/male/seated-anchored-band-ankle-eversion/frame-5.svg",
+      "sha256": "7e037006fe6e40965825e08625cb12eec4a2c620797d2078d5c736c31e2f209e"
+    }
+  ],
+  "nativeStrip": {
+    "path": "masters/seated-anchored-band-ankle-eversion/male/native-strip.png",
+    "sha256": "56cf864c2de6119b4c49e8f1291bb68325af1a6cf6ed8981a41b4ca2eb9431d3"
+  },
+  "outputSha256": "56cf864c2de6119b4c49e8f1291bb68325af1a6cf6ed8981a41b4ca2eb9431d3",
+  "render": {
+    "sharp": "0.35.5",
+    "cell": 768,
+    "mask": "white strokes over black occlusion fills, luminance to alpha"
+  }
+}

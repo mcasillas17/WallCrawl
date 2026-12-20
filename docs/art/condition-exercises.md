@@ -1,6 +1,6 @@
 # Condition research exercises and artwork
 
-The exercise catalog contains 327 movements. Its 25 WallCrawl additions have 150 published PNG frame slots, with 110 distinct frame images. The Android player displays a 512-pixel SVG traced from each selected PNG. Each row below opens the original study or guideline and the versioned artwork for both app variants.
+The exercise catalog contains 331 movements. Its 29 WallCrawl additions have 174 published PNG frame slots. Every slot has a 512-pixel SVG trace. The four latest exercises also have matching vector outlines for continuous motion. Each row below opens the original study or guideline and the versioned artwork for both app variants.
 
 Open **Exercises → Condition reference** to search all 50 conditions in English or Spanish. Each publication lists the catalog illustrations for the precise movements described by that source. The research reference is available offline. Opening a publication uses the device’s browser.
 
@@ -31,16 +31,20 @@ Open **Exercises → Condition reference** to search all 50 conditions in Englis
 | Standing Glute Hold With Opposite Leg Raise | [Execution source](https://doi.org/10.1136/bmjsem-2019-000558) | [Male](../../art/condition-exercises/masters/standing-isometric-gluteal-contraction/male/) · [Female](../../art/condition-exercises/masters/standing-isometric-gluteal-contraction/female/) |
 | Supine Knee-to-Opposite-Shoulder Stretch | [Execution source](https://myhealth.alberta.ca/Health/aftercareinformation/pages/conditions.aspx?hwid=zc2596) | [Male](../../art/condition-exercises/masters/lying-piriformis-stretch/male/) · [Female](../../art/condition-exercises/masters/lying-piriformis-stretch/female/) |
 | Five-Position Finger Tendon Glide | [Execution source](https://pmc.ncbi.nlm.nih.gov/articles/PMC10035085/) | [Male](../../art/condition-exercises/masters/tendon-gliding-sequence/male/) · [Female](../../art/condition-exercises/masters/tendon-gliding-sequence/female/) |
+| Seated Band Ankle Dorsiflexion | [Execution source](https://pmc.ncbi.nlm.nih.gov/articles/PMC6089027/) | [Male](../../art/condition-exercises/masters/seated-anchored-band-ankle-dorsiflexion/male/) · [Female](../../art/condition-exercises/masters/seated-anchored-band-ankle-dorsiflexion/female/) |
+| Seated Band Ankle Inversion | [Execution source](https://pmc.ncbi.nlm.nih.gov/articles/PMC6089027/) | [Male](../../art/condition-exercises/masters/seated-anchored-band-ankle-inversion/male/) · [Female](../../art/condition-exercises/masters/seated-anchored-band-ankle-inversion/female/) |
+| Seated Band Ankle Eversion | [Execution source](https://pmc.ncbi.nlm.nih.gov/articles/PMC6089027/) | [Male](../../art/condition-exercises/masters/seated-anchored-band-ankle-eversion/male/) · [Female](../../art/condition-exercises/masters/seated-anchored-band-ankle-eversion/female/) |
+| Standing Band Shoulder External Rotation to 45° | [Execution source](https://pmc.ncbi.nlm.nih.gov/articles/PMC5023053/) | [Male](../../art/condition-exercises/masters/standing-band-external-rotation-at-side-zero-to-forty-five/male/) · [Female](../../art/condition-exercises/masters/standing-band-external-rotation-at-side-zero-to-forty-five/female/) |
 
 ## Coverage
 
 All 19 initially specified movements now have paired artwork, including the supported chin nod and straight-arm dumbbell reach. Six exercises use newly authored illustrations for the seven identities in the merged PR. Its wall-supported figure-four uses the matching catalog entry. The five-position finger sequence shows every shape on one numbered chart, including a written cue to open the hand between shapes. [PR exercise sources and decisions](../research/conditions/movements/pr-105.md)
 
-The [movement review](../research/conditions/movements/README.md) covers all 68 previously open requests. It distinguishes 33 specified movements, 17 partial descriptions, 13 programs and five assessment-dependent choices. The separate catalog comparison accepts Side-Lying Leg Raise as a supported-head illustration. The male Glute Bridge still lacks the lowered endpoint needed for the PHOENIX repetition.
+The [movement review](../research/conditions/movements/README.md) covers all 68 previously open requests. It distinguishes 33 specified movements, 17 partial descriptions, 13 programs and five assessment-dependent choices. The separate catalog comparison accepts Side-Lying Leg Raise as a supported-head illustration. Both Glute Bridge demonstrators now reach the lowered position. Four of the specified band movements have paired illustrations and localized catalog entries.
 
 ## Retention and verification
 
-The [versioned PNG masters](../../art/condition-exercises/masters/) include three frames and a generation record with the actual prompt for each variant. For moving exercises, `native-strip.png` preserves the original three-position drawing. Fixed-width cuts preserve the camera and scale across its three positions. The 1→2→3→2 player supplies the return phase. Static positions repeat the same PNG in their three slots.
+The [versioned PNG masters](../../art/condition-exercises/masters/) include three frames and a generation record for each variant. The four band additions record the authored SVGs and rendering settings. Earlier records retain the generation prompts. For moving exercises, `native-strip.png` preserves the original three-position drawing. Fixed-width cuts preserve the camera and scale across its three positions. The player supplies the return phase. Static positions repeat the same PNG in their three slots.
 
 The [packaging ledger](../../art/condition-exercises/packaging-ledger.json) records the source, PNG master, generation record, traced SVG and trace metadata for each slot. Private source copies, earlier attempts and trace intermediates stay in the retained authoring workspace. The [local asset notice](../../app/src/main/assets/wallcrawl/NOTICE.md) records attribution and the CC BY-SA 4.0 artwork license.
 
