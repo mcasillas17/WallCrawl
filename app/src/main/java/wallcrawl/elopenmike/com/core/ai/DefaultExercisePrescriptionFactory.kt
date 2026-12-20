@@ -172,7 +172,10 @@ class DefaultExercisePrescriptionFactory(
         }
         return ProgressionEngine().evaluate(
             exercise.id, reference, context.progressionHistory, context.preferredUnits,
-            context.historyAsOfTimestamp, basis
+            context.historyAsOfTimestamp, basis,
+            dumbbellRack = context.userProfile.dumbbellRack?.takeIf {
+                FirstWeightGuidancePolicy.requiresDumbbellLoad(exercise)
+            }
         )
     }
 

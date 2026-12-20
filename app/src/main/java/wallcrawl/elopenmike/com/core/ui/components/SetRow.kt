@@ -4,9 +4,23 @@ import java.text.DecimalFormatSymbols
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.annotation.StringRes
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import wallcrawl.elopenmike.com.core.model.MeasurementPrecision
+import wallcrawl.elopenmike.com.core.model.WeightUnit
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
@@ -118,6 +132,30 @@ enum class SetInputField(
         }
     }
 
+    /** Parses and validates keyboard-entered text for this field. */
+    fun parseTypedInput(raw: String): TypedFieldInputResult {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return TypedFieldInputResult.Empty
+        if (!isDecimal) {
+            val parsed = LocaleFormatting.parseIntInput(trimmed)
+                ?: return TypedFieldInputResult.InvalidInteger
+            val asDouble = parsed.toDouble()
+            return if (asDouble in 0.0..maximum) TypedFieldInputResult.Valid(asDouble)
+            else TypedFieldInputResult.OutOfRange
+        }
+        val separatorIndex = trimmed.indexOfFirst { it == '.' || it == ',' }
+        if (separatorIndex >= 0) {
+            val fractionDigits = trimmed.length - separatorIndex - 1
+            if (fractionDigits > MeasurementPrecision.EDITABLE_FRACTION_DIGITS) {
+                return TypedFieldInputResult.InvalidDecimal
+            }
+        }
+        val parsed = LocaleFormatting.parseDecimalInput(trimmed)
+            ?: return TypedFieldInputResult.InvalidDecimal
+        return if (parsed in 0.0..maximum) TypedFieldInputResult.Valid(parsed)
+        else TypedFieldInputResult.OutOfRange
+    }
+
     companion object {
         /** Only the measurements this exercise type supports, in logging order. */
         fun forType(exerciseType: ExerciseType): List<SetInputField> = when (exerciseType) {
@@ -128,6 +166,14 @@ enum class SetInputField(
             ExerciseType.DISTANCE_DURATION -> listOf(DISTANCE, DURATION)
         }
     }
+}
+
+sealed interface TypedFieldInputResult {
+    data object Empty : TypedFieldInputResult
+    data class Valid(val value: Double) : TypedFieldInputResult
+    data object InvalidInteger : TypedFieldInputResult
+    data object InvalidDecimal : TypedFieldInputResult
+    data object OutOfRange : TypedFieldInputResult
 }
 
 /**
@@ -194,16 +240,23 @@ fun GymFloorSetRow(
     onPauseHoldTimer: () -> Unit = {},
     onResumeHoldTimer: () -> Unit = {},
     onFinishHoldTimer: () -> Unit = {},
-    onResetHoldTimer: () -> Unit = {}
+    onResetHoldTimer: () -> Unit = {},
+    showPlateHelper: Boolean = false,
+    plateHelperUnit: WeightUnit? = null,
+    plateHelperDefaultBarWeight: Double? = null,
+    onLoadDraftChanged: ((Double?) -> Unit)? = null,
+    displaySetNumber: Int = set.setNumber
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val decimal = DecimalFormatSymbols.getInstance(locale).decimalSeparator.takeIf { it == ',' } ?: '.'
     val fields = SetInputField.forType(set.exerciseType)
-    val setNumber = LocaleFormatting.formatCount(set.setNumber, locale)
+    val setNumber = LocaleFormatting.formatCount(displaySetNumber, locale)
     // Only overrides are saved. Untouched legacy/null measurements follow the recorded row.
     var edits by rememberSaveable(set.id) { mutableStateOf(hashMapOf<String, String>()) }
     var showStopReasons by rememberSaveable(set.id) { mutableStateOf(false) }
     var showFeedback by rememberSaveable(set.id) { mutableStateOf(false) }
+    var editingFieldName by rememberSaveable(set.id) { mutableStateOf<String?>(null) }
+    var showPlateCalculator by rememberSaveable(set.id) { mutableStateOf(false) }
     var useReferenceRack by rememberSaveable(set.id, firstWeightGuidance.reference?.sourceSetId,
         firstWeightGuidance.reference?.weight, firstWeightGuidance.reference?.unit) { mutableStateOf(false) }
     var manualWeight by rememberSaveable(set.id) { mutableStateOf(false) }
@@ -275,6 +328,11 @@ fun GymFloorSetRow(
             appliedHoldSequence = finishedHold.completionSequence
             edit(SetInputField.DURATION, finishedHold.completedSeconds.toString())
         }
+    }
+
+    val currentLoadDraft = if (SetInputField.LOAD in fields) parsed(SetInputField.LOAD) else null
+    LaunchedEffect(set.id, currentLoadDraft) {
+        onLoadDraftChanged?.invoke(currentLoadDraft)
     }
 
     val needsStartingWeight = set.exerciseType == ExerciseType.WEIGHT_REPS && !set.isResolved &&
@@ -395,7 +453,12 @@ fun GymFloorSetRow(
                 }
                 StepButton(false, stringResource(R.string.set_field_decrease_accessibility, label, setNumber),
                     { step(false) }, enabled = !saving, repeatOnHold = (parsed(field) ?: 0.0) > 0.0)
+                val enterValueAction = stringResource(R.string.set_field_enter_value)
                 Box(Modifier.weight(1f).heightIn(min = MIN_TOUCH_TARGET)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                    .clickable(enabled = !saving, role = Role.Button, onClickLabel = enterValueAction) {
+                        editingFieldName = field.name
+                    }
                     .semantics(mergeDescendants = true) { contentDescription = description },
                     contentAlignment = Alignment.Center) {
                     Text(textFor(field).ifBlank { stringResource(R.string.value_not_available) },
@@ -424,6 +487,13 @@ fun GymFloorSetRow(
             TextButton(enabled = !saving, onClick = { showStopReasons = true }) {
                 Text(stringResource(R.string.set_skip_or_stop), color = MaterialTheme.colorScheme.onSurface)
             }
+            if (showPlateHelper && plateHelperUnit != null && set.exerciseType == ExerciseType.WEIGHT_REPS) {
+                TextButton(enabled = !saving, onClick = { showPlateCalculator = true }) {
+                    Icon(Icons.Default.FitnessCenter, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(R.string.plate_helper_action), color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
             if (set.isResolved) {
                 TextButton(enabled = !saving, onClick = { showFeedback = !showFeedback }) {
                     Text(stringResource(if (showFeedback) R.string.set_feedback_hide else R.string.set_feedback_show),
@@ -438,6 +508,47 @@ fun GymFloorSetRow(
             if (set.isCompleted) ManageableConfirmation(setNumber, set.feltManageable, !saving, onRecordFeltManageable)
             EffortControls(setNumber, set.rpe, set.rir, !saving, onRecordEffort)
         }
+    }
+
+    editingFieldName?.let { name ->
+        val field = SetInputField.entries.firstOrNull { it.name == name }
+        if (field != null) {
+            val label = stringResource(field.labelRes)
+            val fieldName = when {
+                field == SetInputField.LOAD && firstWeightGuidance.perDumbbell && set.targetWeight == null ->
+                    stringResource(R.string.rack_weight_label, weightUnit)
+                field == SetInputField.LOAD || field == SetInputField.ASSISTANCE ->
+                    stringResource(R.string.set_field_with_unit, label, weightUnit)
+                else -> label
+            }
+            val allowClear = field == SetInputField.ASSISTANCE || set.exerciseType == ExerciseType.DISTANCE_DURATION
+            NumericFieldEntryDialog(
+                field = field,
+                fieldName = fieldName,
+                initialText = textFor(field),
+                decimal = decimal,
+                allowEmpty = allowClear,
+                locale = locale,
+                onApply = { updatedText ->
+                    edit(field, updatedText)
+                    editingFieldName = null
+                },
+                onDismiss = { editingFieldName = null }
+            )
+        }
+    }
+
+    if (showPlateCalculator && plateHelperUnit != null) {
+        PlateCalculatorSheet(
+            initialWeight = parsed(SetInputField.LOAD) ?: set.targetWeight,
+            unit = plateHelperUnit,
+            defaultBarWeight = plateHelperDefaultBarWeight
+                ?: wallcrawl.elopenmike.com.core.model.BarbellPlateCalculator.defaultBarWeight(plateHelperUnit),
+            onApplyWeight = { chosen ->
+                edit(SetInputField.LOAD, exactMeasurement(chosen, decimal))
+            },
+            onDismiss = { showPlateCalculator = false }
+        )
     }
 
     if (showStopReasons) {
@@ -1008,6 +1119,113 @@ private fun HoldTimerCard(
             }
         }
     }
+}
+
+@Composable
+private fun NumericFieldEntryDialog(
+    field: SetInputField,
+    fieldName: String,
+    initialText: String,
+    decimal: Char,
+    allowEmpty: Boolean,
+    locale: java.util.Locale,
+    onApply: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val focusRequester = remember { FocusRequester() }
+    var textValue by remember(field, initialText) {
+        mutableStateOf(TextFieldValue(initialText, selection = TextRange(0, initialText.length)))
+    }
+    val parsed = field.parseTypedInput(textValue.text)
+    val validationError = when (parsed) {
+        TypedFieldInputResult.Empty -> null
+        is TypedFieldInputResult.Valid -> null
+        TypedFieldInputResult.InvalidInteger -> stringResource(R.string.set_field_invalid_integer)
+        TypedFieldInputResult.InvalidDecimal -> stringResource(R.string.set_field_invalid_decimal)
+        TypedFieldInputResult.OutOfRange -> stringResource(
+            R.string.guided_set_maximum,
+            stringResource(field.labelRes),
+            LocaleFormatting.formatCount(field.maximum.toInt(), locale)
+        )
+    }
+    val canApply = when (parsed) {
+        is TypedFieldInputResult.Valid -> true
+        TypedFieldInputResult.Empty -> allowEmpty
+        else -> false
+    }
+    fun submit() {
+        when (parsed) {
+            is TypedFieldInputResult.Valid -> onApply(exactMeasurement(parsed.value, decimal))
+            TypedFieldInputResult.Empty -> if (allowEmpty) onApply("")
+            else -> Unit
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(R.string.set_field_edit_title, fieldName),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = textValue,
+                    onValueChange = { incoming ->
+                        if (incoming.text.length <= LocaleFormatting.MAX_INPUT_LENGTH) {
+                            textValue = incoming
+                        }
+                    },
+                    singleLine = true,
+                    isError = validationError != null,
+                    label = { Text(fieldName) },
+                    placeholder = { Text(stringResource(R.string.set_field_value_hint)) },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (field.isDecimal) KeyboardType.Decimal else KeyboardType.Number,
+                        imeAction = ImeAction.Done
+                    ),
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                )
+                if (validationError != null) {
+                    Text(
+                        text = validationError,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { submit() },
+                enabled = canApply,
+                modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+            ) {
+                Text(stringResource(R.string.editor_action_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+            ) {
+                Text(
+                    stringResource(R.string.action_cancel),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface
+    )
 }
 
 internal val MIN_TOUCH_TARGET = 48.dp

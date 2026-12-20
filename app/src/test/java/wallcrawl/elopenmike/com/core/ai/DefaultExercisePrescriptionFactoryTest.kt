@@ -576,6 +576,80 @@ class DefaultExercisePrescriptionFactoryTest {
     }
 
     @Test
+    fun dumbbellExerciseUsesConfiguredRackStep_whileBarbellExerciseIgnoresDumbbellRack() {
+        val catalogProjection = PlannerFixtureContextFactory().bundledCatalogProjection()
+        val catalog = catalogProjection.exercises.associateBy { it.id }
+        val rack = wallcrawl.elopenmike.com.core.model.DumbbellRack(
+            WeightUnit.LBS, listOf(10.0, 15.0, 20.0, 25.0, 30.0)
+        )
+        val dumbbellPress = catalog.getValue("dumbbell-bench-press")
+        val barbellPress = catalog.getValue("barbell-bench-press")
+        val reviewVersion = dumbbellPress.acceptedMetadata()!!.provenance.policyVersion
+        val state = TrainingProgramState(
+            policyVersion = TrainingProgramStatePolicyVersion.PROGRAM_STATE_V2,
+            adaptationState = AdaptationState.UNCALIBRATED,
+            weeklyLedger = WeeklyDoseLedger(
+                policyVersion = LedgerPolicyVersion.ORDINARY_PRIMARY_ONLY_V2,
+                weekStartEpochDay = MONDAY_EPOCH_DAY,
+                timeZoneId = "UTC",
+                catalogVersion = SYNTHETIC_CATALOG_VERSION,
+                reviewPolicyVersion = reviewVersion,
+                directPrimarySets = emptyMap(),
+                secondaryInvolvement = emptyMap(),
+                unattributedWorkSets = emptyMap()
+            )
+        )
+
+        val dbInitial = WorkoutGenerationContext(
+            userProfile = UserProfile(
+                goals = setOf(FitnessGoal.GENERAL_FITNESS),
+                preferredUnit = WeightUnit.LBS,
+                confirmedStartingLoads = mapOf(dumbbellPress.id to 20.0),
+                dumbbellRack = rack
+            ),
+            catalogVersion = SYNTHETIC_CATALOG_VERSION,
+            reviewPolicyVersion = reviewVersion,
+            trainingProgramState = state
+        )
+        val dbBaseline = factory.create(dumbbellPress, dbInitial)
+        val dbSessions = listOf(
+            progressionSession("one", dumbbellPress.id, dbBaseline, 10_000, WeightUnit.LBS),
+            progressionSession("two", dumbbellPress.id, dbBaseline, 20_000, WeightUnit.LBS)
+        )
+        val dbResult = factory.createDecision(
+            dumbbellPress,
+            dbInitial.copy(progressionHistory = dbSessions, historyAsOfTimestamp = 30_000)
+        )
+        assertThat(dbResult.reason).isEqualTo(wallcrawl.elopenmike.com.core.model.ProgressionReason.ADVANCED)
+        assertThat(dbResult.prescription.targetWeight).isEqualTo(25.0)
+
+        val bbInitial = WorkoutGenerationContext(
+            userProfile = UserProfile(
+                goals = setOf(FitnessGoal.GENERAL_FITNESS),
+                preferredUnit = WeightUnit.LBS,
+                confirmedStartingLoads = mapOf(barbellPress.id to 20.0),
+                dumbbellRack = rack
+            ),
+            catalogVersion = SYNTHETIC_CATALOG_VERSION,
+            reviewPolicyVersion = reviewVersion,
+            trainingProgramState = state
+        )
+        val bbBaseline = factory.create(barbellPress, bbInitial)
+        val bbSessions = listOf(
+            progressionSession("one", barbellPress.id, bbBaseline, 10_000, WeightUnit.LBS),
+            progressionSession("two", barbellPress.id, bbBaseline, 20_000, WeightUnit.LBS)
+        )
+        val bbResult = factory.createDecision(
+            barbellPress,
+            bbInitial.copy(progressionHistory = bbSessions, historyAsOfTimestamp = 30_000)
+        )
+        assertThat(bbResult.reason).isEqualTo(wallcrawl.elopenmike.com.core.model.ProgressionReason.ADVANCED)
+        assertThat(bbResult.prescription.targetWeight).isWithin(1e-8).of(
+            20.0 + wallcrawl.elopenmike.com.core.model.convertWeight(2.5, WeightUnit.KG, WeightUnit.LBS)
+        )
+    }
+
+    @Test
     fun offerDoesNotReduceSets_acceptanceDoes_andReturningGuidanceRemains() {
         val exercise = syntheticApprovedExercise(id = "reviewed-press", directPrimaryMuscle = "Chest")
         val context = WorkoutGenerationContext(

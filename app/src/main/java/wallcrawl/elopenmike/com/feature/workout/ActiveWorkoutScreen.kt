@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -34,10 +35,19 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalContentColor
 import wallcrawl.elopenmike.com.core.ai.FirstWeightGuidance
+import wallcrawl.elopenmike.com.core.ai.FirstWeightGuidancePolicy
+import wallcrawl.elopenmike.com.core.ai.WarmupRampGenerator
+import wallcrawl.elopenmike.com.core.ai.WarmupSetSpec
+import wallcrawl.elopenmike.com.core.model.BarbellPlateCalculator
 import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
 import wallcrawl.elopenmike.com.core.model.SetType
 import wallcrawl.elopenmike.com.core.model.convertWeightForEditing
+import wallcrawl.elopenmike.com.core.ui.components.MIN_TOUCH_TARGET
 import wallcrawl.elopenmike.com.core.ui.components.stopReasonLabel
 import androidx.annotation.StringRes
 import androidx.compose.foundation.rememberScrollState
@@ -371,12 +381,51 @@ private fun ActiveWorkoutContent(
             val nextOpen = sets.firstOrNull { !it.isResolved }
             var selectedId by rememberSaveable { mutableStateOf(nextOpen?.id) }
             var awaitingResolution by rememberSaveable { mutableStateOf<String?>(null) }
+            var selectFirstWarmup by rememberSaveable { mutableStateOf(false) }
+            var showWarmupDialog by rememberSaveable { mutableStateOf(false) }
+            var currentLoadDraft by remember(exercise.id) { mutableStateOf(exercise.prescription.targetWeight) }
             val selected = sets.firstOrNull { it.id == selectedId } ?: nextOpen ?: sets.firstOrNull()
             val draftState = rememberSaveableStateHolder()
             var expanded by rememberSaveable { mutableStateOf(false) }
             val thumbnailFocus = remember { FocusRequester() }
             var returnFocus by remember { mutableStateOf(false) }
             val scroll = rememberScrollState()
+
+            val warmupSets = sets.filter { it.type == SetType.WARMUP && !exercise.prescription.purpose.isWorkoutPhase }
+            val workSets = sets.filter { it.type != SetType.WARMUP }
+            val quickFeedbackSet = state.quickFeedbackSetId?.let { feedbackId ->
+                sets.firstOrNull { it.id == feedbackId && it.isCompleted && it.type != SetType.WARMUP }
+            }
+            val quickFeedbackDisplayNumber = quickFeedbackSet?.let { feedback ->
+                val workIndex = workSets.indexOfFirst { it.id == feedback.id }
+                if (workIndex >= 0 && warmupSets.isNotEmpty()) workIndex + 1 else feedback.setNumber
+            }
+
+            val workingWeightForWarmup = exercise.prescription.targetWeight ?: currentLoadDraft
+            val workingRepsForWarmup = exercise.prescription.repRange?.max
+                ?: exercise.prescription.repRange?.min
+                ?: 8
+            val applicableRack = state.userDumbbellRack?.takeIf {
+                state.currentCatalogExercise != null &&
+                    FirstWeightGuidancePolicy.requiresDumbbellLoad(state.currentCatalogExercise)
+            }
+            val minBarWeight = if (BarbellPlateCalculator.usesBarbell(state.currentCatalogExercise)) {
+                BarbellPlateCalculator.defaultBarWeight(state.weightUnit, state.currentCatalogExercise)
+            } else null
+            val oneSetRamp = workingWeightForWarmup?.let {
+                WarmupRampGenerator.generate(it, workingRepsForWarmup, state.weightUnit, 1, applicableRack, minBarWeight)
+            }.orEmpty()
+            val twoSetRamp = workingWeightForWarmup?.let {
+                WarmupRampGenerator.generate(it, workingRepsForWarmup, state.weightUnit, 2, applicableRack, minBarWeight)
+            }.orEmpty()
+            val canAddWarmups = exercise.prescription.exerciseType == ExerciseType.WEIGHT_REPS &&
+                exercise.prescription.purpose == PrescriptionPurpose.ORDINARY &&
+                !exercise.isLegacyMobility &&
+                sets.none { it.type == SetType.WARMUP || it.isResolved } &&
+                (oneSetRamp.isNotEmpty() || twoSetRamp.isNotEmpty())
+            val canRemoveUnloggedWarmups = exercise.prescription.purpose == PrescriptionPurpose.ORDINARY &&
+                !exercise.isLegacyMobility &&
+                sets.any { it.type == SetType.WARMUP && !it.isResolved }
 
             LaunchedEffect(state.pendingSelectedSetId, sets) {
                 val requested = state.pendingSelectedSetId
@@ -386,8 +435,16 @@ private fun ActiveWorkoutContent(
                     viewModel.consumeSelectedSetRequest()
                 }
             }
-            LaunchedEffect(selectedId, sets) {
-                if (selectedId != null && sets.none { it.id == selectedId }) {
+            LaunchedEffect(sets, selectFirstWarmup, state.setUpdateError) {
+                if (state.setUpdateError != null) {
+                    selectFirstWarmup = false
+                } else if (selectFirstWarmup) {
+                    val firstWarmup = sets.firstOrNull { it.type == SetType.WARMUP && !it.isResolved }
+                    if (firstWarmup != null) {
+                        selectedId = firstWarmup.id
+                        selectFirstWarmup = false
+                    }
+                } else if (selectedId != null && sets.none { it.id == selectedId }) {
                     selectedId = nextOpen?.id ?: sets.firstOrNull()?.id
                 }
             }
@@ -484,7 +541,27 @@ private fun ActiveWorkoutContent(
                         onAddRest = viewModel::addRestTime,
                         onSkipRest = viewModel::skipRest,
                         onCancelRest = viewModel::cancelRest,
-                        onOpenTimerSettings = onOpenTimerSettings
+                        onOpenTimerSettings = onOpenTimerSettings,
+                        quickFeedbackSet = quickFeedbackSet,
+                        quickFeedbackDisplayNumber = quickFeedbackDisplayNumber,
+                        progressionReadiness = state.progressionReadiness,
+                        enabled = !state.isSaving,
+                        onRecordFeltManageable = { manageable ->
+                            quickFeedbackSet?.let { viewModel.recordFeltManageable(it.id, manageable) }
+                        },
+                        onRecordRir = { rir ->
+                            quickFeedbackSet?.let { viewModel.recordEffort(it.id, it.rpe, rir) }
+                        }
+                    )
+                } else if (quickFeedbackSet != null && quickFeedbackDisplayNumber != null) {
+                    StandalonePostSetFeedbackCard(
+                        set = quickFeedbackSet,
+                        displayNumber = quickFeedbackDisplayNumber,
+                        progressionReadiness = state.progressionReadiness,
+                        enabled = !state.isSaving,
+                        onRecordFeltManageable = { viewModel.recordFeltManageable(quickFeedbackSet.id, it) },
+                        onRecordRir = { viewModel.recordEffort(quickFeedbackSet.id, quickFeedbackSet.rpe, it) },
+                        onDismiss = viewModel::dismissQuickFeedback
                     )
                 }
                 FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp).selectableGroup()
@@ -493,17 +570,19 @@ private fun ActiveWorkoutContent(
                     var warmupOrdinal = 0
                     sets.forEach { set ->
                         val isExtraWarmup = set.type == SetType.WARMUP && !exercise.prescription.purpose.isWorkoutPhase
-                        val number = LocaleFormatting.formatCount(set.setNumber, locale)
-                        val chipLabel = if (isExtraWarmup) {
+                        val chipLabel: String
+                        val setAccessibilityLabel: String
+                        if (isExtraWarmup) {
                             warmupOrdinal += 1
-                            stringResource(R.string.live_warmup_chip, LocaleFormatting.formatCount(warmupOrdinal, locale))
+                            val warmupCount = LocaleFormatting.formatCount(warmupOrdinal, locale)
+                            chipLabel = stringResource(R.string.live_warmup_chip, warmupCount)
+                            setAccessibilityLabel = stringResource(R.string.live_warmup_set_a11y, warmupCount)
                         } else {
-                            stringResource(R.string.set_number, number)
-                        }
-                        val setAccessibilityLabel = if (isExtraWarmup) {
-                            stringResource(R.string.live_warmup_set_a11y, LocaleFormatting.formatCount(warmupOrdinal, locale))
-                        } else {
-                            stringResource(R.string.set_number, number)
+                            val displayNumber = if (warmupSets.isEmpty()) set.setNumber
+                                else workSets.indexOfFirst { it.id == set.id } + 1
+                            val number = LocaleFormatting.formatCount(displayNumber, locale)
+                            chipLabel = stringResource(R.string.set_number, number)
+                            setAccessibilityLabel = chipLabel
                         }
                         val result = recordedResult(set, state.weightUnit.symbol)
                         val status = listOfNotNull(when {
@@ -526,14 +605,52 @@ private fun ActiveWorkoutContent(
                         }
                     }
                 }
+                if (quickFeedbackSet == null && state.progressionReadiness != ProgressionFeedbackReadiness.NotApplicable) {
+                    ProgressionReadinessHint(state.progressionReadiness)
+                }
+                if (canAddWarmups || canRemoveUnloggedWarmups) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
+                        if (canAddWarmups) {
+                            TextButton(
+                                onClick = { showWarmupDialog = true },
+                                enabled = !state.isSaving,
+                                modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                            ) {
+                                Text(
+                                    stringResource(R.string.warmup_ramp_add),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        } else if (canRemoveUnloggedWarmups) {
+                            TextButton(
+                                onClick = viewModel::removeUnloggedWarmupSets,
+                                enabled = !state.isSaving,
+                                modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                            ) {
+                                Text(
+                                    stringResource(R.string.warmup_ramp_remove),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
                 selected?.let { set ->
                     if (set.type == SetType.WARMUP && !exercise.prescription.purpose.isWorkoutPhase) {
                         Text(stringResource(R.string.history_warmup), style = MaterialTheme.typography.labelLarge)
                     }
                     draftState.SaveableStateProvider(set.id) {
-                        val matchedSet = state.previousSets.firstOrNull {
-                            it.setNumber == set.setNumber && it.type == set.type && it.exerciseType == set.exerciseType &&
-                                it.isCompleted && it.stopReason == null && it.stoppedAtTimestamp == null
+                        val workOrdinal = workSets.indexOfFirst { it.id == set.id }
+                        val matchedSet = if (set.type == SetType.NORMAL && warmupSets.isNotEmpty() && workOrdinal >= 0) {
+                            state.previousSets.filter {
+                                it.type == SetType.NORMAL && it.exerciseType == set.exerciseType &&
+                                    it.isCompleted && it.stopReason == null && it.stoppedAtTimestamp == null
+                            }.getOrNull(workOrdinal)
+                        } else {
+                            state.previousSets.firstOrNull {
+                                it.setNumber == set.setNumber && it.type == set.type && it.exerciseType == set.exerciseType &&
+                                    it.isCompleted && it.stopReason == null && it.stoppedAtTimestamp == null
+                            }
                         }
                         val prior = matchedSet ?: state.previousSets.lastOrNull {
                             set.type == SetType.NORMAL && it.type == SetType.NORMAL && it.exerciseType == set.exerciseType &&
@@ -556,6 +673,11 @@ private fun ActiveWorkoutContent(
                                 ?.takeIf { it.type == SetType.NORMAL && it.isCompleted && it.stopReason == null &&
                                     it.exerciseType == set.exerciseType && (it.completedReps ?: 0) > 0 }
                         } else null
+                        val selectedDisplayNumber = if (set.type == SetType.WARMUP && !exercise.prescription.purpose.isWorkoutPhase) {
+                            (warmupSets.indexOfFirst { it.id == set.id } + 1).coerceAtLeast(1)
+                        } else if (warmupSets.isNotEmpty() && workOrdinal >= 0) {
+                            workOrdinal + 1
+                        } else set.setNumber
                         GymFloorSetRow(
                             set = set, weightUnit = state.weightUnit.symbol, previousSet = comparable,
                             precedingWorkSet = precedingWorkSet,
@@ -578,6 +700,15 @@ private fun ActiveWorkoutContent(
                             onResumeHoldTimer = viewModel::resumeHoldTimer,
                             onFinishHoldTimer = viewModel::finishHoldTimer,
                             onResetHoldTimer = viewModel::resetHoldTimer,
+                            showPlateHelper = BarbellPlateCalculator.supportsPlateHelper(state.currentCatalogExercise),
+                            plateHelperUnit = state.weightUnit,
+                            plateHelperDefaultBarWeight = BarbellPlateCalculator.defaultBarWeight(
+                                state.weightUnit, state.currentCatalogExercise
+                            ),
+                            onLoadDraftChanged = if (set.type == SetType.NORMAL) { load ->
+                                currentLoadDraft = load
+                            } else null,
+                            displaySetNumber = selectedDisplayNumber,
                             onCompletionChanged = { values, completed ->
                                 if (!set.isResolved && completed) awaitingResolution = set.id
                                 viewModel.setCompletion(set.id, values, completed, exerciseDisplayName = name)
@@ -656,6 +787,19 @@ private fun ActiveWorkoutContent(
                     if (showHistory) PreviousPerformanceCard(state.previousSets, state.previousSessionTimestamp, state.previousWeightUnit.symbol)
                 }
             }
+            if (showWarmupDialog && canAddWarmups) {
+                WarmupRampDialog(
+                    oneSetRamp = oneSetRamp,
+                    twoSetRamp = twoSetRamp,
+                    unitSymbol = state.weightUnit.symbol,
+                    onConfirm = { chosenCount ->
+                        showWarmupDialog = false
+                        selectFirstWarmup = true
+                        viewModel.addWarmupSets(chosenCount, workingWeightForWarmup)
+                    },
+                    onDismiss = { showWarmupDialog = false }
+                )
+            }
             if (expanded) {
                 val dismiss = { returnFocus = true; expanded = false }
                 Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -720,42 +864,307 @@ private fun RestTimerBar(
     onAddRest: () -> Unit,
     onSkipRest: () -> Unit,
     onCancelRest: () -> Unit,
-    onOpenTimerSettings: () -> Unit
+    onOpenTimerSettings: () -> Unit = {},
+    quickFeedbackSet: WorkoutSet? = null,
+    quickFeedbackDisplayNumber: Int? = null,
+    progressionReadiness: ProgressionFeedbackReadiness = ProgressionFeedbackReadiness.NotApplicable,
+    enabled: Boolean = true,
+    onRecordFeltManageable: (Boolean) -> Unit = {},
+    onRecordRir: (Int?) -> Unit = {}
 ) {
     var menu by remember { mutableStateOf(false) }
     val countdown = restCountdownLabel(restTimer.remainingSeconds)
     val label = if (restTimer.isRunning) stringResource(R.string.rest_running, countdown) else stringResource(R.string.rest_finished)
     val spoken = if (restTimer.isRunning) stringResource(R.string.rest_remaining_accessibility, countdown) else label
-    FlowRow(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-        .padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-        Column(Modifier.align(Alignment.CenterVertically).clearAndSetSemantics { contentDescription = spoken }) {
-            if (restTimer.isRunning) {
-                Text(stringResource(R.string.guided_rest), style = MaterialTheme.typography.labelSmall)
-                Text(countdown, style = MaterialTheme.typography.titleSmall)
-            } else Text(label, style = MaterialTheme.typography.labelLarge)
-        }
-        TextButton(onClick = onAddRest, contentPadding = PaddingValues(horizontal = 4.dp)) {
-            Text(stringResource(R.string.rest_add_thirty), color = MaterialTheme.colorScheme.onSurface)
-        }
-        if (restTimer.isRunning) TextButton(onClick = onSkipRest, contentPadding = PaddingValues(horizontal = 4.dp)) {
-            Text(stringResource(R.string.rest_skip), color = MaterialTheme.colorScheme.onSurface)
-        }
-        Box {
-            IconButton(onClick = { menu = true }) {
-                Icon(Icons.Default.MoreVert, stringResource(R.string.guided_rest_options))
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(Modifier.align(Alignment.CenterVertically).clearAndSetSemantics { contentDescription = spoken }) {
+                if (restTimer.isRunning) {
+                    Text(stringResource(R.string.guided_rest), style = MaterialTheme.typography.labelSmall)
+                    Text(countdown, style = MaterialTheme.typography.titleSmall)
+                } else Text(label, style = MaterialTheme.typography.labelLarge)
             }
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.timer_settings_menu_item)) },
-                    onClick = { menu = false; onOpenTimerSettings() }
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.guided_dismiss_timer)) },
-                    onClick = { menu = false; onCancelRest() }
-                )
+            TextButton(onClick = onAddRest, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text(stringResource(R.string.rest_add_thirty), color = MaterialTheme.colorScheme.onSurface)
             }
+            if (restTimer.isRunning) TextButton(onClick = onSkipRest, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text(stringResource(R.string.rest_skip), color = MaterialTheme.colorScheme.onSurface)
+            }
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Default.MoreVert, stringResource(R.string.guided_rest_options))
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.timer_settings_menu_item)) },
+                        onClick = { menu = false; onOpenTimerSettings() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.guided_dismiss_timer)) },
+                        onClick = { menu = false; onCancelRest() }
+                    )
+                }
+            }
+        }
+        if (quickFeedbackSet != null && quickFeedbackDisplayNumber != null) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            PostSetFeedbackControls(
+                set = quickFeedbackSet,
+                displayNumber = quickFeedbackDisplayNumber,
+                progressionReadiness = progressionReadiness,
+                enabled = enabled,
+                onRecordFeltManageable = onRecordFeltManageable,
+                onRecordRir = onRecordRir
+            )
         }
     }
+}
+
+@Composable
+private fun StandalonePostSetFeedbackCard(
+    set: WorkoutSet,
+    displayNumber: Int,
+    progressionReadiness: ProgressionFeedbackReadiness,
+    enabled: Boolean,
+    onRecordFeltManageable: (Boolean) -> Unit,
+    onRecordRir: (Int?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        PostSetFeedbackControls(
+            set = set,
+            displayNumber = displayNumber,
+            progressionReadiness = progressionReadiness,
+            enabled = enabled,
+            onRecordFeltManageable = onRecordFeltManageable,
+            onRecordRir = onRecordRir,
+            onDismiss = onDismiss
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PostSetFeedbackControls(
+    set: WorkoutSet,
+    displayNumber: Int,
+    progressionReadiness: ProgressionFeedbackReadiness,
+    enabled: Boolean,
+    onRecordFeltManageable: (Boolean) -> Unit,
+    onRecordRir: (Int?) -> Unit,
+    onDismiss: (() -> Unit)? = null
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    val setNumber = LocaleFormatting.formatCount(displayNumber, locale)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = stringResource(R.string.post_set_feedback_heading, setNumber),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            if (onDismiss != null) {
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.post_set_feedback_dismiss),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.set_felt_manageable),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.CenterVertically)
+            )
+            listOf(true to R.string.answer_yes, false to R.string.answer_no).forEach { (answer, labelRes) ->
+                val label = stringResource(labelRes)
+                val description = stringResource(R.string.set_manageable_accessibility, setNumber, label)
+                FilterChip(
+                    selected = set.feltManageable == answer,
+                    enabled = enabled,
+                    onClick = { onRecordFeltManageable(answer) },
+                    label = { Text(label, color = LocalContentColor.current) },
+                    modifier = Modifier
+                        .heightIn(min = MIN_TOUCH_TARGET)
+                        .semantics { contentDescription = description }
+                )
+            }
+        }
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.effort_rir),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.align(Alignment.CenterVertically)
+            )
+            (0..5).forEach { value ->
+                val valueText = LocaleFormatting.formatCount(value, locale)
+                val description = stringResource(R.string.effort_rir_accessibility, valueText, setNumber)
+                FilterChip(
+                    selected = set.rir == value,
+                    enabled = enabled,
+                    onClick = { onRecordRir(if (set.rir == value) null else value) },
+                    label = { Text(valueText, color = LocalContentColor.current) },
+                    modifier = Modifier
+                        .heightIn(min = MIN_TOUCH_TARGET)
+                        .semantics { contentDescription = description }
+                )
+            }
+        }
+        if (progressionReadiness != ProgressionFeedbackReadiness.NotApplicable) {
+            ProgressionReadinessHint(progressionReadiness)
+        }
+    }
+}
+
+@Composable
+private fun ProgressionReadinessHint(readiness: ProgressionFeedbackReadiness) {
+    val locale = LocalConfiguration.current.locales[0]
+    val text = when (readiness) {
+        ProgressionFeedbackReadiness.NotApplicable -> return
+        is ProgressionFeedbackReadiness.NeedsFeedback -> when {
+            readiness.missingManageableCount > 0 && readiness.missingEffortCount > 0 ->
+                stringResource(R.string.progression_readiness_missing_both)
+            readiness.missingManageableCount > 0 ->
+                stringResource(R.string.progression_readiness_missing_manageable)
+            else ->
+                stringResource(R.string.progression_readiness_missing_effort)
+        }
+        is ProgressionFeedbackReadiness.RecordedQualifying -> if (readiness.allWorkSetsCompleted) {
+            stringResource(
+                R.string.progression_readiness_recorded_all,
+                LocaleFormatting.formatCount(readiness.totalWorkSets, locale)
+            )
+        } else {
+            stringResource(
+                R.string.progression_readiness_recorded_partial,
+                LocaleFormatting.formatCount(readiness.completedWorkSets, locale),
+                LocaleFormatting.formatCount(readiness.totalWorkSets, locale)
+            )
+        }
+        is ProgressionFeedbackReadiness.RecordedHoldExpected ->
+            stringResource(R.string.progression_readiness_hold_expected)
+    }
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp)
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WarmupRampDialog(
+    oneSetRamp: List<WarmupSetSpec>,
+    twoSetRamp: List<WarmupSetSpec>,
+    unitSymbol: String,
+    onConfirm: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val locale = LocalConfiguration.current.locales[0]
+    val canOfferTwo = twoSetRamp.size == 2
+    var chosenCount by rememberSaveable(canOfferTwo) { mutableIntStateOf(if (canOfferTwo) 2 else 1) }
+    val preview = if (chosenCount == 2 && canOfferTwo) twoSetRamp else oneSetRamp.ifEmpty { twoSetRamp }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(R.string.warmup_ramp_dialog_title),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    stringResource(R.string.warmup_ramp_dialog_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (canOfferTwo) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = chosenCount == 1,
+                            onClick = { chosenCount = 1 },
+                            label = { Text(stringResource(R.string.warmup_ramp_count_one)) },
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        )
+                        FilterChip(
+                            selected = chosenCount == 2,
+                            onClick = { chosenCount = 2 },
+                            label = { Text(stringResource(R.string.warmup_ramp_count_two)) },
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        )
+                    }
+                }
+                preview.forEachIndexed { index, spec ->
+                    val ordinal = LocaleFormatting.formatCount(index + 1, locale)
+                    val weight = LocaleFormatting.formatMeasurement(spec.targetWeight, locale)
+                    val reps = LocaleFormatting.formatCount(spec.targetReps, locale)
+                    Text(
+                        text = stringResource(R.string.warmup_ramp_preview_row, ordinal, weight, unitSymbol, reps),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(chosenCount) },
+                enabled = preview.isNotEmpty(),
+                modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+            ) {
+                Text(stringResource(R.string.editor_action_apply))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+            ) {
+                Text(stringResource(R.string.action_cancel), color = MaterialTheme.colorScheme.onSurface)
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface
+    )
 }
 
 /**

@@ -346,6 +346,90 @@ class ProgressionEngineTest {
         assertHold(reference, duplicated, ProgressionReason.HOLD_DUPLICATE_OBSERVATION)
     }
 
+    @Test
+    fun dumbbellRack_snapsLoadProgressionToNextAvailableRackWeightInSameUnit() {
+        val lbRack = DumbbellRack(WeightUnit.LBS, listOf(10.0, 12.5, 15.0, 20.0, 25.0))
+        val reference = ExercisePrescription(ExerciseType.WEIGHT_REPS, 2, RepRange(8, 12), targetWeight = 15.0)
+        val sessions = listOf(
+            session("one", reference, 10_000, WeightUnit.LBS),
+            session("two", reference, 20_000, WeightUnit.LBS)
+        )
+
+        val result = engine.evaluate("exercise", reference, sessions, WeightUnit.LBS, NOW, DIGEST, lbRack)
+
+        assertThat(result.reason).isEqualTo(ProgressionReason.ADVANCED)
+        assertThat(result.axis).isEqualTo(ProgressionAxis.LOAD)
+        assertThat(result.prescription).isEqualTo(reference.copy(targetWeight = 20.0))
+
+        val microRef = reference.copy(targetWeight = 10.0)
+        val microSessions = listOf(
+            session("one", microRef, 10_000, WeightUnit.LBS),
+            session("two", microRef, 20_000, WeightUnit.LBS)
+        )
+        val microResult = engine.evaluate("exercise", microRef, microSessions, WeightUnit.LBS, NOW, DIGEST, lbRack)
+        assertThat(microResult.prescription.targetWeight).isEqualTo(12.5)
+    }
+
+    @Test
+    fun dumbbellRack_convertsRackUnitToDisplayUnitWithoutFalsePrecisionAdvance() {
+        val kgRack = DumbbellRack(WeightUnit.KG, listOf(10.0, 12.0, 14.0))
+        val currentInLbs = convertWeight(10.0, WeightUnit.KG, WeightUnit.LBS)
+        val reference = ExercisePrescription(ExerciseType.WEIGHT_REPS, 2, RepRange(8, 12), targetWeight = currentInLbs)
+        val sessions = listOf(
+            session("one", reference, 10_000, WeightUnit.LBS),
+            session("two", reference, 20_000, WeightUnit.LBS)
+        )
+
+        val result = engine.evaluate("exercise", reference, sessions, WeightUnit.LBS, NOW, DIGEST, kgRack)
+
+        assertThat(result.reason).isEqualTo(ProgressionReason.ADVANCED)
+        assertThat(result.axis).isEqualTo(ProgressionAxis.LOAD)
+        assertThat(result.prescription.targetWeight)
+            .isEqualTo(convertWeightForEditing(12.0, WeightUnit.KG, WeightUnit.LBS))
+    }
+
+    @Test
+    fun dumbbellRack_holdsAtBoundWhenCurrentWeightIsAtOrAboveHeaviestDumbbell() {
+        val rack = DumbbellRack(WeightUnit.KG, listOf(4.0, 6.0, 8.0, 10.0))
+        for (current in listOf(10.0, 12.0)) {
+            val reference = ExercisePrescription(ExerciseType.WEIGHT_REPS, 2, RepRange(8, 12), targetWeight = current)
+            val result = engine.evaluate("exercise", reference, pair(reference), WeightUnit.KG, NOW, DIGEST, rack)
+            assertThat(result.reason).isEqualTo(ProgressionReason.HOLD_AT_BOUND)
+            assertThat(result.axis).isNull()
+            assertThat(result.prescription).isEqualTo(reference)
+        }
+    }
+
+    @Test
+    fun warmupRampSetsBeforeNormalSets_areIgnoredForProgressionEvidence() {
+        val reference = cases.first().prescription
+        val withWarmups = pair(reference).map { s ->
+            s.copy(exercises = s.exercises.map { ex ->
+                val warmups = listOf(
+                    WorkoutSet(
+                        id = "${s.id}-warmup-1", workoutExerciseId = ex.id, setNumber = 1,
+                        exerciseType = ExerciseType.WEIGHT_REPS, targetReps = 6, completedReps = 6,
+                        targetWeight = 20.0, completedWeight = 20.0, isCompleted = true,
+                        completedAtTimestamp = s.startedAtTimestamp + 100, type = SetType.WARMUP
+                    ),
+                    WorkoutSet(
+                        id = "${s.id}-warmup-2", workoutExerciseId = ex.id, setNumber = 2,
+                        exerciseType = ExerciseType.WEIGHT_REPS, targetReps = 4, completedReps = 4,
+                        targetWeight = 30.0, completedWeight = 30.0, isCompleted = false,
+                        type = SetType.WARMUP
+                    )
+                )
+                val shiftedWork = ex.sets.map { it.copy(setNumber = it.setNumber + 2) }
+                ex.copy(sets = warmups + shiftedWork)
+            })
+        }
+
+        val result = evaluate(reference, withWarmups)
+        assertThat(result.reason).isEqualTo(ProgressionReason.ADVANCED)
+        assertThat(result.axis).isEqualTo(ProgressionAxis.LOAD)
+        assertThat(result.prescription.targetWeight).isEqualTo(42.5)
+    }
+
     private fun evaluate(reference: ExercisePrescription, sessions: List<WorkoutSession>, unit: WeightUnit = WeightUnit.KG) =
         engine.evaluate("exercise", reference, sessions, unit, NOW, DIGEST)
 

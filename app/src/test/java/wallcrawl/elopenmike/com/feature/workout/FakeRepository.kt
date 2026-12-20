@@ -140,6 +140,53 @@ internal class FakeRepository(initialSession: WorkoutSession?) : WorkoutReposito
         )
     }
 
+    override suspend fun addWarmupSets(
+        workoutExerciseId: String,
+        warmupSets: List<wallcrawl.elopenmike.com.core.ai.WarmupSetSpec>
+    ): Boolean {
+        if (failSetUpdates) error("Session is already complete")
+        val current = session.value ?: return false
+        val target = current.exercises.firstOrNull { it.id == workoutExerciseId } ?: return false
+        if (warmupSets.isEmpty() || warmupSets.size > 2 ||
+            target.sets.any { it.type == wallcrawl.elopenmike.com.core.model.SetType.WARMUP || it.isResolved }
+        ) return false
+        val inserted = warmupSets.mapIndexed { index, spec ->
+            wallcrawl.elopenmike.com.core.model.WorkoutSet(
+                id = "warmup-$workoutExerciseId-${index + 1}",
+                workoutExerciseId = workoutExerciseId,
+                setNumber = index + 1,
+                exerciseType = wallcrawl.elopenmike.com.core.model.ExerciseType.WEIGHT_REPS,
+                targetReps = spec.targetReps,
+                targetWeight = spec.targetWeight,
+                type = wallcrawl.elopenmike.com.core.model.SetType.WARMUP
+            )
+        }
+        val shifted = target.sets.mapIndexed { index, set -> set.copy(setNumber = inserted.size + index + 1) }
+        session.value = current.copy(
+            exercises = current.exercises.map { ex ->
+                if (ex.id == workoutExerciseId) ex.copy(sets = inserted + shifted) else ex
+            }
+        )
+        return true
+    }
+
+    override suspend fun removeUnloggedWarmupSets(workoutExerciseId: String): Boolean {
+        if (failSetUpdates) error("Session is already complete")
+        val current = session.value ?: return false
+        val target = current.exercises.firstOrNull { it.id == workoutExerciseId } ?: return false
+        val remaining = target.sets.filterNot {
+            it.type == wallcrawl.elopenmike.com.core.model.SetType.WARMUP && !it.isResolved
+        }
+        if (remaining.size == target.sets.size) return false
+        val renumbered = remaining.mapIndexed { index, set -> set.copy(setNumber = index + 1) }
+        session.value = current.copy(
+            exercises = current.exercises.map { ex ->
+                if (ex.id == workoutExerciseId) ex.copy(sets = renumbered) else ex
+            }
+        )
+        return true
+    }
+
     override suspend fun completeWorkout(
         sessionId: String,
         actualDurationMinutes: Int

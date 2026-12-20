@@ -416,6 +416,59 @@ class WorkoutRepositoryTest {
         }
     }
 
+    @Test
+    fun addWarmupSets_insertsWarmupsBeforeWorkSetsAndRenumbersCleanly() = runTest {
+        val added = repository.addWarmupSets(
+            workoutExerciseId = "exercise",
+            warmupSets = listOf(
+                wallcrawl.elopenmike.com.core.ai.WarmupSetSpec(targetWeight = 20.0, targetReps = 6),
+                wallcrawl.elopenmike.com.core.ai.WarmupSetSpec(targetWeight = 30.0, targetReps = 4)
+            )
+        )
+
+        assertThat(added).isTrue()
+        val stored = setDao.getSetsForExercise("exercise").sortedBy { it.setNumber }
+        assertThat(stored.map { it.type }).containsExactly(
+            SetType.WARMUP, SetType.WARMUP, SetType.NORMAL, SetType.NORMAL
+        ).inOrder()
+        assertThat(stored.map { it.setNumber }).containsExactly(1, 2, 3, 4).inOrder()
+        assertThat(stored.take(2).map { it.targetWeight }).containsExactly(20.0, 30.0).inOrder()
+        assertThat(stored.take(2).map { it.targetReps }).containsExactly(6, 4).inOrder()
+
+        // Duplicate warm-up insertion is refused once warm-ups exist.
+        assertThat(
+            repository.addWarmupSets(
+                workoutExerciseId = "exercise",
+                warmupSets = listOf(wallcrawl.elopenmike.com.core.ai.WarmupSetSpec(25.0, 5))
+            )
+        ).isFalse()
+
+        // Removing unlogged warm-ups restores sequential work-set numbering.
+        assertThat(repository.removeUnloggedWarmupSets("exercise")).isTrue()
+        val afterRemove = setDao.getSetsForExercise("exercise").sortedBy { it.setNumber }
+        assertThat(afterRemove.map { it.type }).containsExactly(SetType.NORMAL, SetType.NORMAL).inOrder()
+        assertThat(afterRemove.map { it.setNumber }).containsExactly(1, 2).inOrder()
+    }
+
+    @Test
+    fun addWarmupSets_rejectsBlankExerciseIdOrOutOfRangeCounts() = runTest {
+        assertIllegalArgument {
+            repository.addWarmupSets(
+                workoutExerciseId = " ",
+                warmupSets = listOf(wallcrawl.elopenmike.com.core.ai.WarmupSetSpec(20.0, 6))
+            )
+        }
+        assertIllegalArgument {
+            repository.addWarmupSets(workoutExerciseId = "exercise", warmupSets = emptyList())
+        }
+        assertIllegalArgument {
+            repository.addWarmupSets(
+                workoutExerciseId = "exercise",
+                warmupSets = List(3) { wallcrawl.elopenmike.com.core.ai.WarmupSetSpec(20.0, 6) }
+            )
+        }
+    }
+
     private fun completedWeightReps(
         reps: Int? = 10,
         weight: Double? = 40.0
@@ -469,8 +522,27 @@ private class RecordingWorkoutSetDao : WorkoutSetDao {
     var affectedRows: Int = 1
     var exerciseType: ExerciseType = ExerciseType.WEIGHT_REPS
     var persistedCompletion: Boolean = false
+    private val storedSets = mutableListOf(
+        WorkoutSetEntity(
+            id = "work-1", workoutExerciseId = "exercise", setNumber = 1,
+            exerciseType = ExerciseType.WEIGHT_REPS, targetReps = 10, completedReps = null,
+            targetWeight = 40.0, completedWeight = null, isCompleted = false,
+            rpe = null, rir = null, type = SetType.NORMAL
+        ),
+        WorkoutSetEntity(
+            id = "work-2", workoutExerciseId = "exercise", setNumber = 2,
+            exerciseType = ExerciseType.WEIGHT_REPS, targetReps = 10, completedReps = null,
+            targetWeight = 40.0, completedWeight = null, isCompleted = false,
+            rpe = null, rir = null, type = SetType.NORMAL
+        )
+    )
 
-    override suspend fun insertSets(sets: List<WorkoutSetEntity>) = Unit
+    override suspend fun insertSets(sets: List<WorkoutSetEntity>) {
+        sets.forEach { incoming ->
+            storedSets.removeAll { it.id == incoming.id }
+            storedSets += incoming
+        }
+    }
     override suspend fun insertOrUpdateSet(set: WorkoutSetEntity) = Unit
     override suspend fun getSetById(setId: String): WorkoutSetEntity? = WorkoutSetEntity(
         id = setId,
@@ -522,7 +594,33 @@ private class RecordingWorkoutSetDao : WorkoutSetDao {
     }
 
     override suspend fun getSetsForExercise(workoutExerciseId: String): List<WorkoutSetEntity> =
-        emptyList()
+        storedSets.filter { it.workoutExerciseId == workoutExerciseId }.sortedBy { it.setNumber }
+
+    override suspend fun getActiveExerciseById(
+        workoutExerciseId: String,
+        requiredStatus: SessionStatus
+    ): wallcrawl.elopenmike.com.core.database.entity.WorkoutExerciseEntity? =
+        if (workoutExerciseId == "exercise") {
+            wallcrawl.elopenmike.com.core.database.entity.WorkoutExerciseEntity(
+                id = "exercise", sessionId = "session", exerciseId = "barbell-bench-press",
+                orderIndex = 0, exerciseType = exerciseType, targetSets = 2,
+                targetRepMin = 8, targetRepMax = 10, targetWeight = 40.0,
+                restSeconds = 90, notes = ""
+            )
+        } else null
+
+    override suspend fun updateSetNumber(setId: String, setNumber: Int): Int {
+        val index = storedSets.indexOfFirst { it.id == setId }
+        if (index < 0) return 0
+        storedSets[index] = storedSets[index].copy(setNumber = setNumber)
+        return 1
+    }
+
+    override suspend fun deleteSetsByIds(setIds: List<String>): Int {
+        val before = storedSets.size
+        storedSets.removeAll { it.id in setIds }
+        return before - storedSets.size
+    }
 }
 
 private class EmptyWorkoutSessionDao(

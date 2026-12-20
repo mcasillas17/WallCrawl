@@ -201,6 +201,29 @@ class RecommendationContextIdentityTest {
             .isNotEqualTo(RecommendationContextIdentity.of(original))
     }
 
+    @Test
+    fun changedDumbbellRack_changesIdentity() {
+        val base = context()
+        val withRack = base.copy(
+            userProfile = base.userProfile.copy(
+                dumbbellRack = wallcrawl.elopenmike.com.core.model.DumbbellRack(
+                    wallcrawl.elopenmike.com.core.model.WeightUnit.LBS, listOf(10.0, 15.0, 20.0)
+                )
+            )
+        )
+        val withDifferentRack = base.copy(
+            userProfile = base.userProfile.copy(
+                dumbbellRack = wallcrawl.elopenmike.com.core.model.DumbbellRack(
+                    wallcrawl.elopenmike.com.core.model.WeightUnit.LBS, listOf(10.0, 15.0, 25.0)
+                )
+            )
+        )
+        assertThat(RecommendationContextIdentity.of(withRack))
+            .isNotEqualTo(RecommendationContextIdentity.of(base))
+        assertThat(RecommendationContextIdentity.of(withDifferentRack))
+            .isNotEqualTo(RecommendationContextIdentity.of(withRack))
+    }
+
     private fun context(
         weekStartEpochDay: Long = MONDAY_EPOCH_DAY,
         timeZoneId: String = "America/Mexico_City",

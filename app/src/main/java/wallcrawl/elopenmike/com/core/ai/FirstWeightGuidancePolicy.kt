@@ -96,7 +96,7 @@ object FirstWeightGuidancePolicy {
         !profile.demandRestrictions.ranksLower(exercise.id) &&
             conditionPolicy.ordinaryEligible(exercise, profile, reviewed = exercise.acceptedMetadata() != null)
 
-    private fun requiresDumbbellLoad(exercise: Exercise): Boolean {
+    internal fun requiresDumbbellLoad(exercise: Exercise): Boolean {
         fun dumbbellsWithSupport(equipment: List<String>) =
             StandardEquipment.DUMBBELL in equipment && equipment.all { it in dumbbellSetup }
         if (exercise.type != ExerciseType.WEIGHT_REPS || exercise.isStretch ||
