@@ -46,6 +46,36 @@ class DumbbellRackEditorTest {
     @Test fun spanishDecimalInputAndAccessibleControlsFitNarrowLargeText() =
         exerciseEditor(Locale.forLanguageTag("es-ES"), "2,75", 1.5f)
 
+    @Test fun clearingNonEmptyRackOffersOneTapUndo() {
+        database = Room.inMemoryDatabaseBuilder(context, WallCrawlDatabase::class.java).build()
+        repository = OfflineUserProfileRepository(database.userProfileDao())
+        runBlocking {
+            repository.saveProfile(
+                UserProfile(
+                    preferredUnit = WeightUnit.KG,
+                    availableEquipment = listOf(StandardEquipment.DUMBBELL),
+                    dumbbellRack = DumbbellRack(WeightUnit.KG, listOf(5.0, 10.0))
+                )
+            )
+        }
+        localized = context
+        val vm = ProfileViewModel(repository)
+        compose.setContent {
+            WallCrawlTheme { ProfileScreen(vm, onOpenCredits = {}) }
+        }
+        click(R.string.guided_equipment)
+        click(R.string.rack_edit)
+        click(R.string.rack_clear)
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(text(R.string.rack_cleared)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(text(R.string.rack_cleared)).assertIsDisplayed()
+        compose.onNodeWithText(text(R.string.rack_undo)).performClick()
+        compose.waitUntil(5_000) { vm.dumbbellRackEditor.value.weights == listOf(5.0, 10.0) }
+        reveal(hasContentDescription(text(R.string.rack_remove_weight, "5", "kg"))).assertIsDisplayed()
+        reveal(hasContentDescription(text(R.string.rack_remove_weight, "10", "kg"))).assertIsDisplayed()
+    }
+
     private fun exerciseEditor(locale: Locale, input: String, fontScale: Float) {
         database = Room.inMemoryDatabaseBuilder(context, WallCrawlDatabase::class.java).build()
         repository = OfflineUserProfileRepository(database.userProfileDao())

@@ -148,6 +148,13 @@ class ExercisesViewModel(
         savedState["customOnly"] = enabled
     }
 
+    fun clearSearchAndFilters() {
+        savedState["query"] = ""
+        savedState["muscle"] = null
+        savedState["equipment"] = null
+        savedState["customOnly"] = false
+    }
+
     fun openExerciseDetail(exercise: Exercise) {
         deleteErrorFlow.value = null
         savedState["exerciseId"] = exercise.id

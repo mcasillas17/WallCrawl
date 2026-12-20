@@ -28,4 +28,7 @@
     <string name="guided_original_restriction">Originally stored: %1$s</string>
     <string name="guided_no_marked_limits">Conditions, movement limits and exercise exclusions</string>
     <string name="guided_saved_restrictions">Recorded restrictions</string>
+    <string name="guided_exercises_empty_hint">Try a different search term or clear your filters to browse all exercises.</string>
+    <string name="guided_clear_search_and_filters">Clear search and filters</string>
+    <string name="guided_danger_zone">Danger zone</string>
 </resources>

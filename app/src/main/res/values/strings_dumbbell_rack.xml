@@ -15,4 +15,6 @@
     <string name="rack_conflict">The saved rack changed. Cancel and reopen the editor before saving.</string>
     <string name="rack_save_error">Could not save the rack. Try Save again.</string>
     <string name="rack_summary">%1$s weights · %2$s–%3$s %4$s</string>
+    <string name="rack_cleared">Dumbbell rack cleared</string>
+    <string name="rack_undo">Undo</string>
 </resources>

@@ -181,7 +181,44 @@ private fun ExerciseList(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        if (state.exercises.isEmpty()) item { Text(stringResource(R.string.exercises_empty)) }
+        if (state.exercises.isEmpty()) item {
+            val hasActiveFiltersOrQuery = state.query.isNotEmpty() || activeFilters.isNotEmpty()
+            WallCrawlCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(R.string.exercises_empty),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.guided_exercises_empty_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (hasActiveFiltersOrQuery) {
+                    Spacer(Modifier.height(12.dp))
+                    WallCrawlOutlinedButton(
+                        text = stringResource(R.string.guided_clear_search_and_filters),
+                        onClick = viewModel::clearSearchAndFilters,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
         items(state.exercises, key = Exercise::id) { exercise ->
             ListItem(
                 modifier = Modifier.clickable(role = Role.Button) { viewModel.openExerciseDetail(exercise) },
@@ -220,9 +257,19 @@ private fun ExerciseList(
     if (filtersOpen) {
         ModalBottomSheet(onDismissRequest = { filtersOpen = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.guided_filters), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        stringResource(R.string.guided_filters),
+                        Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge
+                    )
                     TextButton(enabled = activeFilters.isNotEmpty(), onClick = {
                         viewModel.setCustomOnly(false)
                         viewModel.selectMuscle(null)
@@ -243,9 +290,10 @@ private fun ExerciseList(
                     FilterOptions(stringResource(R.string.guided_equipment), vocabulary.equipmentByLabel(state.availableEquipment),
                         state.selectedEquipment, vocabulary::equipment, viewModel::selectEquipment)
                 }
-                Button(onClick = { filtersOpen = false }, modifier = Modifier.fillMaxWidth()) {
-                    Text(stringResource(R.string.guided_show_results))
-                }
+                WallCrawlPrimaryButton(
+                    text = stringResource(R.string.guided_show_results),
+                    onClick = { filtersOpen = false }
+                )
             }
         }
     }
@@ -292,10 +340,30 @@ internal fun ExerciseDetailSheet(
     }
 
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(vocabulary.exerciseName(exercise), style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.semantics { heading() })
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    vocabulary.exerciseName(exercise),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f).semantics { heading() }
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_close)
+                    )
+                }
+            }
             if (exercise.isCustom) {
                 WallCrawlCard {
                     Text(
@@ -349,14 +417,12 @@ internal fun ExerciseDetailSheet(
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
-                WallCrawlOutlinedButton(
-                    text = stringResource(R.string.exercise_detail_close),
-                    onClick = onDismiss,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                WallCrawlPrimaryButton(stringResource(R.string.exercise_detail_close), onClick = onDismiss)
             }
+            WallCrawlOutlinedButton(
+                text = stringResource(R.string.exercise_detail_close),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }

@@ -2,25 +2,34 @@ package wallcrawl.elopenmike.com.feature.backup
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.semantics.Role
@@ -35,10 +44,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -52,7 +63,6 @@ import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 
 const val LOCAL_DATA_EXPORT_TEST_TAG = "local_data_export"
 const val LOCAL_DATA_CSV_EXPORT_TEST_TAG = "local_data_csv_export"
@@ -91,23 +101,55 @@ fun LocalDataSection(
         Spacer(modifier = Modifier.height(16.dp))
         RestoreControl(viewModel = viewModel, state = state)
 
+        Spacer(modifier = Modifier.height(20.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = stringResource(R.string.guided_danger_zone),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 0.8.sp,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { heading() }
+        )
+        Spacer(modifier = Modifier.height(4.dp))
         BodyText(stringResource(R.string.local_data_delete_hint))
-        Spacer(modifier = Modifier.height(8.dp))
-        WallCrawlOutlinedButton(
-            text = stringResource(
-                if (state.operation == LocalDataOperation.DELETING) {
-                    R.string.local_data_delete_progress
-                } else {
-                    R.string.local_data_delete
-                }
-            ),
+        Spacer(modifier = Modifier.height(10.dp))
+        val deleteEnabled = !state.isBusy
+        val deleteTint = if (deleteEnabled) {
+            MaterialTheme.colorScheme.error
+        } else {
+            MaterialTheme.colorScheme.error.copy(alpha = 0.38f)
+        }
+        OutlinedButton(
             onClick = viewModel::requestDeleteConfirmation,
-            enabled = !state.isBusy,
+            enabled = deleteEnabled,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, deleteTint),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface,
+                contentColor = MaterialTheme.colorScheme.error,
+                disabledContentColor = MaterialTheme.colorScheme.error.copy(alpha = 0.38f)
+            ),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 52.dp)
                 .testTag(LOCAL_DATA_DELETE_TEST_TAG)
-        )
+        ) {
+            Text(
+                text = stringResource(
+                    if (state.operation == LocalDataOperation.DELETING) {
+                        R.string.local_data_delete_progress
+                    } else {
+                        R.string.local_data_delete
+                    }
+                ),
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = deleteTint
+            )
+        }
 
         LocalDataMessageText(state)
     }
@@ -290,36 +332,110 @@ private fun CsvExportControl(viewModel: LocalDataViewModel, state: LocalDataUiSt
     Spacer(modifier = Modifier.height(2.dp))
     BodyText(stringResource(R.string.local_data_csv_hint))
     Spacer(modifier = Modifier.height(8.dp))
-    WallCrawlOutlinedButton(
-        text = stringResource(
-            if (state.operation == LocalDataOperation.EXPORTING_CSV) {
-                R.string.local_data_csv_export_progress
-            } else {
-                R.string.local_data_csv_export
+    val exportLabel = stringResource(
+        if (state.operation == LocalDataOperation.EXPORTING_CSV) {
+            R.string.local_data_csv_export_progress
+        } else {
+            R.string.local_data_csv_export
+        }
+    )
+    val shareLabel = stringResource(R.string.local_data_csv_share)
+    val onExportCsv = { createCsvDocument.launch(viewModel.suggestedCsvFileName()) }
+    val onShareCsv = {
+        viewModel.prepareShareWorkoutsCsv(
+            context = context,
+            chooserTitle = chooserTitle,
+            exerciseNameResolver = vocabulary::exerciseName
+        ) { intent -> context.startActivity(intent) }
+    }
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        if (maxWidth >= 280.dp && fontScale < 1.5f) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Max),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CsvActionButton(
+                    text = exportLabel,
+                    onClick = onExportCsv,
+                    enabled = !state.isBusy,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .testTag(LOCAL_DATA_CSV_EXPORT_TEST_TAG)
+                )
+                CsvActionButton(
+                    text = shareLabel,
+                    onClick = onShareCsv,
+                    enabled = !state.isBusy,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .testTag(LOCAL_DATA_CSV_SHARE_TEST_TAG)
+                )
             }
-        ),
-        onClick = { createCsvDocument.launch(viewModel.suggestedCsvFileName()) },
-        enabled = !state.isBusy,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(LOCAL_DATA_CSV_EXPORT_TEST_TAG)
-    )
-    Spacer(modifier = Modifier.height(8.dp))
-    WallCrawlOutlinedButton(
-        text = stringResource(R.string.local_data_csv_share),
-        onClick = {
-            viewModel.prepareShareWorkoutsCsv(
-                context = context,
-                chooserTitle = chooserTitle,
-                exerciseNameResolver = vocabulary::exerciseName
-            ) { intent -> context.startActivity(intent) }
-        },
-        enabled = !state.isBusy,
-        modifier = Modifier
-            .fillMaxWidth()
-            .testTag(LOCAL_DATA_CSV_SHARE_TEST_TAG)
-    )
+        } else {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                WallCrawlOutlinedButton(
+                    text = exportLabel,
+                    onClick = onExportCsv,
+                    enabled = !state.isBusy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(LOCAL_DATA_CSV_EXPORT_TEST_TAG)
+                )
+                WallCrawlOutlinedButton(
+                    text = shareLabel,
+                    onClick = onShareCsv,
+                    enabled = !state.isBusy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag(LOCAL_DATA_CSV_SHARE_TEST_TAG)
+                )
+            }
+        }
+    }
     BusyIndicator(visible = state.operation == LocalDataOperation.EXPORTING_CSV)
+}
+
+@Composable
+private fun CsvActionButton(
+    text: String,
+    onClick: () -> Unit,
+    enabled: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val labelColor = if (enabled) {
+        MaterialTheme.colorScheme.onSurface
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+    }
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
+        ),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        modifier = modifier.heightIn(min = 52.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            color = labelColor
+        )
+    }
 }
 
 @Composable
@@ -510,7 +626,7 @@ private fun BusyIndicator(visible: Boolean) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         CircularProgressIndicator(
-            color = CrimsonRedPrimary,
+            color = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.size(8.dp))
@@ -557,7 +673,8 @@ private fun SectionHeading(text: String) {
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = 0.8.sp,
-        color = CrimsonRedPrimary
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.semantics { heading() }
     )
 }
 

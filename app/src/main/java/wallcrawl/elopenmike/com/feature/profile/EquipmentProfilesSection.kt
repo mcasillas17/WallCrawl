@@ -12,31 +12,34 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,14 +48,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import java.text.NumberFormat
 import wallcrawl.elopenmike.com.R
@@ -61,9 +61,9 @@ import wallcrawl.elopenmike.com.core.model.EquipmentProfilePreset
 import wallcrawl.elopenmike.com.core.model.StandardEquipment
 import wallcrawl.elopenmike.com.core.model.UserProfile
 import wallcrawl.elopenmike.com.core.model.WeightUnit
-import wallcrawl.elopenmike.com.core.model.WorkoutTemplate
 import wallcrawl.elopenmike.com.core.ui.components.BandSetupControls
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
+import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.labelRes
@@ -79,7 +79,8 @@ internal data class EquipmentProfileEditorState(
     val activateOnSave: Boolean = true,
     val saving: Boolean = false,
     val error: Int? = null,
-    val rackError: Int? = null
+    val rackError: Int? = null,
+    val pendingRackClearUndo: DumbbellRackClearUndo? = null
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -174,7 +175,10 @@ internal fun EquipmentProfilesSection(
                         Text(stringResource(R.string.equipment_profiles_edit))
                     }
                     TextButton(onClick = { pendingDelete = saved }) {
-                        Text(stringResource(R.string.equipment_profiles_delete))
+                        Text(
+                            stringResource(R.string.equipment_profiles_delete),
+                            color = MaterialTheme.colorScheme.error
+                        )
                     }
                 }
             }
@@ -226,19 +230,37 @@ internal fun EquipmentProfilesSection(
     pendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text(stringResource(R.string.equipment_profiles_delete_confirm_title, target.name)) },
-            text = { Text(stringResource(R.string.equipment_profiles_delete_confirm_body)) },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = {
+                Text(
+                    stringResource(R.string.equipment_profiles_delete_confirm_title, target.name),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            },
+            text = {
+                Text(
+                    stringResource(R.string.equipment_profiles_delete_confirm_body),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteEquipmentProfile(target.id)
                     pendingDelete = null
                 }) {
-                    Text(stringResource(R.string.equipment_profiles_delete))
+                    Text(
+                        stringResource(R.string.equipment_profiles_delete),
+                        color = MaterialTheme.colorScheme.error,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingDelete = null }) {
-                    Text(stringResource(R.string.rack_cancel))
+                    Text(
+                        stringResource(R.string.rack_cancel),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         )
@@ -255,6 +277,8 @@ internal fun EquipmentProfilesSection(
             onRackAdd = viewModel::addEquipmentProfileRackWeight,
             onRackRemove = viewModel::removeEquipmentProfileRackWeight,
             onRackClear = viewModel::clearEquipmentProfileRack,
+            onRackUndoClear = viewModel::undoClearEquipmentProfileRack,
+            onConsumeRackUndo = viewModel::consumeEquipmentProfileRackClearUndo,
             onSave = viewModel::saveEquipmentProfile,
             onDismiss = viewModel::cancelEquipmentProfileEditing
         )
@@ -273,19 +297,43 @@ private fun EquipmentProfileEditorSheet(
     onRackAdd: () -> Unit,
     onRackRemove: (Double) -> Unit,
     onRackClear: () -> Unit,
+    onRackUndoClear: () -> Unit,
+    onConsumeRackUndo: (Long) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val vocabulary = LocalExerciseVocabulary.current
-    val locale = LocalConfiguration.current.locales[0]
-    val number = remember(locale) { NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 2 } }
     val titleRes = if (state.editingId == null) R.string.equipment_profiles_new_title
         else R.string.equipment_profiles_edit_title
+    val saving by rememberUpdatedState(state.saving)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { target -> target != SheetValue.Hidden || !saving }
+    )
+    val snackbarHostState = remember { SnackbarHostState() }
+    val rackClearedMessage = stringResource(R.string.rack_cleared)
+    val rackUndoLabel = stringResource(R.string.rack_undo)
+    val rackUndo = state.pendingRackClearUndo
+    LaunchedEffect(rackUndo?.eventId) {
+        val undo = rackUndo ?: return@LaunchedEffect
+        try {
+            val result = snackbarHostState.showSnackbar(
+                message = rackClearedMessage,
+                actionLabel = rackUndoLabel,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                onRackUndoClear()
+            }
+        } finally {
+            onConsumeRackUndo(undo.eventId)
+        }
+    }
 
     ModalBottomSheet(
-        onDismissRequest = { if (!state.saving) onDismiss() },
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        sheetGesturesEnabled = false
+        onDismissRequest = { if (!saving) onDismiss() },
+        sheetState = sheetState,
+        sheetGesturesEnabled = true
     ) {
         val pane = stringResource(titleRes)
         Column(
@@ -350,81 +398,18 @@ private fun EquipmentProfileEditorSheet(
                             style = MaterialTheme.typography.titleMedium,
                             modifier = Modifier.semantics { heading() }
                         )
-                        Text(
-                            text = stringResource(R.string.rack_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        DumbbellRackFields(
+                            unit = state.dumbbellRackUnit,
+                            weights = state.dumbbellRackWeights,
+                            input = state.dumbbellRackInput,
+                            saving = state.saving,
+                            error = state.rackError,
+                            onUnitChange = onRackUnitChange,
+                            onInputChange = onRackInputChange,
+                            onAdd = onRackAdd,
+                            onRemove = onRackRemove,
+                            onClear = onRackClear
                         )
-                        if (state.dumbbellRackWeights.isEmpty()) {
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                WeightUnit.entries.forEach { unit ->
-                                    FilterChip(
-                                        selected = state.dumbbellRackUnit == unit,
-                                        enabled = !state.saving,
-                                        onClick = { onRackUnitChange(unit) },
-                                        label = { Text(unit.symbol) },
-                                        modifier = Modifier.heightIn(min = 48.dp)
-                                    )
-                                }
-                            }
-                        } else {
-                            Text(stringResource(R.string.rack_unit, state.dumbbellRackUnit.symbol))
-                        }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            state.dumbbellRackWeights.forEach { weight ->
-                                val remove = stringResource(
-                                    R.string.rack_remove_weight,
-                                    number.format(weight),
-                                    state.dumbbellRackUnit.symbol
-                                )
-                                InputChip(
-                                    selected = false,
-                                    enabled = !state.saving,
-                                    onClick = { onRackRemove(weight) },
-                                    label = { Text("${number.format(weight)} ${state.dumbbellRackUnit.symbol}") },
-                                    trailingIcon = { Icon(Icons.Filled.Close, contentDescription = null) },
-                                    modifier = Modifier.heightIn(min = 48.dp).semantics { contentDescription = remove }
-                                )
-                            }
-                        }
-                        OutlinedTextField(
-                            value = state.dumbbellRackInput,
-                            onValueChange = onRackInputChange,
-                            enabled = !state.saving,
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Decimal,
-                                imeAction = ImeAction.Done
-                            ),
-                            keyboardActions = KeyboardActions(onDone = { onRackAdd() }),
-                            label = { Text(stringResource(R.string.rack_weight_label, state.dumbbellRackUnit.symbol)) }
-                        )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton(enabled = !state.saving, onClick = onRackAdd) {
-                                Text(stringResource(R.string.rack_add))
-                            }
-                            if (state.dumbbellRackWeights.isNotEmpty()) {
-                                TextButton(enabled = !state.saving, onClick = onRackClear) {
-                                    Text(stringResource(R.string.rack_clear))
-                                }
-                            }
-                        }
-                        state.rackError?.let { errorRes ->
-                            val message = if (errorRes == R.string.rack_invalid) {
-                                stringResource(
-                                    errorRes,
-                                    number.format(WorkoutTemplate.maxLoad(state.dumbbellRackUnit)),
-                                    state.dumbbellRackUnit.symbol
-                                )
-                            } else {
-                                stringResource(errorRes)
-                            }
-                            Text(
-                                text = message,
-                                color = MaterialTheme.colorScheme.error,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                            )
-                        }
                     }
                 }
 
@@ -437,24 +422,24 @@ private fun EquipmentProfileEditorSheet(
                 }
             }
 
+            SnackbarHost(hostState = snackbarHostState)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(enabled = !state.saving, onClick = onDismiss) {
                     Text(stringResource(R.string.rack_cancel))
                 }
-                Button(
+                WallCrawlPrimaryButton(
+                    text = stringResource(R.string.rack_save),
                     enabled = !state.saving,
                     onClick = onSave,
                     modifier = Modifier.weight(1f)
-                ) {
-                    Text(stringResource(R.string.rack_save))
-                }
+                )
             }
         }
     }

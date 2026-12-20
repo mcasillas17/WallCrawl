@@ -180,6 +180,8 @@ class LocalDataControlsTest {
 
         listOf(
             LOCAL_DATA_EXPORT_TEST_TAG,
+            LOCAL_DATA_CSV_EXPORT_TEST_TAG,
+            LOCAL_DATA_CSV_SHARE_TEST_TAG,
             LOCAL_DATA_RESTORE_TEST_TAG,
             LOCAL_DATA_DELETE_TEST_TAG
         ).forEach { tag ->
@@ -188,6 +190,9 @@ class LocalDataControlsTest {
                 .assertIsDisplayed()
                 .assertHasClickAction()
         }
+        composeRule.onNodeWithText(text(R.string.guided_danger_zone))
+            .performScrollTo()
+            .assertIsDisplayed()
     }
 
     @Test

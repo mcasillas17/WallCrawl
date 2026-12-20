@@ -92,6 +92,30 @@ fun ProfileScreen(
         }
     }
     BackHandler(enabled = group != null || saving, onBack = back)
+    val snackbarHostState = remember { SnackbarHostState() }
+    val rackClearedMessage = stringResource(R.string.rack_cleared)
+    val rackUndoLabel = stringResource(R.string.rack_undo)
+    val rackClearUndo = rackEditor.pendingClearUndo
+    LaunchedEffect(rackClearUndo?.eventId) {
+        val undo = rackClearUndo ?: return@LaunchedEffect
+        try {
+            val result = snackbarHostState.showSnackbar(
+                message = rackClearedMessage,
+                actionLabel = rackUndoLabel,
+                duration = SnackbarDuration.Short
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                viewModel.undoClearDumbbellRack()
+            }
+        } finally {
+            viewModel.consumeDumbbellRackClearUndo(undo.eventId)
+        }
+    }
+    LaunchedEffect(rackEditor.weights == null, group) {
+        if (rackEditor.weights == null || group != SettingsGroup.EQUIPMENT) {
+            snackbarHostState.currentSnackbarData?.dismiss()
+        }
+    }
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -102,71 +126,104 @@ fun ProfileScreen(
                 style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         }
         val overviewScroll = rememberLazyListState()
-        when (val current = state) {
-            ProfileUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            is ProfileUiState.Error -> Text(stringResource(current.messageRes), Modifier.padding(16.dp),
-                color = MaterialTheme.colorScheme.error)
-            is ProfileUiState.Success -> {
-                val selected = group
-                if (selected == null) {
-                    val unknownReports = current.profile.reportedConditions.any { it !in ReportedCondition.ids }
-                    LazyColumn(modifier = Modifier.testTag("profile-settings-list"), state = overviewScroll, contentPadding = PaddingValues(vertical = 4.dp)) {
-                        if (current.profile.unresolvedTrainingConstraintsRaw != null || unknownReports ||
-                            !conditions.pending.isNullOrEmpty() || conditions.pendingFailed) item {
-                            Column(Modifier.padding(horizontal = 16.dp)) {
-                                if (current.profile.unresolvedTrainingConstraintsRaw != null) Text(stringResource(R.string.guided_train_unreadable_restrictions))
-                                if (unknownReports) Text(stringResource(R.string.guided_review_legacy))
-                                if (!conditions.pending.isNullOrEmpty()) Text(stringResource(R.string.condition_pending_title))
-                                if (conditions.pendingFailed) Text(stringResource(R.string.condition_pending_read_error))
-                                TextButton(onClick = { group = SettingsGroup.MOVEMENT }) {
-                                    Text(stringResource(R.string.guided_review_restrictions))
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            when (val current = state) {
+                ProfileUiState.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                is ProfileUiState.Error -> Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    WallCrawlCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        borderColor = MaterialTheme.colorScheme.error
+                    ) {
+                        Text(
+                            text = stringResource(current.messageRes),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        WallCrawlOutlinedButton(
+                            text = stringResource(R.string.action_try_again),
+                            onClick = viewModel::retry,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+                is ProfileUiState.Success -> {
+                    val selected = group
+                    if (selected == null) {
+                        val unknownReports = current.profile.reportedConditions.any { it !in ReportedCondition.ids }
+                        LazyColumn(modifier = Modifier.testTag("profile-settings-list"), state = overviewScroll, contentPadding = PaddingValues(vertical = 4.dp)) {
+                            if (current.profile.unresolvedTrainingConstraintsRaw != null || unknownReports ||
+                                !conditions.pending.isNullOrEmpty() || conditions.pendingFailed) item {
+                                Column(Modifier.padding(horizontal = 16.dp)) {
+                                    if (current.profile.unresolvedTrainingConstraintsRaw != null) Text(stringResource(R.string.guided_train_unreadable_restrictions))
+                                    if (unknownReports) Text(stringResource(R.string.guided_review_legacy))
+                                    if (!conditions.pending.isNullOrEmpty()) Text(stringResource(R.string.condition_pending_title))
+                                    if (conditions.pendingFailed) Text(stringResource(R.string.condition_pending_read_error))
+                                    TextButton(onClick = { group = SettingsGroup.MOVEMENT }) {
+                                        Text(stringResource(R.string.guided_review_restrictions))
+                                    }
                                 }
                             }
-                        }
-                        if (!current.profile.personalizationCompleted) item(key = "personalize") {
-                            ListItem(
-                                modifier = Modifier.clickable(role = Role.Button, onClick = dropUnlessResumed(block = onPersonalize)),
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
-                                headlineContent = { Text(stringResource(R.string.personalize_profile_row)) },
-                                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
-                            )
-                            HorizontalDivider()
-                        }
-                        items(SettingsGroup.entries) { entry ->
-                            ListItem(
-                                modifier = Modifier.clickable(role = Role.Button, onClick = dropUnlessResumed {
-                                    if (entry == SettingsGroup.CREDITS) onOpenCredits() else group = entry
-                                }),
-                                colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
-                                headlineContent = { Text(stringResource(entry.title)) },
-                                supportingContent = {
-                                    Text(
-                                        groupSummary(
-                                            group = entry,
-                                            profile = current.profile,
-                                            healthConnectSummary = healthConnectSummary,
-                                            reminderSchedule = reminderSchedule
+                            if (!current.profile.personalizationCompleted) item(key = "personalize") {
+                                ListItem(
+                                    modifier = Modifier.clickable(role = Role.Button, onClick = dropUnlessResumed(block = onPersonalize)),
+                                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                                    headlineContent = { Text(stringResource(R.string.personalize_profile_row)) },
+                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                                )
+                                HorizontalDivider()
+                            }
+                            items(SettingsGroup.entries) { entry ->
+                                ListItem(
+                                    modifier = Modifier.clickable(role = Role.Button, onClick = dropUnlessResumed {
+                                        if (entry == SettingsGroup.CREDITS) onOpenCredits() else group = entry
+                                    }),
+                                    colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
+                                    headlineContent = { Text(stringResource(entry.title)) },
+                                    supportingContent = {
+                                        Text(
+                                            groupSummary(
+                                                group = entry,
+                                                profile = current.profile,
+                                                healthConnectSummary = healthConnectSummary,
+                                                reminderSchedule = reminderSchedule
+                                            )
                                         )
-                                    )
-                                },
-                                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
-                            )
-                            HorizontalDivider()
+                                    },
+                                    trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
+                                )
+                                HorizontalDivider()
+                            }
                         }
+                    } else key(selected) {
+                        SettingsDetail(
+                            group = selected,
+                            state = current,
+                            conditions = conditions,
+                            viewModel = viewModel,
+                            healthConnectSection = healthConnectSection,
+                            remindersSection = remindersSection,
+                            localDataSection = localDataSection,
+                            timerPreferencesRepository = timerPreferencesRepository
+                        )
                     }
-                } else key(selected) {
-                    SettingsDetail(
-                        group = selected,
-                        state = current,
-                        conditions = conditions,
-                        viewModel = viewModel,
-                        healthConnectSection = healthConnectSection,
-                        remindersSection = remindersSection,
-                        localDataSection = localDataSection,
-                        timerPreferencesRepository = timerPreferencesRepository
-                    )
                 }
             }
+        }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier.fillMaxWidth()
+        ) { data ->
+            Snackbar(
+                snackbarData = data,
+                modifier = Modifier.navigationBarsPadding()
+            )
         }
     }
 }

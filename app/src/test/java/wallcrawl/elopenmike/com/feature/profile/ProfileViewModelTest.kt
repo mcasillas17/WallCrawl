@@ -227,6 +227,62 @@ class ProfileViewModelTest {
     }
 
     @Test
+    fun retryRecoversFromATransientProfileLoadFailure() = runTest {
+        val underlying = repositoryWith(profile())
+        var shouldFail = true
+        val repository = object : UserProfileRepository by underlying {
+            override fun getUserProfile() = kotlinx.coroutines.flow.flow {
+                if (shouldFail) throw IllegalStateException("Storage offline")
+                underlying.getUserProfile().collect { emit(it) }
+            }
+        }
+        val vm = ProfileViewModel(repository)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+        assertThat(vm.uiState.value).isInstanceOf(ProfileUiState.Error::class.java)
+
+        shouldFail = false
+        vm.retry()
+        advanceUntilIdle()
+        assertThat(vm.uiState.value).isInstanceOf(ProfileUiState.Success::class.java)
+    }
+
+    @Test
+    fun clearingNonEmptyDumbbellRackCanBeUndoneBeforeSaving() = runTest {
+        val original = wallcrawl.elopenmike.com.core.model.DumbbellRack(
+            wallcrawl.elopenmike.com.core.model.WeightUnit.LBS,
+            listOf(10.0, 20.0)
+        )
+        val repository = repositoryWith(profile().copy(dumbbellRack = original))
+        val vm = ProfileViewModel(repository)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        advanceUntilIdle()
+
+        vm.startDumbbellRackEditing()
+        vm.updateDumbbellRackInput("25")
+        vm.clearDumbbellRack()
+        val cleared = vm.dumbbellRackEditor.value
+        assertThat(cleared.weights).isEmpty()
+        assertThat(cleared.input).isEmpty()
+        assertThat(cleared.pendingClearUndo).isNotNull()
+
+        vm.undoClearDumbbellRack()
+        val restored = vm.dumbbellRackEditor.value
+        assertThat(restored.unit).isEqualTo(wallcrawl.elopenmike.com.core.model.WeightUnit.LBS)
+        assertThat(restored.weights).containsExactly(10.0, 20.0).inOrder()
+        assertThat(restored.input).isEqualTo("25")
+        assertThat(restored.pendingClearUndo).isNull()
+
+        // Clearing an already-empty rack does not emit a no-op undo event.
+        vm.clearDumbbellRack()
+        val firstUndoId = vm.dumbbellRackEditor.value.pendingClearUndo!!.eventId
+        vm.consumeDumbbellRackClearUndo(firstUndoId)
+        assertThat(vm.dumbbellRackEditor.value.pendingClearUndo).isNull()
+        vm.clearDumbbellRack()
+        assertThat(vm.dumbbellRackEditor.value.pendingClearUndo).isNull()
+    }
+
+    @Test
     fun rackUnitCanChangeOnlyWhileDraftIsEmpty() = runTest {
         val repository = repositoryWith(profile().copy(preferredUnit = wallcrawl.elopenmike.com.core.model.WeightUnit.KG))
         val vm = ProfileViewModel(repository)

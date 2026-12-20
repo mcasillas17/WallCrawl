@@ -120,4 +120,33 @@ class ProfileEquipmentProfilesViewModelTest {
         viewModel.saveEquipmentProfile()
         assertThat(viewModel.equipmentProfileEditor.value.rackError).isEqualTo(R.string.rack_pending)
     }
+
+    @Test
+    fun clearingEquipmentProfileRackCanBeUndone() = runTest {
+        val repository = OfflineUserProfileRepository(FakeUserProfileDao())
+        repository.saveProfile(
+            UserProfile(
+                onboardingCompleted = true,
+                preferredUnit = WeightUnit.LBS,
+                availableEquipment = listOf(StandardEquipment.DUMBBELL)
+            )
+        )
+        val viewModel = ProfileViewModel(repository)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.startNewEquipmentProfile()
+        viewModel.updateEquipmentProfileRackInput("15")
+        viewModel.addEquipmentProfileRackWeight()
+        viewModel.updateEquipmentProfileRackInput("30")
+        viewModel.addEquipmentProfileRackWeight()
+        viewModel.clearEquipmentProfileRack()
+
+        assertThat(viewModel.equipmentProfileEditor.value.dumbbellRackWeights).isEmpty()
+        assertThat(viewModel.equipmentProfileEditor.value.pendingRackClearUndo).isNotNull()
+
+        viewModel.undoClearEquipmentProfileRack()
+        assertThat(viewModel.equipmentProfileEditor.value.dumbbellRackWeights).containsExactly(15.0, 30.0).inOrder()
+        assertThat(viewModel.equipmentProfileEditor.value.pendingRackClearUndo).isNull()
+    }
 }
