@@ -15,7 +15,7 @@ The self-check uses an artificial hollow square and alpha noise, never a substit
 
 Sharp 0.35.5, Potrace 2.1.8 and SVGO 4.1.0 are pinned in package.json/package-lock.json. Sharp's native library versions and Node version are also recorded because cross-platform output is not assumed byte-identical. Installed API references: [Sharp output](https://sharp.pixelplumbing.com/api-output/), [Sharp channels](https://sharp.pixelplumbing.com/api-channel/), [Potrace](https://github.com/tooolbox/node-potrace), [SVGO Node API](https://svgo.dev/docs/usage/).
 
-`npm audit` currently reports GHSA-x565-32qp-m3vf through Potrace→Jimp→@jimp/custom→@jimp/core→phin. The advisory concerns sensitive HTTP headers across redirects; the tracer passes only a raw bitmap into this dependency and does not call its URL/encoded input route. The vulnerable dependency remains installed. No package is published, and an incompatible downgrade suggested by npm is not applied.
+package.json `overrides` pin two patched transitive dependencies whose parents still declare vulnerable ranges: phin 3.7.1 (GHSA-x565-32qp-m3vf, through Potrace→Jimp→@jimp/core, which asks for `^2.9.1`) and css-what 8.1.0 (through SVGO and css-select, which ask for `^7.0.0`). The tracer passes only a raw bitmap to Jimp and never uses its URL route, and the self-test SVG digest is unchanged by both overrides. Remove an override once its parent's range includes the patched version.
 
 ## Retained ledger and additive packaging
 
