@@ -41,4 +41,25 @@ class ExerciseFiltersTest {
         compose.onNodeWithText(exercises.last().name).assertDoesNotExist()
         compose.onNode(hasSetTextAction()).assertTextContains("Incline")
     }
+
+    @Test fun emptyStateActionClearsSearchAndFiltersAndDetailHeaderCloses() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val exercises = InMemoryExerciseCatalog.SAMPLE_EXERCISES.take(2)
+        val vm = ExercisesViewModel(InMemoryExerciseCatalog(exercises))
+        val visuals = object : ExerciseVisualProvider {
+            override fun framesFor(exerciseId: String): List<ExerciseVisual> = emptyList()
+        }
+        compose.setContent { WallCrawlTheme { ExercisesScreen(vm, visuals) } }
+        compose.waitUntil { compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasSetTextAction()).performTextInput("NoMatchingExercise")
+        compose.onNodeWithText(context.getString(R.string.exercises_empty)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.guided_exercises_empty_hint)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.guided_clear_search_and_filters)).performClick()
+        compose.onNodeWithText(exercises.first().name).assertIsDisplayed()
+        compose.onNodeWithText(exercises.last().name).assertIsDisplayed()
+
+        compose.onNodeWithText(exercises.first().name).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.action_close)).assertIsDisplayed().performClick()
+        compose.onNodeWithText(context.getString(R.string.exercise_detail_close)).assertDoesNotExist()
+    }
 }

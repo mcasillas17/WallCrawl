@@ -28,4 +28,7 @@
     <string name="guided_original_restriction">Valor guardado originalmente: %1$s</string>
     <string name="guided_no_marked_limits">Afecciones, limitaciones de movimiento y ejercicios excluidos</string>
     <string name="guided_saved_restrictions">Restricciones registradas</string>
+    <string name="guided_exercises_empty_hint">Prueba con otro término de búsqueda o borra los filtros para ver todos los ejercicios.</string>
+    <string name="guided_clear_search_and_filters">Borrar búsqueda y filtros</string>
+    <string name="guided_danger_zone">Zona de peligro</string>
 </resources>

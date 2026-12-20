@@ -250,6 +250,27 @@ class WorkoutTemplatesViewModelTest {
     }
 
     @Test
+    fun clearStatusMessageOnlyClearsMatchingConfirmationWithoutClearingErrors() = runTest {
+        val saved = template(unit = WeightUnit.KG, load = 100.0)
+        val viewModel = viewModel(saved)
+        backgroundScope.launch { viewModel.uiState.collect {} }
+        viewModel.uiState.first { it.templates.isNotEmpty() }
+
+        viewModel.duplicateTemplate(saved, "Legs (Copy)")
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.statusMessage).isEqualTo(TemplateStatusMessage.Duplicated)
+
+        // Mismatched expected message leaves the current one alone.
+        viewModel.clearStatusMessage(TemplateStatusMessage.Exported("Other"))
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.statusMessage).isEqualTo(TemplateStatusMessage.Duplicated)
+
+        viewModel.clearStatusMessage(TemplateStatusMessage.Duplicated)
+        advanceUntilIdle()
+        assertThat(viewModel.uiState.value.statusMessage).isNull()
+    }
+
+    @Test
     fun clearErrorRemovesAShownRefusal() = runTest {
         val viewModel = viewModel(template(unit = null, load = 100.0))
         backgroundScope.launch { viewModel.uiState.collect {} }

@@ -111,8 +111,6 @@ import wallcrawl.elopenmike.com.core.ui.components.MIN_TOUCH_TARGET
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.shortLabelRes
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedLight
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -213,13 +211,13 @@ fun TemplateEditorScreen(
                     ),
                     color = MaterialTheme.colorScheme.onSurface,
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).semantics { heading() }
                 )
             }
 
             if (state.isLoading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = CrimsonRedPrimary)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
                 return
             }
@@ -561,7 +559,7 @@ private fun WeightUnitSection(
         }
     }
     if (weightUnit == null) {
-        WallCrawlCard(borderColor = CrimsonRedPrimary) { content() }
+        WallCrawlCard(borderColor = MaterialTheme.colorScheme.primary) { content() }
     } else {
         Column { content() }
     }
@@ -609,7 +607,7 @@ private fun DiscardConfirmation(
 
 @Composable
 private fun EditorErrorCard(messageRes: Int) {
-    WallCrawlCard(borderColor = CrimsonRedPrimary) {
+    WallCrawlCard(borderColor = MaterialTheme.colorScheme.error) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Default.Warning, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(16.dp))
             Spacer(Modifier.size(8.dp))
@@ -655,7 +653,7 @@ private fun SelectedExerciseCard(
     val currentSets = LocaleFormatting.parseIntInput(draft.sets) ?: 0
     val canDecreaseSets = currentSets > ExercisePrescription.MIN_TARGET_SETS && !isSaving
     val canIncreaseSets = currentSets < ExercisePrescription.MAX_TARGET_SETS && !isSaving
-    WallCrawlCard(borderColor = if (supersetLabel != null) CrimsonRedPrimary else Color.Unspecified) {
+    WallCrawlCard(borderColor = if (supersetLabel != null) MaterialTheme.colorScheme.primary else Color.Unspecified) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Top
@@ -665,7 +663,7 @@ private fun SelectedExerciseCard(
                     R.string.editor_position,
                     LocaleFormatting.formatCount(index + 1, locale)
                 ),
-                color = CrimsonRedPrimary,
+                color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
                 fontSize = 15.sp,
                 modifier = Modifier.padding(end = 8.dp)
@@ -674,7 +672,7 @@ private fun SelectedExerciseCard(
                 if (supersetLabel != null) {
                     Text(
                         text = stringResource(R.string.superset_badge, supersetLabel.shortTag),
-                        color = CrimsonRedPrimary,
+                        color = MaterialTheme.colorScheme.primary,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp
                     )
@@ -848,7 +846,7 @@ private fun SelectedExerciseCard(
                 Icon(
                     imageVector = Icons.Default.Edit,
                     contentDescription = null,
-                    tint = if (canEdit) CrimsonRedLight else muted,
+                    tint = if (canEdit) MaterialTheme.colorScheme.primary else muted,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -884,7 +882,7 @@ private fun SelectedExerciseCard(
                 Icon(
                     imageVector = Icons.Default.Delete,
                     contentDescription = stringResource(R.string.action_remove),
-                    tint = if (isSaving) muted else CrimsonRedLight.copy(alpha = 0.8f),
+                    tint = if (isSaving) muted else MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -989,13 +987,14 @@ internal fun PrescriptionSheetContent(
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.sp,
-            color = CrimsonRedPrimary
+            color = MaterialTheme.colorScheme.primary
         )
         Text(
             text = exerciseName,
             fontSize = 20.sp,
             fontWeight = FontWeight.Black,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() }
         )
 
         (TemplateExerciseDraft.fieldsFor(draft.exerciseType) + DraftField.REST).forEach { field ->
@@ -1209,7 +1208,8 @@ private fun ExercisePickerSheet(
                         text = stringResource(R.string.picker_title),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Black,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() }
                     )
                 }
                 IconButton(onClick = viewModel::closePicker) {
@@ -1322,7 +1322,7 @@ private fun ExercisePickerSheet(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(CrimsonRedPrimary.copy(alpha = 0.15f)),
+                                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -1382,11 +1382,11 @@ private fun editorTextStyle() = LocalTextStyle.current.copy(color = Color.Unspec
 private fun editorFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = MaterialTheme.colorScheme.surface,
     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-    focusedBorderColor = CrimsonRedPrimary,
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
     unfocusedBorderColor = MaterialTheme.colorScheme.outline,
     focusedTextColor = MaterialTheme.colorScheme.onSurface,
     unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-    focusedLabelColor = CrimsonRedPrimary,
+    focusedLabelColor = MaterialTheme.colorScheme.primary,
     unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
     focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
     unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant

@@ -86,6 +86,33 @@ class ExercisesViewModelTest {
     }
 
     @Test
+    fun clearSearchAndFiltersResetsQueryMuscleAndEquipment() = runTest {
+        val catalog = InMemoryExerciseCatalog()
+        val exercise = InMemoryExerciseCatalog.SAMPLE_EXERCISES.first()
+        val viewModel = ExercisesViewModel(catalog)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        advanceUntilIdle()
+
+        viewModel.onQueryChanged("no-such-exercise")
+        viewModel.selectMuscle(exercise.primaryMuscles.first())
+        viewModel.selectEquipment(exercise.listedEquipment.first())
+        viewModel.setCustomOnly(true)
+        advanceUntilIdle()
+        val filtered = viewModel.uiState.value as ExercisesUiState.Success
+        assertThat(filtered.exercises).isEmpty()
+        assertThat(filtered.customOnly).isTrue()
+
+        viewModel.clearSearchAndFilters()
+        advanceUntilIdle()
+        val cleared = viewModel.uiState.value as ExercisesUiState.Success
+        assertThat(cleared.query).isEmpty()
+        assertThat(cleared.selectedMuscle).isNull()
+        assertThat(cleared.selectedEquipment).isNull()
+        assertThat(cleared.customOnly).isFalse()
+        assertThat(cleared.exercises).hasSize(InMemoryExerciseCatalog.SAMPLE_EXERCISES.size)
+    }
+
+    @Test
     fun uiState_catalogFailureBecomesVisibleError() = runTest {
         val viewModel = ExercisesViewModel(FailingExerciseCatalog())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {

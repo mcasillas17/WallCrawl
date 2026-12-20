@@ -15,4 +15,6 @@
     <string name="rack_conflict">La lista guardada ha cambiado. Cancela y vuelve a abrir el editor antes de guardar.</string>
     <string name="rack_save_error">No se pudo guardar. Pulsa Guardar para reintentarlo.</string>
     <string name="rack_summary">%1$s pesos · %2$s–%3$s %4$s</string>
+    <string name="rack_cleared">Lista de mancuernas vaciada</string>
+    <string name="rack_undo">Deshacer</string>
 </resources>

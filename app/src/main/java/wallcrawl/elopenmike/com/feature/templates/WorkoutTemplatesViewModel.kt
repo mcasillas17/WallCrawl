@@ -361,6 +361,12 @@ class WorkoutTemplatesViewModel(
         }
     }
 
+    fun clearStatusMessage(expected: TemplateStatusMessage? = null) {
+        if (expected == null || statusMessage.value == expected) {
+            statusMessage.value = null
+        }
+    }
+
     fun clearError() {
         errorMessage.value = null
         statusMessage.value = null

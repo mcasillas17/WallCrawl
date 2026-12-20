@@ -13,6 +13,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import wallcrawl.elopenmike.com.core.database.repository.UserProfileRepository
 import wallcrawl.elopenmike.com.core.model.ExperienceLevel
 import wallcrawl.elopenmike.com.core.model.FitnessGoal
@@ -32,6 +33,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -132,6 +135,8 @@ class ProfileViewModel(
         }
     }
 
+    private var nextRackUndoEventId = 0L
+
     private val rackEditor = MutableStateFlow(DumbbellRackEditorState())
     internal val dumbbellRackEditor: StateFlow<DumbbellRackEditorState> = rackEditor
 
@@ -198,7 +203,11 @@ class ProfileViewModel(
     fun updateEquipmentProfileRackUnit(unit: WeightUnit) {
         val state = equipmentProfileEditorFlow.value
         if (!state.saving && state.dumbbellRackWeights.isEmpty()) {
-            equipmentProfileEditorFlow.value = state.copy(dumbbellRackUnit = unit, rackError = null)
+            equipmentProfileEditorFlow.value = state.copy(
+                dumbbellRackUnit = unit,
+                rackError = null,
+                pendingRackClearUndo = null
+            )
         }
     }
 
@@ -227,7 +236,8 @@ class ProfileViewModel(
             equipmentProfileEditorFlow.value = state.copy(
                 dumbbellRackWeights = (weights + weight).sorted(),
                 dumbbellRackInput = "",
-                rackError = null
+                rackError = null,
+                pendingRackClearUndo = null
             )
         }
     }
@@ -237,7 +247,8 @@ class ProfileViewModel(
         if (!state.saving) {
             equipmentProfileEditorFlow.value = state.copy(
                 dumbbellRackWeights = state.dumbbellRackWeights - weight,
-                rackError = null
+                rackError = null,
+                pendingRackClearUndo = null
             )
         }
     }
@@ -245,11 +256,43 @@ class ProfileViewModel(
     fun clearEquipmentProfileRack() {
         val state = equipmentProfileEditorFlow.value
         if (!state.saving) {
+            val undo = if (state.dumbbellRackWeights.isNotEmpty()) {
+                DumbbellRackClearUndo(
+                    eventId = ++nextRackUndoEventId,
+                    unit = state.dumbbellRackUnit,
+                    weights = state.dumbbellRackWeights,
+                    input = state.dumbbellRackInput
+                )
+            } else {
+                null
+            }
             equipmentProfileEditorFlow.value = state.copy(
                 dumbbellRackWeights = emptyList(),
                 dumbbellRackInput = "",
-                rackError = null
+                rackError = null,
+                pendingRackClearUndo = undo
             )
+        }
+    }
+
+    fun undoClearEquipmentProfileRack() {
+        val state = equipmentProfileEditorFlow.value
+        val undo = state.pendingRackClearUndo ?: return
+        if (!state.saving && state.isOpen) {
+            equipmentProfileEditorFlow.value = state.copy(
+                dumbbellRackUnit = undo.unit,
+                dumbbellRackWeights = undo.weights,
+                dumbbellRackInput = undo.input,
+                rackError = null,
+                pendingRackClearUndo = null
+            )
+        }
+    }
+
+    fun consumeEquipmentProfileRackClearUndo(eventId: Long) {
+        val state = equipmentProfileEditorFlow.value
+        if (state.pendingRackClearUndo?.eventId == eventId) {
+            equipmentProfileEditorFlow.value = state.copy(pendingRackClearUndo = null)
         }
     }
 
@@ -347,7 +390,7 @@ class ProfileViewModel(
     fun updateDumbbellRackUnit(unit: WeightUnit) {
         val state = rackEditor.value
         if (!state.saving && state.weights?.isEmpty() == true) {
-            rackEditor.value = state.copy(unit = unit, error = null)
+            rackEditor.value = state.copy(unit = unit, error = null, pendingClearUndo = null)
         }
     }
 
@@ -366,16 +409,64 @@ class ProfileViewModel(
         if (weight == null || weights.size >= DumbbellRack.MAX_WEIGHTS || weight in weights ||
             runCatching { DumbbellRack(state.unit, (weights + weight).sorted()) }.isFailure) {
             rackEditor.value = state.copy(error = wallcrawl.elopenmike.com.R.string.rack_invalid)
-        } else rackEditor.value = state.copy(weights = (weights + weight).sorted(), input = "", error = null)
+        } else rackEditor.value = state.copy(
+            weights = (weights + weight).sorted(),
+            input = "",
+            error = null,
+            pendingClearUndo = null
+        )
     }
 
     fun removeDumbbellRackWeight(weight: Double) {
         val state = rackEditor.value
-        if (!state.saving) rackEditor.value = state.copy(weights = state.weights?.minus(weight), error = null)
+        if (!state.saving) rackEditor.value = state.copy(
+            weights = state.weights?.minus(weight),
+            error = null,
+            pendingClearUndo = null
+        )
     }
 
     fun clearDumbbellRack() {
-        if (!rackEditor.value.saving) rackEditor.value = rackEditor.value.copy(weights = emptyList(), input = "", error = null)
+        val state = rackEditor.value
+        if (state.saving) return
+        val weights = state.weights
+        val undo = if (!weights.isNullOrEmpty()) {
+            DumbbellRackClearUndo(
+                eventId = ++nextRackUndoEventId,
+                unit = state.unit,
+                weights = weights,
+                input = state.input
+            )
+        } else {
+            null
+        }
+        rackEditor.value = state.copy(
+            weights = emptyList(),
+            input = "",
+            error = null,
+            pendingClearUndo = undo
+        )
+    }
+
+    fun undoClearDumbbellRack() {
+        val state = rackEditor.value
+        val undo = state.pendingClearUndo ?: return
+        if (!state.saving && state.weights != null) {
+            rackEditor.value = state.copy(
+                unit = undo.unit,
+                weights = undo.weights,
+                input = undo.input,
+                error = null,
+                pendingClearUndo = null
+            )
+        }
+    }
+
+    fun consumeDumbbellRackClearUndo(eventId: Long) {
+        val state = rackEditor.value
+        if (state.pendingClearUndo?.eventId == eventId) {
+            rackEditor.value = state.copy(pendingClearUndo = null)
+        }
     }
 
     fun cancelDumbbellRackEditing() {
@@ -390,7 +481,7 @@ class ProfileViewModel(
             rackEditor.value = state.copy(error = wallcrawl.elopenmike.com.R.string.rack_pending)
             return
         }
-        rackEditor.value = state.copy(saving = true, error = null)
+        rackEditor.value = state.copy(saving = true, error = null, pendingClearUndo = null)
         viewModelScope.launch {
             try {
                 profileEdits.withLock {
@@ -411,33 +502,42 @@ class ProfileViewModel(
     private val profileEdits = Mutex()
 
     private val exclusionSaveFailed = MutableStateFlow(false)
+    private val loadAttempt = MutableStateFlow(0)
 
-    val uiState: StateFlow<ProfileUiState> = combine(
-        userProfileRepository.getUserProfile(),
-        capabilityEditorFlow,
-        exclusionSaveFailed
-    ) { profile, editor, exclusionFailed ->
-        val state: ProfileUiState = ProfileUiState.Success(
-            profile = profile,
-            isSaving = editor.isSaving,
-            movementCapabilityDraft = editor.draft,
-            movementCapabilityError = editor.error,
-            exclusionSaveFailed = exclusionFailed,
-            availableEquipmentOptions = StandardEquipment.ALL,
-            availableMuscleOptions = StandardMuscles.PRIORITY_OPTIONS,
-            availableConstraintOptions = TrainingConstraint.entries
-        )
-        state
-    }.catch { error ->
-        // The error carried no message anyone could read before; it now surfaces a
-        // resource-backed one, the same way every other screen reports a failed load.
-        if (error is CancellationException) throw error
-        emit(ProfileUiState.Error())
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<ProfileUiState> = loadAttempt.flatMapLatest {
+        combine(
+            userProfileRepository.getUserProfile(),
+            capabilityEditorFlow,
+            exclusionSaveFailed
+        ) { profile, editor, exclusionFailed ->
+            val state: ProfileUiState = ProfileUiState.Success(
+                profile = profile,
+                isSaving = editor.isSaving,
+                movementCapabilityDraft = editor.draft,
+                movementCapabilityError = editor.error,
+                exclusionSaveFailed = exclusionFailed,
+                availableEquipmentOptions = StandardEquipment.ALL,
+                availableMuscleOptions = StandardMuscles.PRIORITY_OPTIONS,
+                availableConstraintOptions = TrainingConstraint.entries
+            )
+            state
+        }.onStart { emit(ProfileUiState.Loading) }
+            .catch { error ->
+                // The error carried no message anyone could read before; it now surfaces a
+                // resource-backed one, the same way every other screen reports a failed load.
+                if (error is CancellationException) throw error
+                emit(ProfileUiState.Error())
+            }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = ProfileUiState.Loading
     )
+
+    fun retry() {
+        loadAttempt.value++
+    }
 
     fun setReportedCondition(conditionId: String, selected: Boolean) {
         if (conditionState.value.saving) return

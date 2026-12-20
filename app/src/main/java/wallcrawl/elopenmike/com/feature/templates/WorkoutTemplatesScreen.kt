@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,15 +27,20 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -52,6 +58,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +74,6 @@ import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 import wallcrawl.elopenmike.com.core.ui.theme.TextWhite
 
 @Composable
@@ -136,6 +142,24 @@ fun WorkoutTemplatesScreen(
         if (!viewModel.navigationLocked.value) onBack?.invoke()
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val snackbarHostState = remember { SnackbarHostState() }
+    val statusMessage = state.statusMessage
+    val statusText = statusMessage?.let { status ->
+        when (status) {
+            TemplateStatusMessage.Duplicated -> stringResource(R.string.template_duplicated)
+            is TemplateStatusMessage.Exported -> stringResource(R.string.template_export_success, status.name)
+            is TemplateStatusMessage.Imported -> stringResource(R.string.template_import_success, status.name)
+        }
+    }
+    LaunchedEffect(statusMessage) {
+        val current = statusMessage ?: return@LaunchedEffect
+        val message = statusText ?: return@LaunchedEffect
+        try {
+            snackbarHostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
+        } finally {
+            viewModel.clearStatusMessage(current)
+        }
+    }
     LaunchedEffect(state.startedSessionId, lifecycle) {
         val sessionId = state.startedSessionId ?: return@LaunchedEffect
         lifecycle.withResumed {
@@ -154,8 +178,11 @@ fun WorkoutTemplatesScreen(
                     IconButton(onClick = dropUnlessResumed { if (!viewModel.navigationLocked.value) onBack() }, enabled = !anyStarting) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.action_back))
                     }
-                    Text(stringResource(R.string.templates_title), style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f))
+                    Text(
+                        stringResource(R.string.templates_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f).semantics { heading() }
+                    )
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
@@ -196,21 +223,6 @@ fun WorkoutTemplatesScreen(
                     item {
                         Text(stringResource(error), color = MaterialTheme.colorScheme.error,
                             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    }
-                }
-                state.statusMessage?.let { status ->
-                    item {
-                        val text = when (status) {
-                            TemplateStatusMessage.Duplicated -> stringResource(R.string.template_duplicated)
-                            is TemplateStatusMessage.Exported -> stringResource(R.string.template_export_success, status.name)
-                            is TemplateStatusMessage.Imported -> stringResource(R.string.template_import_success, status.name)
-                        }
-                        Text(
-                            text = text,
-                            color = MaterialTheme.colorScheme.primary,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
-                        )
                     }
                 }
                 when {
@@ -264,6 +276,13 @@ fun WorkoutTemplatesScreen(
                 item { Spacer(Modifier.height(16.dp)) }
             }
         }
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp)
+        )
     }
 
     pendingDelete?.let { template ->
@@ -330,7 +349,7 @@ private fun EmptyTemplates(
                 Icon(
                     imageVector = Icons.Default.FitnessCenter,
                     contentDescription = null,
-                    tint = CrimsonRedPrimary,
+                    tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(24.dp)
                 )
                 Spacer(Modifier.padding(horizontal = 4.dp))
@@ -383,93 +402,108 @@ private fun TemplateCard(
     var menuOpen by remember { mutableStateOf(false) }
     WallCrawlCard {
         val totalSets = template.exercises.sumOf { it.targetSets }
-        Column(Modifier.fillMaxWidth()) {
-            // A saved routine's name and notes are the user's own words. They are
-            // never translated, in either direction.
-            Text(
-                template.name,
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                stringResource(
-                    R.string.template_summary,
-                    pluralStringResource(
-                        R.plurals.count_exercises,
-                        template.exercises.size,
-                        LocaleFormatting.formatCount(template.exercises.size, locale)
-                    ),
-                    pluralStringResource(
-                        R.plurals.count_sets,
-                        totalSets,
-                        LocaleFormatting.formatCount(totalSets, locale)
-                    )
-                ),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                fontSize = 13.sp
-            )
-            if (template.notes.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
-                Text(template.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            }
-        }
         Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top
         ) {
-            IconButton(onClick = onEdit, enabled = !anyStarting) {
-                Icon(
-                    Icons.Default.Edit,
-                    stringResource(R.string.action_edit),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(Modifier.weight(1f)) {
+                // A saved routine's name and notes are the user's own words. They are
+                // never translated, in either direction.
+                Text(
+                    template.name,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
                 )
-            }
-            IconButton(onClick = onDuplicate, enabled = !anyStarting) {
-                Icon(
-                    Icons.Default.ContentCopy,
-                    stringResource(R.string.template_action_duplicate),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(
+                        R.string.template_summary,
+                        pluralStringResource(
+                            R.plurals.count_exercises,
+                            template.exercises.size,
+                            LocaleFormatting.formatCount(template.exercises.size, locale)
+                        ),
+                        pluralStringResource(
+                            R.plurals.count_sets,
+                            totalSets,
+                            LocaleFormatting.formatCount(totalSets, locale)
+                        )
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp
                 )
+                if (template.notes.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(template.notes, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+                }
             }
-            Box {
-                IconButton(onClick = { menuOpen = true }, enabled = !anyStarting) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onEdit, enabled = !anyStarting) {
                     Icon(
-                        Icons.Default.Share,
-                        stringResource(R.string.template_action_share),
+                        Icons.Default.Edit,
+                        stringResource(R.string.action_edit),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.template_action_share)) },
-                        leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onShare()
-                        }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.template_action_export_file)) },
-                        leadingIcon = { Icon(Icons.Default.FileOpen, contentDescription = null) },
-                        onClick = {
-                            menuOpen = false
-                            onExportFile()
-                        }
-                    )
+                Box {
+                    IconButton(onClick = { menuOpen = true }, enabled = !anyStarting) {
+                        Icon(
+                            Icons.Default.MoreVert,
+                            stringResource(R.string.template_action_more),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.template_action_duplicate)) },
+                            leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onDuplicate()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.template_action_share)) },
+                            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onShare()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.template_action_export_file)) },
+                            leadingIcon = { Icon(Icons.Default.FileOpen, contentDescription = null) },
+                            onClick = {
+                                menuOpen = false
+                                onExportFile()
+                            }
+                        )
+                        HorizontalDivider()
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    stringResource(R.string.action_delete),
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    Icons.Default.Delete,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.error
+                                )
+                            },
+                            onClick = {
+                                menuOpen = false
+                                onDelete()
+                            }
+                        )
+                    }
                 }
             }
-            IconButton(onClick = onDelete, enabled = !anyStarting) {
-                Icon(
-                    Icons.Default.Delete,
-                    stringResource(R.string.action_delete),
-                    tint = MaterialTheme.colorScheme.error
-                )
-            }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
         WallCrawlPrimaryButton(
             text = stringResource(
                 if (isStarting) R.string.template_action_starting else R.string.template_action_start
