@@ -125,6 +125,31 @@ class HistoryPresentationTest {
         ).inOrder()
     }
 
+    @Test fun substitutionProvenanceDecodesSupportedReasonsAndKeepsUnknownVersionsOpaque() {
+        val supported = ExerciseSubstitutionProvenance(
+            plannedExerciseId = "bicep-curl",
+            plannedPrescription = ExercisePrescription(ExerciseType.WEIGHT_REPS, 3, RepRange(8, 12)),
+            policyVersion = SubstitutionPolicyVersion.REVIEWED_SUBSTITUTION_V1.name,
+            reasonCodes = listOf(
+                SubstitutionReasonCode.APPROVED_SUBSTITUTION_EDGE.name,
+                SubstitutionReasonCode.SAME_PRIMARY_MUSCLE.name,
+                "FUTURE_REASON_CODE"
+            ),
+            substitutedAtTimestamp = 5_000L
+        )
+        val decodedSupported = decodeSubstitutionProvenance(supported)
+        assertThat(decodedSupported.recognizedReasons).containsExactly(
+            SubstitutionReasonCode.APPROVED_SUBSTITUTION_EDGE,
+            SubstitutionReasonCode.SAME_PRIMARY_MUSCLE
+        ).inOrder()
+        assertThat(decodedSupported.unsupportedIdentities).containsExactly("FUTURE_REASON_CODE")
+
+        val futurePolicy = supported.copy(policyVersion = "REVIEWED_SUBSTITUTION_V99")
+        val decodedFuture = decodeSubstitutionProvenance(futurePolicy)
+        assertThat(decodedFuture.recognizedReasons).isEmpty()
+        assertThat(decodedFuture.unsupportedIdentities).contains("REVIEWED_SUBSTITUTION_V99")
+    }
+
     private fun record(codes: List<String>, validator: String = "WHOLE_PROGRAM_V2") = RecommendationRecord(
         sessionId = "viewed", validatorVersion = validator, durationEstimatorVersion = "DURATION_ESTIMATOR_V1",
         outcome = "VALID", reviewedPathEnabled = false, catalogVersion = null, reviewPolicyVersion = 0,

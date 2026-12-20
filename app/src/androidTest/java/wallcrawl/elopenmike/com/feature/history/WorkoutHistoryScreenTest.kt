@@ -293,6 +293,58 @@ class WorkoutHistoryScreenTest {
         compose.onAllNodesWithText("FUTURE_REASON:opaque", substring = true).assertAny(hasText("FUTURE_REASON:opaque", substring = true))
     }
 
+    @Test fun substitutionProvenanceDisplaysPlannedAndPerformedTargetsInSpanishLargeText() {
+        val substituted = WorkoutExercise(
+            id = "sub-instance",
+            sessionId = "recorded",
+            exerciseId = "cable-curl",
+            orderIndex = 0,
+            prescription = ExercisePrescription(ExerciseType.WEIGHT_REPS, 2, RepRange(8, 12), targetWeight = 30.0),
+            sets = listOf(
+                WorkoutSet(
+                    id = "sub-s1",
+                    workoutExerciseId = "sub-instance",
+                    setNumber = 1,
+                    targetReps = 12,
+                    targetWeight = 30.0,
+                    completedReps = 10,
+                    completedWeight = 30.0,
+                    isCompleted = true
+                )
+            ),
+            substitution = ExerciseSubstitutionProvenance(
+                plannedExerciseId = "bicep-curl",
+                plannedPrescription = ExercisePrescription(ExerciseType.WEIGHT_REPS, 3, RepRange(8, 12), targetWeight = 25.0),
+                reasonCodes = listOf(
+                    SubstitutionReasonCode.APPROVED_SUBSTITUTION_EDGE.name,
+                    SubstitutionReasonCode.SAME_PRIMARY_MUSCLE.name
+                ),
+                replacedWorkoutExerciseId = "orig-instance",
+                substitutedAtTimestamp = 1_500L
+            )
+        )
+        val stored = detail().copy(session = detail().session.copy(exercises = listOf(substituted)))
+        compose.setContent {
+            CompositionLocalProvider(
+                LocalContext provides spanish,
+                LocalConfiguration provides spanish.resources.configuration,
+                LocalDensity provides Density(LocalDensity.current.density, 1.8f)
+            ) {
+                WallCrawlTheme(themePreference = ThemePreference.LIGHT) {
+                    Box(Modifier.width(320.dp)) {
+                        WorkoutHistoryDetailScreen(WorkoutHistoryDetailUiState.Loaded(stored, null), {}, {})
+                    }
+                }
+            }
+        }
+        scrollTo(spanish.getString(R.string.history_substitution_heading))
+        compose.onNodeWithText(spanish.getString(R.string.history_substitution_heading)).assertIsDisplayed()
+        scrollTo(spanish.getString(R.string.history_substitution_planned_targets))
+        compose.onNodeWithText(spanish.getString(R.string.history_substitution_planned_targets)).assertIsDisplayed()
+        scrollTo(spanish.getString(R.string.history_substitution_performed_targets))
+        compose.onNodeWithText(spanish.getString(R.string.history_substitution_performed_targets)).assertIsDisplayed()
+    }
+
     @Test fun missingDistanceTimeMeasurementsNeverRenderAnEmptyMeasurementCard() {
         val original = detail()
         val exercise = original.session.exercises.single()

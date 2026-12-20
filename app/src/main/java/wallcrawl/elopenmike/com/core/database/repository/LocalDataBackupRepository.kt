@@ -309,7 +309,8 @@ class OfflineLocalDataBackupRepository(
             restTargetSource = prescription.restTargetSource,
             purpose = prescription.purpose.name,
             legacyRole = if (isLegacyMobility) "MOBILITY" else "MAIN",
-            targetHoldSeconds = prescription.holdSeconds
+            targetHoldSeconds = prescription.holdSeconds,
+            substitutionJson = substitution?.let(ExerciseSubstitutionCodec::encode)
         )
 
     private fun WorkoutSet.toSetEntity() = WorkoutSetEntity(

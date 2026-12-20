@@ -36,7 +36,7 @@ class Migration19To20Test {
             .build()
         val sqlite = checkNotNull(database).openHelper.writableDatabase
 
-        assertThat(sqlite.version).isEqualTo(20)
+        assertThat(sqlite.version).isEqualTo(WALLCRAWL_SCHEMA_VERSION)
         sqlite.query("SELECT personalizationCompleted FROM user_profiles").use { cursor ->
             assertThat(cursor.moveToFirst()).isTrue()
             assertThat(cursor.getInt(0)).isEqualTo(1)

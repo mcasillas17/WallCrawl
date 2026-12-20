@@ -121,6 +121,50 @@ interface WorkoutRepository {
     suspend fun getWorkoutSummary(sessionId: String): WorkoutSummary?
 
     suspend fun cancelWorkout(sessionId: String)
+
+    /**
+     * Evaluates deterministic, ProgramValidator-checked substitution alternatives for one
+     * active exercise's open sets.
+     */
+    suspend fun loadSubstitutionCandidates(
+        sessionId: String,
+        workoutExerciseId: String
+    ): SubstitutionCandidatesResult =
+        throw UnsupportedOperationException("In-session exercise substitution is unavailable.")
+
+    /**
+     * Revalidates and atomically replaces only the open sets of [workoutExerciseId] with
+     * [candidateExerciseId], preserving any already completed or stopped sets.
+     */
+    suspend fun substituteExercise(
+        sessionId: String,
+        workoutExerciseId: String,
+        expectedOpenSetIds: List<String>,
+        expectedProfileRevision: Long,
+        candidateExerciseId: String
+    ): SubstitutionApplyResult =
+        throw UnsupportedOperationException("In-session exercise substitution is unavailable.")
+
+    /** Appends an extra working set to an active ordinary exercise. */
+    suspend fun addWorkingSet(
+        sessionId: String,
+        workoutExerciseId: String
+    ): LiveSetAddedResult =
+        throw UnsupportedOperationException("Live set adjustments are unavailable.")
+
+    /** Adds a quick warm-up set to an active ordinary exercise. */
+    suspend fun addWarmupSet(
+        sessionId: String,
+        workoutExerciseId: String
+    ): LiveSetAddedResult =
+        throw UnsupportedOperationException("Live set adjustments are unavailable.")
+
+    /** Appends a catalog exercise to an active manual/template session. */
+    suspend fun appendExercise(
+        sessionId: String,
+        exerciseId: String
+    ): LiveExerciseAppendedResult =
+        throw UnsupportedOperationException("Live exercise appends are unavailable.")
 }
 
 class OfflineWorkoutRepository(
@@ -132,6 +176,7 @@ class OfflineWorkoutRepository(
     private val exerciseCatalog: ExerciseCatalog? = null,
     private val generationContext: (suspend (WorkoutPlanningIntent, Int?) -> WorkoutGenerationContext)? = null,
     private val validateGenerated: (suspend (GeneratedWorkout, WorkoutGenerationContext) -> ProgramValidationResult)? = null,
+    private val programValidator: ProgramValidator? = null,
     private val nowTimestamp: () -> Long = System::currentTimeMillis,
     private val currentZone: () -> ZoneId = ZoneId::systemDefault,
     // Trusted composition only: must rebuild all inputs without reacquiring localDataWriteGate.
@@ -523,6 +568,182 @@ class OfflineWorkoutRepository(
         if (localDataWriteGate.withLock { sessionDao.deleteActiveSession(sessionId) } != 1) {
             throw wallcrawl.elopenmike.com.core.model.ProgramException(wallcrawl.elopenmike.com.core.model.ProgramFailure.MISSING_OR_NOT_ACTIVE)
         }
+    }
+
+    override suspend fun loadSubstitutionCandidates(
+        sessionId: String,
+        workoutExerciseId: String
+    ): SubstitutionCandidatesResult {
+        require(sessionId.isNotBlank()) { "sessionId must not be blank." }
+        require(workoutExerciseId.isNotBlank()) { "workoutExerciseId must not be blank." }
+        val catalog = exerciseCatalog
+            ?: throw IllegalStateException("Exercise catalog is unavailable for substitution.")
+        val buildContext = generationContext
+            ?: throw IllegalStateException("Generation context builder is unavailable for substitution.")
+        val validator = programValidator
+            ?: ProgramValidator(GeneratedWorkoutValidator(catalog))
+        val session = getSessionById(sessionId)
+            ?: return SubstitutionCandidatesResult.StaleSession(SubstitutionStaleReason.SESSION_NOT_ACTIVE)
+        val allExercises = catalog.getAllExercises().first()
+        val context = buildContext(WorkoutPlanningIntent.ORDINARY, null)
+        return InSessionSubstitutionPolicy(validator).evaluate(
+            session = session,
+            workoutExerciseId = workoutExerciseId,
+            allExercises = allExercises,
+            context = context
+        )
+    }
+
+    override suspend fun substituteExercise(
+        sessionId: String,
+        workoutExerciseId: String,
+        expectedOpenSetIds: List<String>,
+        expectedProfileRevision: Long,
+        candidateExerciseId: String
+    ): SubstitutionApplyResult {
+        require(sessionId.isNotBlank()) { "sessionId must not be blank." }
+        require(workoutExerciseId.isNotBlank()) { "workoutExerciseId must not be blank." }
+        require(candidateExerciseId.isNotBlank()) { "candidateExerciseId must not be blank." }
+        require(expectedOpenSetIds.isNotEmpty()) { "expectedOpenSetIds must not be empty." }
+        val evaluated = loadSubstitutionCandidates(sessionId, workoutExerciseId)
+        val ready = when (evaluated) {
+            is SubstitutionCandidatesResult.Ready -> evaluated
+            is SubstitutionCandidatesResult.StaleSession -> throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Workout changed before applying substitution (${evaluated.reason})."
+            )
+            is SubstitutionCandidatesResult.Empty -> throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.CONFLICT,
+                "No reviewed substitution candidates are available (${evaluated.reason})."
+            )
+            is SubstitutionCandidatesResult.Conflict -> throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.CONFLICT,
+                "Substitution candidate failed validation (${evaluated.reasons.joinToString()})."
+            )
+        }
+        if (ready.expectedProfileRevision != expectedProfileRevision ||
+            ready.openSetIds != expectedOpenSetIds
+        ) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Session or profile changed since alternatives were loaded."
+            )
+        }
+        val candidate = ready.candidates.firstOrNull { it.exercise.id == candidateExerciseId }
+            ?: throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.CONFLICT,
+                "Candidate '$candidateExerciseId' is no longer eligible after revalidation."
+            )
+        return localDataWriteGate.withLock {
+            sessionDao.substituteExerciseInSession(
+                sessionId = sessionId,
+                workoutExerciseId = workoutExerciseId,
+                expectedOpenSetIds = expectedOpenSetIds,
+                expectedProfileId = UserProfile.DEFAULT_PROFILE_ID,
+                expectedProfileRevision = expectedProfileRevision,
+                substituteExerciseId = candidate.exercise.id,
+                substitutePrescription = candidate.prescription,
+                substituteNotes = candidate.exercise.programming?.coachingSummary.orEmpty(),
+                reasonCodes = candidate.reasonCodes.map(SubstitutionReasonCode::name),
+                substitutedAtTimestamp = nowTimestamp()
+            )
+        }
+    }
+
+    override suspend fun addWorkingSet(
+        sessionId: String,
+        workoutExerciseId: String
+    ): LiveSetAddedResult {
+        require(sessionId.isNotBlank()) { "sessionId must not be blank." }
+        require(workoutExerciseId.isNotBlank()) { "workoutExerciseId must not be blank." }
+        return localDataWriteGate.withLock {
+            sessionDao.addSetToActiveExercise(sessionId, workoutExerciseId, SetType.NORMAL)
+        }
+    }
+
+    override suspend fun addWarmupSet(
+        sessionId: String,
+        workoutExerciseId: String
+    ): LiveSetAddedResult {
+        require(sessionId.isNotBlank()) { "sessionId must not be blank." }
+        require(workoutExerciseId.isNotBlank()) { "workoutExerciseId must not be blank." }
+        return localDataWriteGate.withLock {
+            sessionDao.addSetToActiveExercise(sessionId, workoutExerciseId, SetType.WARMUP)
+        }
+    }
+
+    override suspend fun appendExercise(
+        sessionId: String,
+        exerciseId: String
+    ): LiveExerciseAppendedResult {
+        require(sessionId.isNotBlank()) { "sessionId must not be blank." }
+        require(exerciseId.isNotBlank()) { "exerciseId must not be blank." }
+        val catalog = exerciseCatalog
+            ?: throw IllegalStateException("Exercise catalog is unavailable.")
+        val exercise = catalog.getExerciseById(exerciseId)
+            ?: throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.CONFLICT,
+                "Exercise '$exerciseId' was not found in the catalog."
+            )
+        val prescription = defaultLivePrescription(exercise)
+        return localDataWriteGate.withLock {
+            val profile = sessionDao.getProgramProfile(UserProfile.DEFAULT_PROFILE_ID)?.toUserProfile()
+            if (profile != null && profile.demandRestrictions.active) {
+                val permitted = ConditionPlanningPolicy().permitsRestrictedExercise(
+                    exercise = exercise,
+                    planned = PlannedExercise(exercise.id, prescription),
+                    profile = profile,
+                    reviewed = false
+                )
+                if (!permitted) {
+                    throw LiveWorkoutEditException(
+                        LiveWorkoutEditFailure.CONFLICT,
+                        "Exercise '$exerciseId' is restricted by current profile settings."
+                    )
+                }
+            }
+            sessionDao.appendExerciseToActiveSession(
+                sessionId = sessionId,
+                exerciseId = exercise.id,
+                prescription = prescription,
+                notes = exercise.programming?.coachingSummary.orEmpty()
+            )
+        }
+    }
+
+    private fun defaultLivePrescription(exercise: Exercise): ExercisePrescription = when (exercise.type) {
+        ExerciseType.WEIGHT_REPS -> ExercisePrescription(
+            exerciseType = ExerciseType.WEIGHT_REPS,
+            targetSets = 3,
+            repRange = exercise.programming?.recommendedRepRange ?: RepRange(8, 12),
+            targetWeight = null,
+            restSeconds = 90
+        )
+        ExerciseType.BODYWEIGHT_REPS -> ExercisePrescription(
+            exerciseType = ExerciseType.BODYWEIGHT_REPS,
+            targetSets = 3,
+            repRange = exercise.programming?.recommendedRepRange ?: RepRange(8, 15),
+            restSeconds = 75
+        )
+        ExerciseType.ASSISTED_BODYWEIGHT -> ExercisePrescription(
+            exerciseType = ExerciseType.ASSISTED_BODYWEIGHT,
+            targetSets = 3,
+            repRange = exercise.programming?.recommendedRepRange ?: RepRange(6, 10),
+            targetAssistanceWeight = null,
+            restSeconds = 90
+        )
+        ExerciseType.DURATION -> ExercisePrescription(
+            exerciseType = ExerciseType.DURATION,
+            targetSets = if (exercise.isStretch) 1 else 3,
+            targetDurationSeconds = if (exercise.isStretch) 30 else 45,
+            restSeconds = if (exercise.isStretch) 15 else 45
+        )
+        ExerciseType.DISTANCE_DURATION -> ExercisePrescription(
+            exerciseType = ExerciseType.DISTANCE_DURATION,
+            targetSets = 1,
+            targetDurationSeconds = 600,
+            restSeconds = 0
+        )
     }
 
 }

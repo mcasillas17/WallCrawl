@@ -1138,4 +1138,77 @@
     <string name="welcome_privacy_offline">Offline</string>
     <string name="welcome_get_started">Get started</string>
     <string name="credits_notice_font">Roboto Condensed font license</string>
+
+    <!-- In-session exercise substitutions and live set adjustments -->
+    <string name="swap_action">Swap exercise</string>
+    <string name="swap_sheet_title">Swap exercise</string>
+    <string name="swap_loading">Checking reviewed alternatives…</string>
+    <string name="swap_applying">Applying swap…</string>
+    <string name="swap_choose_action">Use this exercise</string>
+    <string name="swap_reload_action">Reload alternatives</string>
+    <string name="swap_banner_swapped_from">Swapped from %1$s</string>
+    <string name="swap_no_prior_load">Choose load on set 1</string>
+    <string name="swap_empty_no_source_metadata">This exercise is outside the reviewed substitution scope, so no validated swaps are available.</string>
+    <string name="swap_empty_no_substitutions">No reviewed alternatives are listed for this exercise yet.</string>
+    <string name="swap_empty_unsupported_purpose">Warm-up, cooldown, and supportive exercises cannot be swapped here.</string>
+    <string name="swap_conflict_title">No eligible alternatives right now</string>
+    <string name="swap_conflict_intro">Reviewed alternatives exist for this exercise, but none fit your current workout rules:</string>
+    <string name="swap_conflict_equipment">Required equipment is not selected in your profile.</string>
+    <string name="swap_conflict_constraint">Blocked by your exclusions, movement settings, or training constraints.</string>
+    <string name="swap_conflict_type">Exercise tracking type does not match the current slot.</string>
+    <string name="swap_conflict_already_in_session">Already included in this workout.</string>
+    <string name="swap_conflict_weekly_allowance">This week\'s configured primary set allowance is already reached.</string>
+    <string name="swap_conflict_duration">Would exceed your remaining workout time budget.</string>
+    <string name="swap_conflict_condition">Not permitted under your active condition rules.</string>
+    <string name="swap_conflict_metadata">Listed alternative is not yet inside the reviewed automatic scope.</string>
+    <string name="swap_conflict_validation">Did not pass whole-workout validation.</string>
+    <string name="swap_stale_title">Workout updated</string>
+    <string name="swap_stale_not_active">This workout is no longer active.</string>
+    <string name="swap_stale_exercise_missing">This exercise is no longer in the active workout.</string>
+    <string name="swap_stale_no_open_sets">All sets for this exercise are already logged or stopped.</string>
+    <string name="swap_stale_changed">Your workout or profile changed after alternatives loaded. Reload to check current options.</string>
+    <string name="swap_persistence_error_title">Could not save swap</string>
+    <string name="swap_persistence_error_body">Nothing was changed in your workout. Try again.</string>
+    <string name="swap_reason_approved_edge">Reviewed alternative</string>
+    <string name="swap_reason_same_muscle">Same primary muscle</string>
+    <string name="swap_reason_same_pattern">Same movement pattern</string>
+    <string name="swap_reason_weekly_allowance">Within weekly set allowance</string>
+    <string name="swap_reason_remaining_duration">Fits remaining time</string>
+    <string name="swap_reason_session_constraints">Keeps workout constraints</string>
+    <string name="swap_reason_capability_comfortable">Fits movement settings</string>
+    <string name="swap_reason_supported_option">Supported option</string>
+    <string name="swap_reason_prior_history">Matches your history</string>
+    <plurals name="swap_replaces_all_open">
+        <item quantity="one">Replaces %1$s open set of %2$s.</item>
+        <item quantity="other">Replaces %1$s open sets of %2$s.</item>
+    </plurals>
+    <plurals name="swap_keeps_and_replaces_open">
+        <item quantity="one">Keeps %1$s logged set of %2$s and replaces %3$s open.</item>
+        <item quantity="other">Keeps %1$s logged sets of %2$s and replaces %3$s open.</item>
+    </plurals>
+
+    <string name="live_add_set">+ Set</string>
+    <string name="live_add_warmup">+ Warm-up</string>
+    <string name="live_add_exercise">+ Exercise</string>
+    <string name="live_warmup_chip">W%1$s</string>
+    <string name="live_warmup_set_a11y">Warm-up set %1$s</string>
+    <string name="live_add_exercise_title">Add exercise to workout</string>
+    <string name="live_add_exercise_search">Search exercises</string>
+    <string name="live_add_exercise_empty">No matching exercises found.</string>
+    <string name="live_edit_error_generic">Could not update the workout. Nothing was changed.</string>
+    <string name="live_edit_error_limit">This workout has reached its maximum set or exercise limit.</string>
+    <string name="live_edit_error_unsupported">This adjustment is not available for the current workout.</string>
+
+    <string name="history_substitution_heading">Exercise substitution</string>
+    <string name="history_substitution_planned_exercise">Originally planned exercise</string>
+    <string name="history_substitution_performed_exercise">Performed exercise</string>
+    <string name="history_substitution_planned_targets">Originally planned targets</string>
+    <string name="history_substitution_performed_targets">Performed exercise targets</string>
+    <string name="history_substitution_timestamp">Swapped at</string>
+    <string name="history_substitution_reasons">Recorded swap reasons</string>
+    <string name="history_substitution_split_note">Earlier logged or stopped sets remained on the originally planned exercise in this workout.</string>
+    <string name="history_substitution_policy">Substitution policy</string>
+    <string name="history_substitution_replaced_id">Replaced exercise instance ID</string>
+    <string name="history_substitution_planned_id">Originally planned exercise ID</string>
+    <string name="history_substitution_raw_reason">Recorded swap reason code</string>
 </resources>

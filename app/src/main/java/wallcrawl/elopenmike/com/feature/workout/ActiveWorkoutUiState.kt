@@ -4,13 +4,82 @@ import androidx.annotation.StringRes
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.ai.FirstWeightGuidance
 import wallcrawl.elopenmike.com.core.model.Exercise
+import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
+import wallcrawl.elopenmike.com.core.model.SubstitutionCandidate
+import wallcrawl.elopenmike.com.core.model.SubstitutionConflictReason
+import wallcrawl.elopenmike.com.core.model.SubstitutionEmptyReason
+import wallcrawl.elopenmike.com.core.model.SubstitutionStaleReason
 import wallcrawl.elopenmike.com.core.model.WeightUnit
 import wallcrawl.elopenmike.com.core.model.WorkoutExercise
+import wallcrawl.elopenmike.com.core.model.WorkoutOrigin
 import wallcrawl.elopenmike.com.core.model.WorkoutSession
 import wallcrawl.elopenmike.com.core.model.WorkoutSet
 import wallcrawl.elopenmike.com.core.model.WorkoutSummary
 
 data class PainExclusionOffer(val exerciseId: String, val saving: Boolean, val saveFailed: Boolean)
+
+/** State of the one-tap in-session exercise substitution sheet. */
+sealed interface SwapSheetUiState {
+    data object Closed : SwapSheetUiState
+
+    data class Loading(
+        val workoutExerciseId: String,
+        val sourceExerciseId: String
+    ) : SwapSheetUiState
+
+    data class Ready(
+        val workoutExerciseId: String,
+        val sourceExerciseId: String,
+        val openSetIds: List<String>,
+        val preservedResolvedSetCount: Int,
+        val expectedProfileRevision: Long,
+        val candidates: List<SubstitutionCandidate>
+    ) : SwapSheetUiState
+
+    data class Applying(
+        val workoutExerciseId: String,
+        val sourceExerciseId: String,
+        val selectedExerciseId: String
+    ) : SwapSheetUiState
+
+    data class Empty(
+        val workoutExerciseId: String,
+        val sourceExerciseId: String,
+        val reason: SubstitutionEmptyReason
+    ) : SwapSheetUiState
+
+    data class Conflict(
+        val workoutExerciseId: String,
+        val sourceExerciseId: String,
+        val reasons: List<SubstitutionConflictReason>
+    ) : SwapSheetUiState
+
+    data class StaleSession(
+        val workoutExerciseId: String,
+        val sourceExerciseId: String,
+        val reason: SubstitutionStaleReason
+    ) : SwapSheetUiState
+
+    data class PersistenceError(
+        val workoutExerciseId: String,
+        val sourceExerciseId: String,
+        val openSetIds: List<String>,
+        val preservedResolvedSetCount: Int,
+        val expectedProfileRevision: Long,
+        val candidates: List<SubstitutionCandidate>,
+        val failedCandidateExerciseId: String
+    ) : SwapSheetUiState
+}
+
+/** State of the live exercise picker sheet for manual/template sessions. */
+data class AddExerciseSheetUiState(
+    val isOpen: Boolean = false,
+    val query: String = "",
+    val results: List<Exercise> = emptyList(),
+    val isLoading: Boolean = false,
+    val isSaving: Boolean = false,
+    @StringRes val errorRes: Int? = null
+)
 
 /** What finishing the workout right now would mean. */
 sealed interface FinishDecision {
@@ -60,7 +129,10 @@ sealed interface ActiveWorkoutUiState {
         @StringRes val programReadError: Int? = null,
         val programFinishUnsupported: Boolean = false,
         val painExclusionOffer: PainExclusionOffer? = null,
-        val firstWeightGuidance: FirstWeightGuidance = FirstWeightGuidance()
+        val firstWeightGuidance: FirstWeightGuidance = FirstWeightGuidance(),
+        val swapSheet: SwapSheetUiState = SwapSheetUiState.Closed,
+        val addExerciseSheet: AddExerciseSheetUiState = AddExerciseSheetUiState(),
+        val pendingSelectedSetId: String? = null
     ) : ActiveWorkoutUiState {
         val currentExercise: WorkoutExercise?
             get() = session.exercises.getOrNull(currentExerciseIndex)
@@ -73,6 +145,26 @@ sealed interface ActiveWorkoutUiState {
 
         val totalExercises: Int
             get() = session.exercises.size
+
+        val canSwapCurrentExercise: Boolean
+            get() {
+                val ex = currentExercise ?: return false
+                return ex.prescription.purpose == PrescriptionPurpose.ORDINARY &&
+                    !ex.isLegacyMobility &&
+                    ex.sets.any { !it.isResolved }
+            }
+
+        val canAddSetsToCurrentExercise: Boolean
+            get() {
+                val ex = currentExercise ?: return false
+                return ex.prescription.purpose == PrescriptionPurpose.ORDINARY &&
+                    !ex.isLegacyMobility &&
+                    session.conditionContext == null
+            }
+
+        val canAppendExerciseToSession: Boolean
+            get() = session.origin == WorkoutOrigin.CUSTOM_TEMPLATE &&
+                session.conditionContext == null
     }
 
     data class Completed(

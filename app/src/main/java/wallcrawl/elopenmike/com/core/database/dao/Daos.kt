@@ -385,6 +385,415 @@ interface WorkoutSessionDao : CompletedWorkoutHistoryDao, WorkoutHistoryDao, Con
         }
     }
 
+    @Update
+    suspend fun updateWorkoutExercise(exercise: WorkoutExerciseEntity)
+
+    @Query("DELETE FROM workout_sets WHERE id IN (:setIds)")
+    suspend fun deleteSetsByIds(setIds: List<String>): Int
+
+    @Query("UPDATE workout_exercises SET orderIndex = orderIndex + 1 WHERE sessionId = :sessionId AND orderIndex > :afterOrderIndex")
+    suspend fun shiftExerciseOrderIndicesAfter(sessionId: String, afterOrderIndex: Int)
+
+    @Query("UPDATE workout_sets SET setNumber = setNumber + 1 WHERE workoutExerciseId = :workoutExerciseId AND setNumber >= :fromSetNumber")
+    suspend fun shiftSetNumbersFrom(workoutExerciseId: String, fromSetNumber: Int)
+
+    /**
+     * Atomically applies a validated in-session exercise substitution to ONLY open sets.
+     *
+     * When zero sets on the target exercise have been resolved, the row is replaced in place
+     * while preserving original planned identity and targets in `substitutionJson`. When one
+     * or more sets have already been completed or stopped, those resolved sets remain untouched
+     * on the original row and a new exercise row is inserted immediately after it holding only
+     * the replacement open sets.
+     */
+    @Transaction
+    suspend fun substituteExerciseInSession(
+        sessionId: String,
+        workoutExerciseId: String,
+        expectedOpenSetIds: List<String>,
+        expectedProfileId: String,
+        expectedProfileRevision: Long,
+        substituteExerciseId: String,
+        substitutePrescription: ExercisePrescription,
+        substituteNotes: String,
+        reasonCodes: List<String>,
+        substitutedAtTimestamp: Long
+    ): SubstitutionApplyResult {
+        if (getProfileRevision(expectedProfileId) != expectedProfileRevision) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Profile revision changed before applying substitution."
+            )
+        }
+        val sessionRow = getSessionWithDetails(sessionId)
+            ?: throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Workout session '$sessionId' was not found."
+            )
+        if (sessionRow.session.status != SessionStatus.IN_PROGRESS) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Workout session '$sessionId' is no longer in progress."
+            )
+        }
+        val session = sessionRow.toWorkoutSession()
+        val targetIndex = session.exercises.indexOfFirst { it.id == workoutExerciseId }
+        if (targetIndex < 0) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Workout exercise '$workoutExerciseId' was not found in session '$sessionId'."
+            )
+        }
+        val existing = session.exercises[targetIndex]
+        if (existing.prescription.purpose != PrescriptionPurpose.ORDINARY || existing.isLegacyMobility) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.UNSUPPORTED_FOR_SESSION,
+                "Only ordinary training exercises can be substituted in-session."
+            )
+        }
+        val currentOpenSets = existing.sets.filter { !it.isResolved }
+        val currentResolvedSets = existing.sets.filter { it.isResolved }
+        if (currentOpenSets.isEmpty() || currentOpenSets.map { it.id } != expectedOpenSetIds) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Open sets changed before applying substitution."
+            )
+        }
+        if (substituteExerciseId == existing.exerciseId) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.CONFLICT,
+                "Substitute exercise must differ from the current exercise."
+            )
+        }
+        if (substitutePrescription.purpose != PrescriptionPurpose.ORDINARY) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.CONFLICT,
+                "Substitute prescription must be an ordinary exercise prescription."
+            )
+        }
+        val netTotalSets = session.totalSetsCount - currentOpenSets.size + substitutePrescription.targetSets
+        if (netTotalSets > wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_TOTAL_SETS) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.LIMIT_REACHED,
+                "Substituting this exercise would exceed the session set limit."
+            )
+        }
+        val warmupOnly = currentOpenSets.all { it.type == SetType.WARMUP }
+        val replacementSetType = if (warmupOnly) SetType.WARMUP else SetType.NORMAL
+
+        val activeWorkoutExerciseId: String
+        val activeExerciseIndex: Int
+        if (currentResolvedSets.isEmpty()) {
+            val originalPlannedId = existing.substitution?.plannedExerciseId ?: existing.exerciseId
+            val originalPlannedPrescription = existing.substitution?.plannedPrescription ?: existing.prescription
+            val originalReplacedId = existing.substitution?.replacedWorkoutExerciseId
+            val provenance = if (substituteExerciseId == originalPlannedId && originalReplacedId == null) {
+                null
+            } else {
+                ExerciseSubstitutionProvenance(
+                    plannedExerciseId = originalPlannedId,
+                    plannedPrescription = originalPlannedPrescription,
+                    policyVersion = SubstitutionPolicyVersion.REVIEWED_SUBSTITUTION_V1.name,
+                    reasonCodes = reasonCodes,
+                    replacedWorkoutExerciseId = originalReplacedId,
+                    substitutedAtTimestamp = substitutedAtTimestamp
+                )
+            }
+            deleteSetsByIds(currentOpenSets.map { it.id })
+            updateWorkoutExercise(
+                WorkoutExerciseEntity(
+                    id = existing.id,
+                    sessionId = session.id,
+                    exerciseId = substituteExerciseId,
+                    orderIndex = existing.orderIndex,
+                    exerciseType = substitutePrescription.exerciseType,
+                    targetSets = substitutePrescription.targetSets,
+                    targetRepMin = substitutePrescription.repRange?.min,
+                    targetRepMax = substitutePrescription.repRange?.max,
+                    targetWeight = substitutePrescription.targetWeight,
+                    targetAssistanceWeight = substitutePrescription.targetAssistanceWeight,
+                    targetDurationSeconds = substitutePrescription.targetDurationSeconds,
+                    targetDistanceMeters = substitutePrescription.targetDistanceMeters,
+                    restSeconds = substitutePrescription.restSeconds,
+                    notes = substituteNotes,
+                    effortMinRir = substitutePrescription.effortTarget?.minRir,
+                    effortMaxRir = substitutePrescription.effortTarget?.maxRir,
+                    restClass = substitutePrescription.restClass,
+                    restTargetSource = substitutePrescription.restTargetSource,
+                    purpose = substitutePrescription.purpose.name,
+                    targetHoldSeconds = substitutePrescription.holdSeconds,
+                    substitutionJson = provenance?.let(ExerciseSubstitutionCodec::encode)
+                )
+            )
+            insertWorkoutSets(
+                buildReplacementSetEntities(
+                    workoutExerciseId = existing.id,
+                    prescription = substitutePrescription,
+                    setType = replacementSetType
+                )
+            )
+            activeWorkoutExerciseId = existing.id
+            activeExerciseIndex = targetIndex
+        } else {
+            if (session.exercises.size + 1 > wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_EXERCISES_PER_SESSION) {
+                throw LiveWorkoutEditException(
+                    LiveWorkoutEditFailure.LIMIT_REACHED,
+                    "Session has reached the maximum number of exercises."
+                )
+            }
+            deleteSetsByIds(currentOpenSets.map { it.id })
+            shiftExerciseOrderIndicesAfter(session.id, existing.orderIndex)
+            val newExerciseId = java.util.UUID.randomUUID().toString()
+            val provenance = ExerciseSubstitutionProvenance(
+                plannedExerciseId = existing.exerciseId,
+                plannedPrescription = existing.prescription,
+                policyVersion = SubstitutionPolicyVersion.REVIEWED_SUBSTITUTION_V1.name,
+                reasonCodes = reasonCodes,
+                replacedWorkoutExerciseId = existing.id,
+                substitutedAtTimestamp = substitutedAtTimestamp
+            )
+            insertWorkoutExercises(
+                listOf(
+                    WorkoutExerciseEntity(
+                        id = newExerciseId,
+                        sessionId = session.id,
+                        exerciseId = substituteExerciseId,
+                        orderIndex = existing.orderIndex + 1,
+                        exerciseType = substitutePrescription.exerciseType,
+                        targetSets = substitutePrescription.targetSets,
+                        targetRepMin = substitutePrescription.repRange?.min,
+                        targetRepMax = substitutePrescription.repRange?.max,
+                        targetWeight = substitutePrescription.targetWeight,
+                        targetAssistanceWeight = substitutePrescription.targetAssistanceWeight,
+                        targetDurationSeconds = substitutePrescription.targetDurationSeconds,
+                        targetDistanceMeters = substitutePrescription.targetDistanceMeters,
+                        restSeconds = substitutePrescription.restSeconds,
+                        notes = substituteNotes,
+                        effortMinRir = substitutePrescription.effortTarget?.minRir,
+                        effortMaxRir = substitutePrescription.effortTarget?.maxRir,
+                        restClass = substitutePrescription.restClass,
+                        restTargetSource = substitutePrescription.restTargetSource,
+                        purpose = substitutePrescription.purpose.name,
+                        targetHoldSeconds = substitutePrescription.holdSeconds,
+                        substitutionJson = ExerciseSubstitutionCodec.encode(provenance)
+                    )
+                )
+            )
+            insertWorkoutSets(
+                buildReplacementSetEntities(
+                    workoutExerciseId = newExerciseId,
+                    prescription = substitutePrescription,
+                    setType = replacementSetType
+                )
+            )
+            activeWorkoutExerciseId = newExerciseId
+            activeExerciseIndex = targetIndex + 1
+        }
+        val updated = checkNotNull(getSessionWithDetails(sessionId)) {
+            "Substituted workout session '$sessionId' could not be read back."
+        }.toWorkoutSession()
+        return SubstitutionApplyResult(
+            session = updated,
+            activeWorkoutExerciseId = activeWorkoutExerciseId,
+            activeExerciseIndex = activeExerciseIndex
+        )
+    }
+
+    /**
+     * Atomically adds a working set or quick warm-up set to an ordinary exercise in an
+     * in-progress session without altering planned target sets or resolved history.
+     */
+    @Transaction
+    suspend fun addSetToActiveExercise(
+        sessionId: String,
+        workoutExerciseId: String,
+        setType: SetType
+    ): LiveSetAddedResult {
+        require(setType == SetType.NORMAL || setType == SetType.WARMUP) {
+            "Live set additions support NORMAL and WARMUP set types only."
+        }
+        val sessionRow = getSessionWithDetails(sessionId)
+            ?: throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Workout session '$sessionId' was not found."
+            )
+        if (sessionRow.session.status != SessionStatus.IN_PROGRESS) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Workout session '$sessionId' is no longer in progress."
+            )
+        }
+        val session = sessionRow.toWorkoutSession()
+        val exercise = session.exercises.firstOrNull { it.id == workoutExerciseId }
+            ?: throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Workout exercise '$workoutExerciseId' was not found in session '$sessionId'."
+            )
+        if (exercise.prescription.purpose != PrescriptionPurpose.ORDINARY ||
+            exercise.isLegacyMobility ||
+            session.conditionContext != null
+        ) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.UNSUPPORTED_FOR_SESSION,
+                "Cannot add live sets to this exercise."
+            )
+        }
+        if (exercise.sets.size >= wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_SETS_PER_EXERCISE ||
+            session.totalSetsCount >= wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_TOTAL_SETS
+        ) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.LIMIT_REACHED,
+                "Exercise or session has reached the maximum set limit."
+            )
+        }
+        val newSetId = java.util.UUID.randomUUID().toString()
+        val prescription = exercise.prescription
+        val setNumber = if (setType == SetType.WARMUP && exercise.sets.none { it.isResolved }) {
+            val insertAt = exercise.sets.count { it.type == SetType.WARMUP } + 1
+            shiftSetNumbersFrom(exercise.id, insertAt)
+            insertAt
+        } else {
+            (exercise.sets.maxOfOrNull { it.setNumber } ?: 0) + 1
+        }
+        val newSet = WorkoutSetEntity(
+            id = newSetId,
+            workoutExerciseId = exercise.id,
+            setNumber = setNumber,
+            exerciseType = prescription.exerciseType,
+            targetReps = if (setType == SetType.WARMUP) prescription.repRange?.min else prescription.repRange?.max,
+            completedReps = null,
+            targetWeight = if (setType == SetType.WARMUP) null else prescription.targetWeight,
+            completedWeight = null,
+            targetAssistanceWeight = if (setType == SetType.WARMUP) null else prescription.targetAssistanceWeight,
+            completedAssistanceWeight = null,
+            targetDurationSeconds = prescription.targetDurationSeconds,
+            completedDurationSeconds = null,
+            targetDistanceMeters = prescription.targetDistanceMeters,
+            completedDistanceMeters = null,
+            isCompleted = false,
+            rpe = null,
+            rir = null,
+            type = setType
+        )
+        insertWorkoutSets(listOf(newSet))
+        val updated = checkNotNull(getSessionWithDetails(sessionId)) {
+            "Updated workout session '$sessionId' could not be read back."
+        }.toWorkoutSession()
+        return LiveSetAddedResult(session = updated, addedSetId = newSetId)
+    }
+
+    /**
+     * Atomically appends an exercise to an active manual/template session.
+     */
+    @Transaction
+    suspend fun appendExerciseToActiveSession(
+        sessionId: String,
+        exerciseId: String,
+        prescription: ExercisePrescription,
+        notes: String
+    ): LiveExerciseAppendedResult {
+        require(prescription.purpose == PrescriptionPurpose.ORDINARY) {
+            "Appended exercises must have ordinary purpose."
+        }
+        val sessionRow = getSessionWithDetails(sessionId)
+            ?: throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Workout session '$sessionId' was not found."
+            )
+        if (sessionRow.session.status != SessionStatus.IN_PROGRESS) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.STALE_SESSION,
+                "Workout session '$sessionId' is no longer in progress."
+            )
+        }
+        val session = sessionRow.toWorkoutSession()
+        if (session.origin != WorkoutOrigin.CUSTOM_TEMPLATE || session.conditionContext != null) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.UNSUPPORTED_FOR_SESSION,
+                "Exercises can only be appended in manual template sessions without active conditions."
+            )
+        }
+        if (session.exercises.size >= wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_EXERCISES_PER_SESSION ||
+            session.totalSetsCount + prescription.targetSets > wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_TOTAL_SETS
+        ) {
+            throw LiveWorkoutEditException(
+                LiveWorkoutEditFailure.LIMIT_REACHED,
+                "Session has reached the maximum exercise or set limit."
+            )
+        }
+        val nextOrderIndex = (session.exercises.maxOfOrNull { it.orderIndex } ?: -1) + 1
+        val newExerciseId = java.util.UUID.randomUUID().toString()
+        insertWorkoutExercises(
+            listOf(
+                WorkoutExerciseEntity(
+                    id = newExerciseId,
+                    sessionId = session.id,
+                    exerciseId = exerciseId,
+                    orderIndex = nextOrderIndex,
+                    exerciseType = prescription.exerciseType,
+                    targetSets = prescription.targetSets,
+                    targetRepMin = prescription.repRange?.min,
+                    targetRepMax = prescription.repRange?.max,
+                    targetWeight = prescription.targetWeight,
+                    targetAssistanceWeight = prescription.targetAssistanceWeight,
+                    targetDurationSeconds = prescription.targetDurationSeconds,
+                    targetDistanceMeters = prescription.targetDistanceMeters,
+                    restSeconds = prescription.restSeconds,
+                    notes = notes,
+                    effortMinRir = prescription.effortTarget?.minRir,
+                    effortMaxRir = prescription.effortTarget?.maxRir,
+                    restClass = prescription.restClass,
+                    restTargetSource = prescription.restTargetSource,
+                    purpose = prescription.purpose.name,
+                    targetHoldSeconds = prescription.holdSeconds
+                )
+            )
+        )
+        insertWorkoutSets(
+            buildReplacementSetEntities(
+                workoutExerciseId = newExerciseId,
+                prescription = prescription,
+                setType = SetType.NORMAL
+            )
+        )
+        val updated = checkNotNull(getSessionWithDetails(sessionId)) {
+            "Updated workout session '$sessionId' could not be read back."
+        }.toWorkoutSession()
+        val index = updated.exercises.indexOfFirst { it.id == newExerciseId }
+        return LiveExerciseAppendedResult(
+            session = updated,
+            addedWorkoutExerciseId = newExerciseId,
+            exerciseIndex = index
+        )
+    }
+
+    private fun buildReplacementSetEntities(
+        workoutExerciseId: String,
+        prescription: ExercisePrescription,
+        setType: SetType
+    ): List<WorkoutSetEntity> = (1..prescription.targetSets).map { setNum ->
+        WorkoutSetEntity(
+            id = java.util.UUID.randomUUID().toString(),
+            workoutExerciseId = workoutExerciseId,
+            setNumber = setNum,
+            exerciseType = prescription.exerciseType,
+            targetReps = if (setType == SetType.WARMUP) prescription.repRange?.min else prescription.repRange?.max,
+            completedReps = null,
+            targetWeight = if (setType == SetType.WARMUP) null else prescription.targetWeight,
+            completedWeight = null,
+            targetAssistanceWeight = if (setType == SetType.WARMUP) null else prescription.targetAssistanceWeight,
+            completedAssistanceWeight = null,
+            targetDurationSeconds = prescription.targetDurationSeconds,
+            completedDurationSeconds = null,
+            targetDistanceMeters = prescription.targetDistanceMeters,
+            completedDistanceMeters = null,
+            isCompleted = false,
+            rpe = null,
+            rir = null,
+            type = setType
+        )
+    }
+
 }
 
 @Dao

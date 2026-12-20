@@ -71,6 +71,36 @@ fun decodeHistoryReasons(record: RecommendationRecord): HistoryReasons {
 enum class HistoryMeasurementKind { REPS, LOAD, ASSISTANCE, SECONDS, METERS }
 data class HistoryMeasurement(val kind: HistoryMeasurementKind, val value: Double?)
 
+/** Decoded substitution provenance, keeping unknown future policy or reason tokens opaque. */
+data class HistorySubstitutionDetails(
+    val recognizedReasons: List<SubstitutionReasonCode>,
+    val unsupportedIdentities: List<String>
+)
+
+fun decodeSubstitutionProvenance(
+    substitution: ExerciseSubstitutionProvenance
+): HistorySubstitutionDetails {
+    val policySupported = substitution.policyVersion == SubstitutionPolicyVersion.REVIEWED_SUBSTITUTION_V1.name
+    val recognized = if (policySupported) {
+        substitution.reasonCodes.mapNotNull { code ->
+            SubstitutionReasonCode.entries.firstOrNull { it.name == code }
+        }
+    } else {
+        emptyList()
+    }
+    val unsupported = buildList {
+        if (!policySupported) add(substitution.policyVersion)
+        val recognizedNames = recognized.mapTo(mutableSetOf()) { it.name }
+        substitution.reasonCodes.forEach { code ->
+            if (code !in recognizedNames) add(code)
+        }
+    }.distinct()
+    return HistorySubstitutionDetails(
+        recognizedReasons = recognized,
+        unsupportedIdentities = unsupported
+    )
+}
+
 /** Null is a missing applicable measurement. Inapplicable dimensions never become fake zeroes. */
 fun historyMeasurements(set: WorkoutSet, performed: Boolean): List<HistoryMeasurement> = buildList {
     fun add(kind: HistoryMeasurementKind, target: Number?, actual: Number?) {

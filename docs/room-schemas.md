@@ -6,9 +6,11 @@ This is build evidence containing table definitions, fields, affinities, nullabi
 declared SQL defaults, primary keys, indexes, foreign keys, and Room's identity hash.
 It contains no user records and is not a backup or restore format.
 
-The current database uses Room schema **19**. Archive format **9** reads versions **1–9**, including the two historical v7 writers. The database upgrade recognizes both v17 layouts and retains original reported conditions, workout roles and holds. [PR 105 integration](research/conditions/movements/pr-105.md)
+The current database uses Room schema **21**. Archive format **12** reads versions **1–12**, including the two historical v7 writers. The database upgrade recognizes both v17 layouts and retains original reported conditions, workout roles and holds. [PR 105 integration](research/conditions/movements/pr-105.md)
 
 Schema 19 adds nullable `user_profiles.dumbbellRackJson`; existing profiles retain unknown racks. Archive 9 preserves rack source units and validates bounded, sorted, unique editable loads. Versions 1–8 read with no rack, and writing racks to older versions is refused.
+Schema 20 adds `user_profiles.personalizationCompleted` (default `1` for migrated profiles); Archive 11 preserves personalization completion state.
+Schema 21 adds nullable `workout_exercises.substitutionJson` with no SQL default for planned-versus-performed in-session exercise substitution provenance (`ExerciseSubstitutionCodec`). Archive 12 preserves optional exercise substitution provenance while keeping versions 1–11 intact and refusing to write substitution provenance to earlier formats.
 
 ## Generate and check
 

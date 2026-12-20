@@ -38,6 +38,7 @@ import wallcrawl.elopenmike.com.core.ui.localization.labelRes
 import wallcrawl.elopenmike.com.core.ui.localization.recordedDeloadRes
 import wallcrawl.elopenmike.com.core.ui.localization.recordedProgressionText
 import wallcrawl.elopenmike.com.core.ui.localization.workoutRankingNotice
+import wallcrawl.elopenmike.com.feature.workout.substitutionReasonRes
 
 @Composable
 fun WorkoutHistoryDetailScreen(viewModel: WorkoutHistoryDetailViewModel, onBack: () -> Unit) {
@@ -150,6 +151,13 @@ fun WorkoutHistoryDetailScreen(
                             state.detail.session.conditionContext, exercise.exerciseId, exercise.prescription.purpose) }
                         field(R.string.history_exercise_type) { stringResource(exerciseTypeRes(exercise.prescription.exerciseType)) }
                         if (exercise.notes.isNotEmpty()) field(R.string.history_notes) { exercise.notes }
+                        exercise.substitution?.let { substitution ->
+                            substitutionDetails(
+                                exercise = exercise,
+                                substitution = substitution,
+                                unit = state.detail.session.weightUnit
+                            )
+                        }
                         heading(R.string.history_previous)
                         message(R.string.history_comparison_note)
                         // Core supplies the SQL-filtered comparison exercise, not the intact
@@ -157,7 +165,10 @@ fun WorkoutHistoryDetailScreen(
                         val previous = state.detail.previousPerformances[exercise.id]
                         if (previous == null) message(R.string.history_previous_unavailable)
                         else evidence(previous.session, previous.exercise)
-                        heading(R.string.history_prescription)
+                        heading(
+                            if (exercise.substitution != null) R.string.history_substitution_performed_targets
+                            else R.string.history_prescription
+                        )
                         prescription(exercise.prescription, state.detail.session.weightUnit)
                         exercise.sets.sortedWith(compareBy({ it.setNumber }, { it.id })).forEach { set ->
                             item { HistoryHeading(stringResource(R.string.set_number, count(set.setNumber))) }
@@ -241,6 +252,37 @@ private fun LazyListScope.sessionFacts(detail: WorkoutHistoryDetail) {
         field(R.string.summary_metric_prs) { count(summary.prCount) }
     }
     message(R.string.history_summary_semantics)
+}
+
+private fun LazyListScope.substitutionDetails(
+    exercise: WorkoutExercise,
+    substitution: ExerciseSubstitutionProvenance,
+    unit: WeightUnit
+) {
+    val decoded = decodeSubstitutionProvenance(substitution)
+    heading(R.string.history_substitution_heading)
+    field(R.string.history_substitution_planned_exercise) {
+        LocalExerciseVocabulary.current.exerciseName(substitution.plannedExerciseId)
+    }
+    field(R.string.history_substitution_performed_exercise) {
+        LocalExerciseVocabulary.current.exerciseName(exercise.exerciseId)
+    }
+    field(R.string.history_substitution_timestamp) { date(substitution.substitutedAtTimestamp) }
+    if (substitution.replacedWorkoutExerciseId != null) {
+        message(R.string.history_substitution_split_note)
+    }
+    if (decoded.recognizedReasons.isNotEmpty()) {
+        field(R.string.history_substitution_reasons) {
+            decoded.recognizedReasons
+                .map { stringResource(substitutionReasonRes(it)) }
+                .joinToString(stringResource(R.string.list_separator))
+        }
+    }
+    if (decoded.unsupportedIdentities.isNotEmpty()) {
+        message(R.string.history_unsupported_details)
+    }
+    heading(R.string.history_substitution_planned_targets)
+    prescription(substitution.plannedPrescription, unit)
 }
 
 private fun LazyListScope.prescription(prescription: ExercisePrescription, unit: WeightUnit) {
@@ -349,6 +391,16 @@ private fun LazyListScope.technicalDetails(detail: WorkoutHistoryDetail, reasons
         field(R.string.history_instance_id) { exercise.id }
         field(R.string.history_session_id) { exercise.sessionId }
         field(R.string.history_order) { count(exercise.orderIndex) }
+        exercise.substitution?.let { substitution ->
+            field(R.string.history_substitution_planned_id) { substitution.plannedExerciseId }
+            field(R.string.history_substitution_policy) { substitution.policyVersion }
+            substitution.replacedWorkoutExerciseId?.let { replacedId ->
+                field(R.string.history_substitution_replaced_id) { replacedId }
+            }
+            substitution.reasonCodes.forEach { code ->
+                field(R.string.history_substitution_raw_reason) { code }
+            }
+        }
         exercise.sets.sortedWith(compareBy({ it.setNumber }, { it.id })).forEach { set ->
             field(R.string.history_set_id) { set.id }
             field(R.string.history_instance_id) { set.workoutExerciseId }

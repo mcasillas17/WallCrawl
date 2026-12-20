@@ -42,6 +42,9 @@ import wallcrawl.elopenmike.com.core.model.WorkoutTemplate
  * prescription purpose, receipt binding, unresolved restrictions and reassessment markers.
  * Version 8 preserves both sets of facts, including the historical mobility role.
  * Version 9 preserves optional dumbbell racks in their source unit.
+ * Version 10 preserves generated workout phases (warm-up and cooldown).
+ * Version 11 preserves profile personalization completion state.
+ * Version 12 preserves planned-versus-performed provenance for in-session exercise substitutions.
  *
  * ## What it contains
  *
@@ -65,7 +68,7 @@ import wallcrawl.elopenmike.com.core.model.WorkoutTemplate
 object LocalDataArchiveFormat {
 
     /** The only archive format this build writes. */
-    const val ARCHIVE_VERSION: Int = 11
+    const val ARCHIVE_VERSION: Int = 12
 
     /** Every archive format this build can read. */
     val SUPPORTED_ARCHIVE_VERSIONS: IntRange = 1..ARCHIVE_VERSION

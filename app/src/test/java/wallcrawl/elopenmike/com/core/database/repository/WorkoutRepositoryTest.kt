@@ -529,6 +529,10 @@ private class EmptyWorkoutSessionDao(
     private val rangeRows: List<WorkoutSessionWithExercisesAndSets> = emptyList(),
     private val records: List<WorkoutRecommendationRecordEntity> = emptyList()
 ) : WorkoutSessionDao {
+    override suspend fun updateWorkoutExercise(exercise: wallcrawl.elopenmike.com.core.database.entity.WorkoutExerciseEntity) = Unit
+    override suspend fun deleteSetsByIds(setIds: List<String>): Int = 0
+    override suspend fun shiftExerciseOrderIndicesAfter(sessionId: String, afterOrderIndex: Int) = Unit
+    override suspend fun shiftSetNumbersFrom(workoutExerciseId: String, fromSetNumber: Int) = Unit
     override suspend fun selectLatestWorkingSets(exerciseIds: List<String>, asOf: Long):
         List<wallcrawl.elopenmike.com.core.database.dao.WorkingSetRow> = emptyList()
     override suspend fun conditionOutcomeProbe(exerciseIds: List<String>, start: Long, limit: Int): List<wallcrawl.elopenmike.com.core.database.dao.ConditionOutcomeRow> = error("Not used")

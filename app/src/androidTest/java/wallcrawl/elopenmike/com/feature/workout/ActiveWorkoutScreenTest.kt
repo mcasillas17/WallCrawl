@@ -499,6 +499,52 @@ class ActiveWorkoutScreenTest {
     }
 
     @Test
+    fun swapSheetAndLiveSetControlsRenderAndUpdateActiveWorkout() {
+        val templateSession = session().copy(origin = WorkoutOrigin.CUSTOM_TEMPLATE)
+        val liveRepo = ScreenTestRepository(templateSession).apply {
+            swapResult = SubstitutionCandidatesResult.Ready(
+                sourceWorkoutExerciseId = "workout-exercise",
+                sourceExerciseId = "incline-dumbbell-press",
+                openSetIds = listOf("set-1", "set-2"),
+                preservedResolvedSetCount = 0,
+                candidates = listOf(
+                    SubstitutionCandidate(
+                        exercise = Exercise(
+                            id = "barbell-bench-press",
+                            name = "Barbell Bench Press",
+                            primaryMuscles = listOf("Chest"),
+                            type = ExerciseType.WEIGHT_REPS
+                        ),
+                        prescription = ExercisePrescription(ExerciseType.WEIGHT_REPS, 2, RepRange(8, 10)),
+                        openSetCount = 2,
+                        estimatedDurationSeconds = 270L,
+                        remainingWeeklyAllowanceAfterSwap = 4,
+                        reasonCodes = listOf(SubstitutionReasonCode.APPROVED_SUBSTITUTION_EDGE)
+                    )
+                ),
+                expectedProfileRevision = 1L
+            )
+        }
+        val vm = ActiveWorkoutViewModel(
+            SESSION_ID,
+            liveRepo,
+            app.container.exerciseCatalog,
+            WorkoutHistoryAnalyzer(),
+            elapsedRealtimeClock = clock
+        )
+        composeRule.setContent {
+            WallCrawlTheme {
+                ActiveWorkoutScreen(vm, NoVisualProvider, {}, {})
+            }
+        }
+        composeRule.onNodeWithText(text(R.string.swap_action)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.swap_choose_action)).assertIsDisplayed().performClick()
+        composeRule.onNodeWithText(text(R.string.live_add_warmup)).performScrollTo().performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.live_warmup_set_a11y).format("1")).assertExists()
+        composeRule.onNodeWithText(text(R.string.live_add_exercise)).performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
     fun confirmationDialogs_reserveRedForDestructiveActions() {
         showScreen()
 
@@ -628,6 +674,9 @@ private class ScreenTestRepository(initial: WorkoutSession, private val history:
     override suspend fun getCompletedSessionsInRange(startTimestamp: Long, endTimestampExclusive: Long): List<WorkoutSession> = emptyList()
     private val session = MutableStateFlow<WorkoutSession?>(initial)
     var rejectWrites: Boolean = false
+    var swapResult: SubstitutionCandidatesResult = SubstitutionCandidatesResult.Empty(
+        SubstitutionEmptyReason.NO_APPROVED_SUBSTITUTIONS
+    )
     var completeCalls: Int = 0
         private set
     var cancelCalls: Int = 0
@@ -714,6 +763,72 @@ private class ScreenTestRepository(initial: WorkoutSession, private val history:
 
     override suspend fun cancelWorkout(sessionId: String) {
         cancelCalls += 1
+    }
+
+    override suspend fun loadSubstitutionCandidates(
+        sessionId: String,
+        workoutExerciseId: String
+    ): SubstitutionCandidatesResult = swapResult
+
+    override suspend fun substituteExercise(
+        sessionId: String,
+        workoutExerciseId: String,
+        expectedOpenSetIds: List<String>,
+        expectedProfileRevision: Long,
+        candidateExerciseId: String
+    ): SubstitutionApplyResult {
+        val current = requireNotNull(session.value)
+        val idx = current.exercises.indexOfFirst { it.id == workoutExerciseId }
+        val existing = current.exercises[idx]
+        val updated = current.copy(
+            exercises = current.exercises.mapIndexed { i, ex ->
+                if (i != idx) ex else ex.copy(
+                    exerciseId = candidateExerciseId,
+                    substitution = ExerciseSubstitutionProvenance(
+                        plannedExerciseId = existing.exerciseId,
+                        plannedPrescription = existing.prescription,
+                        substitutedAtTimestamp = 2_000L
+                    )
+                )
+            }
+        )
+        session.value = updated
+        return SubstitutionApplyResult(updated, workoutExerciseId, idx)
+    }
+
+    override suspend fun addWorkingSet(sessionId: String, workoutExerciseId: String): LiveSetAddedResult {
+        val current = requireNotNull(session.value)
+        val ex = current.exercises.first { it.id == workoutExerciseId }
+        val added = WorkoutSet(
+            id = "added-work-${ex.sets.size + 1}",
+            workoutExerciseId = workoutExerciseId,
+            setNumber = ex.sets.size + 1,
+            type = SetType.NORMAL
+        )
+        val updated = current.copy(
+            exercises = current.exercises.map { if (it.id == workoutExerciseId) it.copy(sets = it.sets + added) else it }
+        )
+        session.value = updated
+        return LiveSetAddedResult(updated, added.id)
+    }
+
+    override suspend fun addWarmupSet(sessionId: String, workoutExerciseId: String): LiveSetAddedResult {
+        val current = requireNotNull(session.value)
+        val ex = current.exercises.first { it.id == workoutExerciseId }
+        val added = WorkoutSet(
+            id = "added-warmup-${ex.sets.size + 1}",
+            workoutExerciseId = workoutExerciseId,
+            setNumber = 1,
+            type = SetType.WARMUP
+        )
+        val updated = current.copy(
+            exercises = current.exercises.map {
+                if (it.id == workoutExerciseId) it.copy(sets = listOf(added) + it.sets.map { s -> s.copy(setNumber = s.setNumber + 1) })
+                else it
+            }
+        )
+        session.value = updated
+        return LiveSetAddedResult(updated, added.id)
     }
 
     private fun summary(current: WorkoutSession) = WorkoutSummary(

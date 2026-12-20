@@ -535,7 +535,8 @@ private fun WallCrawlAppContent(
                         exerciseCatalog = container.exerciseCatalog,
                         workoutHistoryAnalyzer = container.workoutHistoryAnalyzer,
                         programRepository = container.programRepository,
-                        userProfileRepository = container.userProfileRepository
+                        userProfileRepository = container.userProfileRepository,
+                        exerciseLocalizationSource = container.exerciseLocalizationSource
                     )
                 )
                 ActiveWorkoutScreen(
