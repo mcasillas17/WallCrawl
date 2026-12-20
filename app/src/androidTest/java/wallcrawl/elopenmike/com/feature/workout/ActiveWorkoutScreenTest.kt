@@ -26,10 +26,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
@@ -302,6 +304,7 @@ class ActiveWorkoutScreenTest {
         composeRule.waitForIdle()
 
         composeRule.onNodeWithContentDescription("Rest remaining 2:00").assertIsDisplayed()
+        composeRule.onNodeWithTag("rest-timer-progress").assertIsDisplayed()
 
         composeRule.onNodeWithText(text(R.string.rest_add_thirty)).performClick()
         composeRule.waitForIdle()
@@ -311,8 +314,7 @@ class ActiveWorkoutScreenTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription("Rest finished").assertIsDisplayed()
 
-        composeRule.onNodeWithContentDescription("Rest timer options").performClick()
-        composeRule.onNodeWithText("Dismiss timer").performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.guided_dismiss_timer)).performClick()
         composeRule.waitForIdle()
         composeRule.onAllNodes(hasTextStartingWith("Rest")).assertCountEquals(0)
     }
@@ -539,9 +541,12 @@ class ActiveWorkoutScreenTest {
         }
         composeRule.onNodeWithText(text(R.string.swap_action)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.swap_choose_action)).assertIsDisplayed().performClick()
-        composeRule.onNodeWithText(text(R.string.live_add_warmup)).performScrollTo().performClick()
+        composeRule.onNodeWithTag("unified-warmup-action").performScrollTo().performClick()
+        composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription(text(R.string.live_warmup_set_a11y).format("1")).assertExists()
-        composeRule.onNodeWithText(text(R.string.live_add_exercise)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("workout-more-actions").performScrollTo().performClick()
+        composeRule.onNodeWithTag("workout-tools-sheet").assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.live_add_exercise)).assertIsDisplayed()
     }
 
     @Test
@@ -583,7 +588,10 @@ class ActiveWorkoutScreenTest {
     fun warmupRampFlow_addsAndRemovesWarmupSetsForLoadedExercise() {
         showScreen()
 
-        composeRule.onNodeWithText("Add warm-up sets").performScrollTo().performClick()
+        // Only one unified warm-up entry point is visible at a time.
+        composeRule.onNodeWithText(text(R.string.warmup_ramp_add)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.live_add_warmup)).assertDoesNotExist()
+        composeRule.onNodeWithText(text(R.string.guided_warmup_action)).performScrollTo().performClick()
         composeRule.onNodeWithText("Add warm-up ramp").assertIsDisplayed()
         composeRule.onNodeWithText("Apply").performClick()
         composeRule.waitForIdle()
@@ -596,6 +604,100 @@ class ActiveWorkoutScreenTest {
         composeRule.waitForIdle()
         val afterRemove = runBlocking { repository.getActiveSessionOnce() }!!.exercises.single().sets
         assertThat(afterRemove.none { it.type == SetType.WARMUP }).isTrue()
+    }
+
+    @Test
+    fun tappingPositionPillOpensAllExercisesJumpSheetAndJumpsDirectly() {
+        val base = session()
+        val first = base.exercises.single().copy(supersetGroupId = "ss-1")
+        val second = first.copy(
+            id = "ex-2",
+            exerciseId = "lat-pulldown",
+            orderIndex = 1,
+            supersetGroupId = "ss-1",
+            sets = first.sets.map { it.copy(id = "ex2-${it.id}", workoutExerciseId = "ex-2") }
+        )
+        val third = first.copy(
+            id = "ex-3",
+            exerciseId = "barbell-back-squat",
+            orderIndex = 2,
+            supersetGroupId = null,
+            sets = first.sets.map { it.copy(id = "ex3-${it.id}", workoutExerciseId = "ex-3") }
+        )
+        val multiRepo = ScreenTestRepository(base.copy(exercises = listOf(first, second, third)))
+        val vm = ActiveWorkoutViewModel(
+            SESSION_ID,
+            multiRepo,
+            app.container.exerciseCatalog,
+            WorkoutHistoryAnalyzer(),
+            elapsedRealtimeClock = clock
+        )
+        composeRule.setContent {
+            WallCrawlTheme { ActiveWorkoutScreen(vm, NoVisualProvider, {}, {}) }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("workout-progress-track").assertIsDisplayed()
+        val pill = composeRule.onNodeWithTag("exercise-position-pill")
+        pill.assertHeightIsAtLeast(48.dp)
+        pill.performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("all-exercises-sheet").assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.guided_all_exercises_title)).assertIsDisplayed()
+        composeRule.onNodeWithTag("all-exercises-item-2").performClick()
+        composeRule.waitForIdle()
+
+        assertThat((vm.uiState.value as ActiveWorkoutUiState.Active).currentExerciseIndex).isEqualTo(2)
+    }
+
+    @Test
+    fun postSetFeedbackCardShowsRirHelpAndDismissesWithoutCancellingRest() {
+        showScreen()
+
+        composeRule.onNodeWithText("Log set").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("post-set-feedback-card").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.guided_effort_help_toggle)).performScrollTo().performClick()
+        composeRule.onNodeWithText(text(R.string.guided_rir_help)).performScrollTo().assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription(text(R.string.post_set_feedback_dismiss)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("post-set-feedback-card").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Rest remaining 2:00").assertIsDisplayed()
+    }
+
+    @Test
+    fun markingSetUnloggedOffersUndoSnackbarThatRestoresCompletion() {
+        showScreen()
+
+        composeRule.onNodeWithText("Log set").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Set 1").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText(text(R.string.guided_mark_unlogged)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        assertThat(runBlocking { repository.getActiveSessionOnce() }!!.exercises.single().sets.first().isCompleted).isFalse()
+        composeRule.onNodeWithText(text(R.string.guided_action_undo)).assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        assertThat(runBlocking { repository.getActiveSessionOnce() }!!.exercises.single().sets.first().isCompleted).isTrue()
+    }
+
+    @Test
+    fun leaveWorkoutOpensMaterialBottomSheetWithAllThreeActions() {
+        showScreen()
+
+        composeRule.onNodeWithContentDescription(text(R.string.guided_leave_workout)).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("leave-workout-sheet").assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.guided_keep_training)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.guided_resume_later)).assertIsDisplayed()
+        composeRule.onNodeWithText(text(R.string.guided_discard_workout)).assertIsDisplayed()
     }
 
     private fun showScreen() {

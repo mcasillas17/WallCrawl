@@ -119,6 +119,7 @@ class ActiveWorkoutViewModel(
             RestTimerUiState(
                 state = snapshot.state,
                 remainingSeconds = snapshot.remainingSeconds,
+                totalSeconds = snapshot.totalSeconds,
                 naturalExpirySequence = snapshot.naturalExpirySequence
             )
         } else {
@@ -136,7 +137,7 @@ class ActiveWorkoutViewModel(
     // drained once the active write lands so no gym-floor tap is silently dropped.
     private val writesInFlight = mutableSetOf<String>()
     private val inFlightOutcomes = mutableMapOf<String, SetPerformanceInput>()
-    private val queuedOutcomes = mutableMapOf<String, SetPerformanceInput>()
+    private val queuedOutcomes = mutableMapOf<String, Pair<SetPerformanceInput, Boolean>>()
     // The outcome most recently written for a set, held only until the observed session
     // catches up. Room commits a write before its invalidation-driven query re-emits, so
     // for a short window the session still reports the old row and the completion control
@@ -456,30 +457,39 @@ class ActiveWorkoutViewModel(
     }
 
     fun updateSet(setId: String, performance: SetPerformanceInput) {
-        updateSetInternal(setId, performance, exerciseDisplayName = null)
+        updateSetInternal(setId, performance, exerciseDisplayName = null, allowRestStart = true)
+    }
+
+    /**
+     * Restores a previously recorded set outcome (such as from an Undo action after
+     * marking a set unlogged) without starting a fresh rest countdown or auto-advancing.
+     */
+    fun restoreSetOutcome(setId: String, performance: SetPerformanceInput) {
+        updateSetInternal(setId, performance, exerciseDisplayName = null, allowRestStart = false)
     }
 
     private fun updateSetInternal(
         setId: String,
         performance: SetPerformanceInput,
-        exerciseDisplayName: String?
+        exerciseDisplayName: String?,
+        allowRestStart: Boolean = true
     ) {
         if (uiState.value !is ActiveWorkoutUiState.Active || confirmationFlow.value.ending) return
         val current = currentOutcome(setId)
         // A repeat of the outcome this set already has is a duplicate tap or a re-emitted
         // edit, not new information, so it is never written again.
         if (current == performance) return
-        val stoppedExerciseId = if (performance.stopReason == SetStopReason.PAIN_STOP && current?.stopReason != SetStopReason.PAIN_STOP) {
+        val stoppedExerciseId = if (allowRestStart && performance.stopReason == SetStopReason.PAIN_STOP && current?.stopReason != SetStopReason.PAIN_STOP) {
             exerciseContaining(setId)?.exerciseId
         } else null
         val wasCompleted = current?.isCompleted == true
         val targetSetType = findSet(setId)?.type
         // Rest starts only on a genuine false -> true completion transition, so editing a
         // value on an already-completed set never hands out another rest period.
-        val startsRest = performance.isCompleted && !wasCompleted
+        val startsRest = allowRestStart && performance.isCompleted && !wasCompleted
         val resolvedSet = performance.isCompleted || performance.stopReason != null
         if (!writesInFlight.add(setId)) {
-            queuedOutcomes[setId] = performance
+            queuedOutcomes[setId] = performance to allowRestStart
             return
         }
         inFlightOutcomes[setId] = performance
@@ -546,7 +556,7 @@ class ActiveWorkoutViewModel(
                 }
                 confirmationFlow.update { it.copy(saving = writesInFlight.isNotEmpty() || nextQueued != null) }
                 if (nextQueued != null) {
-                    updateSet(setId, nextQueued)
+                    updateSetInternal(setId, nextQueued.first, exerciseDisplayName = null, allowRestStart = nextQueued.second)
                 }
             }
         }
@@ -1258,6 +1268,8 @@ class ActiveWorkoutViewModel(
                     addExerciseSheet = AddExerciseSheetUiState(
                         isOpen = true,
                         query = "",
+                        selectedMuscle = null,
+                        availableMuscles = availableMusclesFrom(cached),
                         results = cached.all
                     )
                 )
@@ -1279,12 +1291,18 @@ class ActiveWorkoutViewModel(
                 }
                 val index = ExerciseSearchIndex(all, localization)
                 exerciseSearchIndex = index
+                val muscles = availableMusclesFrom(index)
                 liveEditFlow.update { state ->
                     if (!state.addExerciseSheet.isOpen) state
                     else state.copy(
                         addExerciseSheet = state.addExerciseSheet.copy(
                             isLoading = false,
-                            results = index.matching(state.addExerciseSheet.query),
+                            availableMuscles = muscles,
+                            results = filterAddExercises(
+                                index = index,
+                                query = state.addExerciseSheet.query,
+                                selectedMuscle = state.addExerciseSheet.selectedMuscle
+                            ),
                             errorRes = null
                         )
                     )
@@ -1310,11 +1328,47 @@ class ActiveWorkoutViewModel(
             state.copy(
                 addExerciseSheet = state.addExerciseSheet.copy(
                     query = query,
-                    results = index?.matching(query) ?: state.addExerciseSheet.results,
+                    results = index?.let {
+                        filterAddExercises(it, query, state.addExerciseSheet.selectedMuscle)
+                    } ?: state.addExerciseSheet.results,
                     errorRes = null
                 )
             )
         }
+    }
+
+    fun selectAddExerciseMuscleFilter(muscle: String?) {
+        val index = exerciseSearchIndex
+        liveEditFlow.update { state ->
+            state.copy(
+                addExerciseSheet = state.addExerciseSheet.copy(
+                    selectedMuscle = muscle,
+                    results = index?.let {
+                        filterAddExercises(it, state.addExerciseSheet.query, muscle)
+                    } ?: state.addExerciseSheet.results,
+                    errorRes = null
+                )
+            )
+        }
+    }
+
+    private fun availableMusclesFrom(index: ExerciseSearchIndex): List<String> =
+        index.all
+            .flatMap { it.primaryMuscles }
+            .groupingBy { it }
+            .eachCount()
+            .entries
+            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+            .map { it.key }
+
+    private fun filterAddExercises(
+        index: ExerciseSearchIndex,
+        query: String,
+        selectedMuscle: String?
+    ): List<Exercise> {
+        val matches = index.matching(query)
+        return if (selectedMuscle == null) matches
+        else matches.filter { selectedMuscle in it.primaryMuscles }
     }
 
     fun appendExercise(exerciseId: String) {
@@ -1421,7 +1475,7 @@ class ActiveWorkoutViewModel(
      * the observed session has not caught up yet, otherwise whatever is persisted.
      */
     private fun currentOutcome(setId: String): SetPerformanceInput? =
-        queuedOutcomes[setId]
+        queuedOutcomes[setId]?.first
             ?: inFlightOutcomes[setId]
             ?: outcomesAwaitingObservation[setId]
             ?: findSet(setId)?.toPerformanceInput()

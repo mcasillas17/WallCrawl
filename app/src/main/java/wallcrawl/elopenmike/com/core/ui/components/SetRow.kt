@@ -1,24 +1,35 @@
 package wallcrawl.elopenmike.com.core.ui.components
 
 import java.text.DecimalFormatSymbols
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.annotation.StringRes
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextOverflow
 import wallcrawl.elopenmike.com.core.model.MeasurementPrecision
 import wallcrawl.elopenmike.com.core.model.WeightUnit
 import androidx.compose.foundation.rememberScrollState
@@ -86,7 +97,6 @@ import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.model.WorkoutSet
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.labelRes
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 import wallcrawl.elopenmike.com.feature.workout.HoldTimerMode
 import wallcrawl.elopenmike.com.feature.workout.HoldTimerState
 import wallcrawl.elopenmike.com.feature.workout.HoldTimerUiState
@@ -248,6 +258,7 @@ fun GymFloorSetRow(
     displaySetNumber: Int = set.setNumber
 ) {
     val locale = LocalConfiguration.current.locales[0]
+    val haptics = LocalHapticFeedback.current
     val decimal = DecimalFormatSymbols.getInstance(locale).decimalSeparator.takeIf { it == ',' } ?: '.'
     val fields = SetInputField.forType(set.exerciseType)
     val setNumber = LocaleFormatting.formatCount(displaySetNumber, locale)
@@ -410,7 +421,10 @@ fun GymFloorSetRow(
                             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
                             .clickable(enabled = !saving, role = Role.Button) { edit(field, number) }
                             .semantics { contentDescription = choose }, contentAlignment = Alignment.Center) {
-                            Text(number, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                number,
+                                style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
+                            )
                         }
                     }
                     TextButton(onClick = { manualWeight = true }, enabled = !saving) {
@@ -429,7 +443,10 @@ fun GymFloorSetRow(
                 val optional = field == SetInputField.ASSISTANCE || set.exerciseType == ExerciseType.DISTANCE_DURATION
                 val clear = optional && !increase && (current == null || current == 0.0)
                 val value = if (clear) "" else exactMeasurement(next, decimal)
-                if (value != textFor(field)) edit(field, value)
+                if (value != textFor(field)) {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    edit(field, value)
+                }
             }
 
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -439,13 +456,46 @@ fun GymFloorSetRow(
                     Column(
                         Modifier.weight(1f).heightIn(min = MIN_TOUCH_TARGET)
                             .clickable(enabled = !saving, role = Role.Button) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 stepIndex = (stepIndex + 1) % field.increments.size
-                            }.semantics { contentDescription = adjustDescription },
-                        verticalArrangement = Arrangement.Center
+                            }.semantics(mergeDescendants = true) { contentDescription = adjustDescription },
+                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                     ) {
-                        Text(fieldName, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text("±$amount", style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            fieldName,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Tune,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = "±$amount",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
                     }
                 } else {
                     Text(fieldName, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
@@ -462,7 +512,8 @@ fun GymFloorSetRow(
                     .semantics(mergeDescendants = true) { contentDescription = description },
                     contentAlignment = Alignment.Center) {
                     Text(textFor(field).ifBlank { stringResource(R.string.value_not_available) },
-                        style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurface)
                 }
                 StepButton(true, stringResource(R.string.set_field_increase_accessibility, label, setNumber),
                     { step(true) }, enabled = !saving, repeatOnHold = parsed(field) != field.maximum)
@@ -480,7 +531,11 @@ fun GymFloorSetRow(
         }
         WallCrawlPrimaryButton(
             text = stringResource(if (set.isCompleted) R.string.guided_save_changes else R.string.guided_log_set),
-            onClick = { submitted = true; onCompletionChanged(draft(), true) },
+            onClick = {
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                submitted = true
+                onCompletionChanged(draft(), true)
+            },
             enabled = !saving && error == null
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -696,6 +751,8 @@ private fun EffortControls(
     onRecordEffort: (rpe: Float?, rir: Int?) -> Unit
 ) {
     val locale = LocalConfiguration.current.locales[0]
+    val haptics = LocalHapticFeedback.current
+    var showEffortHelp by rememberSaveable(setNumber) { mutableStateOf(false) }
     val rpeText = rpe?.let { LocaleFormatting.formatMeasurement(it.toDouble(), locale) }
     val rpeAnnouncement = stringResource(
         R.string.effort_rpe_value_accessibility,
@@ -703,11 +760,35 @@ private fun EffortControls(
         rpeText ?: stringResource(R.string.effort_not_recorded)
     )
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = stringResource(R.string.effort_optional),
-            fontSize = 12.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = stringResource(R.string.effort_optional),
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f)
+            )
+            IconButton(
+                onClick = { showEffortHelp = !showEffortHelp },
+                modifier = Modifier.sizeIn(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                    contentDescription = stringResource(R.string.guided_effort_help_toggle),
+                    tint = if (showEffortHelp) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+        if (showEffortHelp) {
+            Text(
+                text = stringResource(R.string.guided_effort_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -726,12 +807,16 @@ private fun EffortControls(
                     setNumber
                 ),
                 onClick = {
-                    onRecordEffort(((rpe ?: 0f) - 0.5f).coerceIn(0f, 10f), rir)
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onRecordEffort(stepRpe(rpe, increase = false), rir)
                 }
             )
             Text(
                 text = rpeText ?: stringResource(R.string.value_not_available),
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .width(40.dp)
@@ -745,7 +830,8 @@ private fun EffortControls(
                     setNumber
                 ),
                 onClick = {
-                    onRecordEffort(((rpe ?: 0f) + 0.5f).coerceIn(0f, 10f), rir)
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onRecordEffort(stepRpe(rpe, increase = true), rir)
                 }
             )
             TextButton(
@@ -812,6 +898,7 @@ private fun HoldTimerCard(
     var modeName by rememberSaveable(setId) { mutableStateOf(HoldTimerMode.COUNTDOWN.name) }
     var usePrep by rememberSaveable(setId) { mutableStateOf(true) }
     var switchSides by rememberSaveable(setId, defaultUnilateral) { mutableStateOf(defaultUnilateral) }
+    var showOptions by rememberSaveable(setId) { mutableStateOf(false) }
     val selectedMode = HoldTimerMode.entries.firstOrNull { it.name == modeName } ?: HoldTimerMode.COUNTDOWN
 
     val forThisSet = holdTimer.isForSet(setId)
@@ -820,6 +907,10 @@ private fun HoldTimerCard(
     val isLive = stateForSet is HoldTimerState.Preparing ||
         stateForSet is HoldTimerState.Running ||
         stateForSet is HoldTimerState.Paused
+
+    LaunchedEffect(isLive) {
+        if (isLive) showOptions = false
+    }
 
     val activeMode = when (stateForSet) {
         is HoldTimerState.Preparing -> stateForSet.mode
@@ -861,7 +952,11 @@ private fun HoldTimerCard(
     WallCrawlCard(
         cornerRadius = 12.dp,
         contentPadding = 12.dp,
-        borderColor = if (holdTimer.isSideTwo && forThisSet) CrimsonRedPrimary else MaterialTheme.colorScheme.outline
+        borderColor = if (holdTimer.isSideTwo && forThisSet) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outline
+        }
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -883,7 +978,7 @@ private fun HoldTimerCard(
                             R.string.hold_timer_target_reference,
                             LocaleFormatting.formatCount(targetSeconds, locale)
                         ),
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -904,7 +999,7 @@ private fun HoldTimerCard(
                     val prepA11y = stringResource(R.string.hold_timer_preparing_accessibility, prepCount)
                     Text(
                         text = prepCount,
-                        style = MaterialTheme.typography.headlineLarge,
+                        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.clearAndSetSemantics { contentDescription = prepA11y }
                     )
@@ -917,7 +1012,7 @@ private fun HoldTimerCard(
                     }
                     Text(
                         text = formattedTime,
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.clearAndSetSemantics { contentDescription = timeA11y }
                     )
@@ -946,65 +1041,122 @@ private fun HoldTimerCard(
                 LinearProgressIndicator(
                     progress = { holdTimer.progress.coerceIn(0f, 1f) },
                     modifier = Modifier.fillMaxWidth(),
-                    color = CrimsonRedPrimary,
+                    color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.outlineVariant
                 )
             }
 
             if (!isLive) {
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                val optionsSummary = buildList {
+                    add(
+                        stringResource(
+                            if (selectedMode == HoldTimerMode.COUNTDOWN) R.string.hold_timer_mode_countdown
+                            else R.string.hold_timer_mode_count_up
+                        )
+                    )
+                    if (usePrep) add(stringResource(R.string.hold_timer_prep_toggle))
+                    if (switchSides && targetSeconds >= 2) {
+                        add(stringResource(R.string.hold_timer_switch_sides_toggle))
+                    }
+                }.joinToString(" · ")
+                val optionsLabel = stringResource(R.string.guided_hold_timer_options)
+                Surface(
+                    onClick = { showOptions = !showOptions },
+                    enabled = enabled,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = MIN_TOUCH_TARGET)
+                        .testTag("hold-timer-options-toggle")
+                        .semantics(mergeDescendants = true) {
+                            contentDescription = optionsLabel
+                            stateDescription = optionsSummary
+                        }
                 ) {
-                    FilterChip(
-                        selected = selectedMode == HoldTimerMode.COUNTDOWN,
-                        enabled = enabled,
-                        onClick = { modeName = HoldTimerMode.COUNTDOWN.name },
-                        label = {
-                            Text(
-                                stringResource(R.string.hold_timer_mode_countdown),
-                                color = LocalContentColor.current
-                            )
-                        },
-                        modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
-                    )
-                    FilterChip(
-                        selected = selectedMode == HoldTimerMode.COUNT_UP,
-                        enabled = enabled,
-                        onClick = { modeName = HoldTimerMode.COUNT_UP.name },
-                        label = {
-                            Text(
-                                stringResource(R.string.hold_timer_mode_count_up),
-                                color = LocalContentColor.current
-                            )
-                        },
-                        modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
-                    )
-                    FilterChip(
-                        selected = usePrep,
-                        enabled = enabled,
-                        onClick = { usePrep = !usePrep },
-                        label = {
-                            Text(
-                                stringResource(R.string.hold_timer_prep_toggle),
-                                color = LocalContentColor.current
-                            )
-                        },
-                        modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
-                    )
-                    FilterChip(
-                        selected = switchSides,
-                        enabled = enabled && targetSeconds >= 2,
-                        onClick = { switchSides = !switchSides },
-                        label = {
-                            Text(
-                                stringResource(R.string.hold_timer_switch_sides_toggle),
-                                color = LocalContentColor.current
-                            )
-                        },
-                        modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Tune,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = optionsSummary,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Icon(
+                            imageVector = if (showOptions) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+                if (showOptions) {
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedMode == HoldTimerMode.COUNTDOWN,
+                            enabled = enabled,
+                            onClick = { modeName = HoldTimerMode.COUNTDOWN.name },
+                            label = {
+                                Text(
+                                    stringResource(R.string.hold_timer_mode_countdown),
+                                    color = LocalContentColor.current
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        )
+                        FilterChip(
+                            selected = selectedMode == HoldTimerMode.COUNT_UP,
+                            enabled = enabled,
+                            onClick = { modeName = HoldTimerMode.COUNT_UP.name },
+                            label = {
+                                Text(
+                                    stringResource(R.string.hold_timer_mode_count_up),
+                                    color = LocalContentColor.current
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        )
+                        FilterChip(
+                            selected = usePrep,
+                            enabled = enabled,
+                            onClick = { usePrep = !usePrep },
+                            label = {
+                                Text(
+                                    stringResource(R.string.hold_timer_prep_toggle),
+                                    color = LocalContentColor.current
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        )
+                        FilterChip(
+                            selected = switchSides,
+                            enabled = enabled && targetSeconds >= 2,
+                            onClick = { switchSides = !switchSides },
+                            label = {
+                                Text(
+                                    stringResource(R.string.hold_timer_switch_sides_toggle),
+                                    color = LocalContentColor.current
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        )
+                    }
                 }
             }
 
@@ -1229,6 +1381,19 @@ private fun NumericFieldEntryDialog(
 }
 
 internal val MIN_TOUCH_TARGET = 48.dp
+
+internal const val DEFAULT_RPE_START_HIGH = 7.0f
+internal const val DEFAULT_RPE_START_LOW = 6.0f
+
+/**
+ * Steps RPE by 0.5 within 0..10. Starting from an unset RPE jumps directly into a realistic
+ * working range (7.0 on `+`, 6.0 on `−`) instead of counting up from 0.5.
+ */
+internal fun stepRpe(current: Float?, increase: Boolean): Float = when {
+    current == null -> if (increase) DEFAULT_RPE_START_HIGH else DEFAULT_RPE_START_LOW
+    increase -> (current + 0.5f).coerceIn(0f, 10f)
+    else -> (current - 0.5f).coerceIn(0f, 10f)
+}
 /**
  * Whether this performance update is safe to submit to the repository as-is. A set
  * marked complete must carry valid, positive values for whatever this exercise type

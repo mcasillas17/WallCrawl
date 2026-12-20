@@ -60,6 +60,9 @@ class RestTimerStateMachine(
     /** Elapsed-realtime instant this rest period began, used to clamp extensions. */
     private var restStartedAtElapsedRealtime: Long = 0L
 
+    /** Total duration in seconds for the active countdown progress bar. */
+    private var totalRestSeconds: Int = 0
+
     /**
      * Starts (or replaces) the rest period for [setId] using that exercise's persisted
      * rest length. A rest length of zero or less skips the running state entirely and
@@ -68,11 +71,13 @@ class RestTimerStateMachine(
     fun start(setId: String, restSeconds: Int) {
         val clamped = restSeconds.coerceAtMost(maxRestSeconds)
         if (clamped <= 0) {
+            totalRestSeconds = 0
             _state.value = RestTimerState.Idle
             return
         }
         val now = clock.elapsedRealtimeMillis()
         restStartedAtElapsedRealtime = now
+        totalRestSeconds = clamped
         _state.value = RestTimerState.Running(
             setId = setId,
             deadlineElapsedRealtime = now + clamped * 1_000L
@@ -85,13 +90,14 @@ class RestTimerStateMachine(
      * user means when they ask for more rest after the countdown has already ended.
      */
     fun addThirtySeconds() {
-        val setId = when (val current = _state.value) {
-            is RestTimerState.Running -> current.setId
-            is RestTimerState.Expired -> current.setId
+        val previous = _state.value
+        val setId = when (previous) {
+            is RestTimerState.Running -> previous.setId
+            is RestTimerState.Expired -> previous.setId
             RestTimerState.Idle -> return
         }
         val now = clock.elapsedRealtimeMillis()
-        val currentDeadline = (_state.value as? RestTimerState.Running)
+        val currentDeadline = (previous as? RestTimerState.Running)
             ?.deadlineElapsedRealtime
             ?: now
         val maximumDeadline = restStartedAtElapsedRealtime + maxRestSeconds * 1_000L
@@ -102,6 +108,13 @@ class RestTimerStateMachine(
             return
         }
         _state.value = RestTimerState.Running(setId = setId, deadlineElapsedRealtime = extended)
+        val remaining = remainingSeconds()
+        totalRestSeconds = if (previous is RestTimerState.Expired) {
+            remaining.coerceAtLeast(1)
+        } else {
+            val totalSpan = ((extended - restStartedAtElapsedRealtime) / 1_000L).toInt()
+            maxOf(totalRestSeconds, totalSpan, remaining)
+        }
     }
 
     /** Ends the countdown early; rest is over, but the app still knows which set it followed. */
@@ -112,6 +125,7 @@ class RestTimerStateMachine(
 
     /** Dismisses rest entirely. */
     fun cancel() {
+        totalRestSeconds = 0
         _state.value = RestTimerState.Idle
     }
 
@@ -144,6 +158,9 @@ class RestTimerStateMachine(
         return (running.deadlineElapsedRealtime - clock.elapsedRealtimeMillis()).coerceAtLeast(0L)
     }
 
+    /** Total duration in seconds for the current countdown window, used for progress display. */
+    fun totalSeconds(): Int = totalRestSeconds
+
     companion object {
         /** Mirrors `ExercisePrescription`'s valid rest range. */
         const val MAX_REST_SECONDS: Int = 1_800
@@ -162,6 +179,7 @@ data class RestTimerSnapshot(
     val state: RestTimerState = RestTimerState.Idle,
     val remainingSeconds: Int = 0,
     val remainingMillis: Long = 0L,
+    val totalSeconds: Int = 0,
     val context: ActiveRestContext? = null,
     val naturalExpirySequence: Long = 0L
 ) {
@@ -269,6 +287,7 @@ class RestTimerCoordinator(
             state = machine.state.value,
             remainingSeconds = machine.remainingSeconds(),
             remainingMillis = machine.remainingMillis(),
+            totalSeconds = machine.totalSeconds(),
             context = context,
             naturalExpirySequence = naturalExpirySequence
         )

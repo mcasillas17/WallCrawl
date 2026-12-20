@@ -1,6 +1,7 @@
 package wallcrawl.elopenmike.com.feature.workout
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,25 +12,30 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -53,12 +59,12 @@ import wallcrawl.elopenmike.com.core.model.SubstitutionEmptyReason
 import wallcrawl.elopenmike.com.core.model.SubstitutionReasonCode
 import wallcrawl.elopenmike.com.core.model.SubstitutionStaleReason
 import wallcrawl.elopenmike.com.core.model.WeightUnit
+import wallcrawl.elopenmike.com.core.ui.components.MIN_TOUCH_TARGET
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlSecondaryButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -85,6 +91,7 @@ internal fun SwapExerciseSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp)
                 .testTag("swap-exercise-sheet"),
@@ -100,11 +107,14 @@ internal fun SwapExerciseSheet(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).semantics { heading() }
                 )
-                TextButton(
+                IconButton(
                     onClick = onDismiss,
                     enabled = state !is SwapSheetUiState.Applying
                 ) {
-                    Text(stringResource(R.string.action_close))
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_close)
+                    )
                 }
             }
 
@@ -119,7 +129,7 @@ internal fun SwapExerciseSheet(
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(24.dp),
-                            color = CrimsonRedPrimary,
+                            color = MaterialTheme.colorScheme.primary,
                             strokeWidth = 2.dp
                         )
                         Text(
@@ -137,7 +147,7 @@ internal fun SwapExerciseSheet(
                     ) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(24.dp),
-                            color = CrimsonRedPrimary,
+                            color = MaterialTheme.colorScheme.primary,
                             strokeWidth = 2.dp
                         )
                         Text(
@@ -231,7 +241,7 @@ internal fun SwapExerciseSheet(
                 }
 
                 is SwapSheetUiState.PersistenceError -> {
-                    WallCrawlCard(borderColor = CrimsonRedPrimary, contentPadding = 12.dp) {
+                    WallCrawlCard(borderColor = MaterialTheme.colorScheme.error, contentPadding = 12.dp) {
                         Text(
                             text = stringResource(R.string.swap_persistence_error_title),
                             style = MaterialTheme.typography.titleSmall,
@@ -345,21 +355,25 @@ private fun SwapCandidateCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                candidate.reasonCodes.forEach { reason ->
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = MaterialTheme.shapes.small
-                    ) {
-                        Text(
-                            text = stringResource(substitutionReasonRes(reason)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
+            val visibleReasons = topSwapReasons(candidate.reasonCodes)
+            if (visibleReasons.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    visibleReasons.forEach { reason ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            shape = MaterialTheme.shapes.small
+                        ) {
+                            Text(
+                                text = stringResource(substitutionReasonRes(reason)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -431,7 +445,8 @@ internal fun AddExerciseSheet(
     state: AddExerciseSheetUiState,
     onQueryChange: (String) -> Unit,
     onSelectExercise: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onSelectMuscle: (String?) -> Unit = {}
 ) {
     if (!state.isOpen) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -445,6 +460,7 @@ internal fun AddExerciseSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 24.dp)
                 .testTag("add-exercise-sheet"),
@@ -460,8 +476,11 @@ internal fun AddExerciseSheet(
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f).semantics { heading() }
                 )
-                TextButton(onClick = onDismiss, enabled = !state.isSaving) {
-                    Text(stringResource(R.string.action_close))
+                IconButton(onClick = onDismiss, enabled = !state.isSaving) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_close)
+                    )
                 }
             }
 
@@ -472,8 +491,58 @@ internal fun AddExerciseSheet(
                 singleLine = true,
                 enabled = !state.isSaving,
                 label = { Text(stringResource(R.string.live_add_exercise_search)) },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) }
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                trailingIcon = if (state.query.isNotEmpty()) {
+                    {
+                        IconButton(
+                            onClick = { onQueryChange("") },
+                            enabled = !state.isSaving
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.guided_clear_search)
+                            )
+                        }
+                    }
+                } else null
             )
+
+            if (state.availableMuscles.isNotEmpty()) {
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().testTag("add-exercise-muscle-filters"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item(key = "__all__") {
+                        FilterChip(
+                            selected = state.selectedMuscle == null,
+                            enabled = !state.isSaving,
+                            onClick = { onSelectMuscle(null) },
+                            label = {
+                                Text(
+                                    stringResource(R.string.guided_filter_all),
+                                    color = LocalContentColor.current
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        )
+                    }
+                    items(state.availableMuscles, key = { it }) { muscle ->
+                        val isSelected = state.selectedMuscle == muscle
+                        FilterChip(
+                            selected = isSelected,
+                            enabled = !state.isSaving,
+                            onClick = { onSelectMuscle(if (isSelected) null else muscle) },
+                            label = {
+                                Text(
+                                    vocabulary.muscle(muscle),
+                                    color = LocalContentColor.current
+                                )
+                            },
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        )
+                    }
+                }
+            }
 
             state.errorRes?.let { errorRes ->
                 Text(
@@ -489,7 +558,7 @@ internal fun AddExerciseSheet(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator(color = CrimsonRedPrimary)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             } else if (state.results.isEmpty()) {
                 Text(
@@ -506,7 +575,16 @@ internal fun AddExerciseSheet(
                         val title = vocabulary.exerciseName(exercise.id, exercise.name)
                         val muscles = exercise.primaryMuscles
                             .map(vocabulary::muscle)
+                            .distinct()
                             .joinToString(stringResource(R.string.list_separator))
+                        val equipment = exercise.listedEquipment
+                            .map(vocabulary::equipment)
+                            .distinct()
+                            .joinToString(stringResource(R.string.list_separator))
+                        val meta = listOfNotNull(
+                            muscles.takeIf { it.isNotBlank() },
+                            equipment.takeIf { it.isNotBlank() }
+                        ).joinToString(" · ")
                         Surface(
                             onClick = { onSelectExercise(exercise.id) },
                             enabled = !state.isSaving,
@@ -515,14 +593,14 @@ internal fun AddExerciseSheet(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp)
+                                    .heightIn(min = MIN_TOUCH_TARGET)
                                     .padding(vertical = 10.dp, horizontal = 4.dp),
                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
                                 Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                                if (muscles.isNotBlank()) {
+                                if (meta.isNotBlank()) {
                                     Text(
-                                        muscles,
+                                        meta,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -536,6 +614,31 @@ internal fun AddExerciseSheet(
         }
     }
 }
+
+private val SWAP_REASON_PRIORITY = listOf(
+    SubstitutionReasonCode.SAME_PRIMARY_MUSCLE,
+    SubstitutionReasonCode.SAME_MOVEMENT_PATTERN,
+    SubstitutionReasonCode.PRIOR_HISTORY_AVAILABLE,
+    SubstitutionReasonCode.APPROVED_SUBSTITUTION_EDGE,
+    SubstitutionReasonCode.CAPABILITY_COMFORTABLE,
+    SubstitutionReasonCode.PRESERVED_SESSION_CONSTRAINTS,
+    SubstitutionReasonCode.WITHIN_REMAINING_DURATION,
+    SubstitutionReasonCode.WITHIN_WEEKLY_ALLOWANCE,
+    SubstitutionReasonCode.SUPPORTED_OPTION
+)
+
+internal fun topSwapReasons(
+    reasons: List<SubstitutionReasonCode>,
+    maxCount: Int = MAX_VISIBLE_SWAP_REASONS
+): List<SubstitutionReasonCode> = reasons
+    .distinct()
+    .sortedBy { code ->
+        val index = SWAP_REASON_PRIORITY.indexOf(code)
+        if (index >= 0) index else SWAP_REASON_PRIORITY.size
+    }
+    .take(maxCount)
+
+private const val MAX_VISIBLE_SWAP_REASONS = 3
 
 @StringRes
 internal fun substitutionReasonRes(code: SubstitutionReasonCode): Int = when (code) {

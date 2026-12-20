@@ -1,55 +1,76 @@
 package wallcrawl.elopenmike.com.feature.workout
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.EditNote
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.OpenInFull
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.SwapHoriz
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LocalContentColor
 import wallcrawl.elopenmike.com.core.ai.FirstWeightGuidance
 import wallcrawl.elopenmike.com.core.ai.FirstWeightGuidancePolicy
 import wallcrawl.elopenmike.com.core.ai.WarmupRampGenerator
 import wallcrawl.elopenmike.com.core.ai.WarmupSetSpec
 import wallcrawl.elopenmike.com.core.model.BarbellPlateCalculator
 import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
+import wallcrawl.elopenmike.com.core.model.SetPerformanceInput
 import wallcrawl.elopenmike.com.core.model.SetType
 import wallcrawl.elopenmike.com.core.model.SupersetGrouping
+import wallcrawl.elopenmike.com.core.model.WorkoutExercise
 import wallcrawl.elopenmike.com.core.model.WorkoutTemplate
 import wallcrawl.elopenmike.com.core.model.convertWeightForEditing
 import wallcrawl.elopenmike.com.core.ui.components.MIN_TOUCH_TARGET
@@ -112,13 +133,14 @@ import wallcrawl.elopenmike.com.core.ui.components.WorkoutPhaseLabel
 import wallcrawl.elopenmike.com.core.ui.components.GymFloorSetRow
 import wallcrawl.elopenmike.com.core.ui.components.restCountdownLabel
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
+import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlSecondaryButton
 import wallcrawl.elopenmike.com.core.ui.components.WorkoutTimerPreferencesContent
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.DateFormat
 import java.util.Date
 
@@ -148,7 +170,7 @@ fun ActiveWorkoutScreen(
         when (val state = uiState) {
             is ActiveWorkoutUiState.Loading -> {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = CrimsonRedPrimary)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             }
 
@@ -159,7 +181,7 @@ fun ActiveWorkoutScreen(
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    WallCrawlCard(borderColor = CrimsonRedPrimary) {
+                    WallCrawlCard(borderColor = MaterialTheme.colorScheme.error) {
                         Text(
                             stringResource(R.string.workout_error_title),
                             color = MaterialTheme.colorScheme.error,
@@ -230,14 +252,25 @@ fun ActiveWorkoutScreen(
                 sessionState.SaveableStateProvider(state.session.id) {
                     var leaving by rememberSaveable { mutableStateOf(false) }
                     var showTimerSettings by rememberSaveable { mutableStateOf(false) }
+                    val snackbarHostState = remember { SnackbarHostState() }
                     BackHandler { if (!state.isSaving) leaving = true }
-                    ActiveWorkoutContent(
-                        state = state,
-                        visualProvider = visualProvider,
-                        viewModel = viewModel,
-                        onLeave = { leaving = true },
-                        onOpenTimerSettings = { showTimerSettings = true }
-                    )
+                    Box(Modifier.fillMaxSize()) {
+                        ActiveWorkoutContent(
+                            state = state,
+                            visualProvider = visualProvider,
+                            viewModel = viewModel,
+                            snackbarHostState = snackbarHostState,
+                            onLeave = { leaving = true },
+                            onOpenTimerSettings = { showTimerSettings = true }
+                        )
+                        SnackbarHost(
+                            hostState = snackbarHostState,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .navigationBarsPadding()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                        )
+                    }
                     if (showTimerSettings) {
                         WorkoutTimerSettingsDialog(
                             preferences = state.timerPreferences,
@@ -249,24 +282,18 @@ fun ActiveWorkoutScreen(
                         )
                     }
                     if (leaving) {
-                        AlertDialog(
-                            onDismissRequest = { leaving = false },
-                            title = { Text(stringResource(R.string.guided_leave_workout)) },
-                            text = {
-                                Column {
-                                    TextButton(enabled = !state.isSaving, onClick = {
-                                        leaving = false
-                                        onLeaveForLater()
-                                    }) { Text(stringResource(R.string.guided_resume_later), color = MaterialTheme.colorScheme.onSurface) }
-                                    TextButton(enabled = !state.isSaving, onClick = {
-                                        leaving = false
-                                        viewModel.requestCancel()
-                                    }) { Text(stringResource(R.string.guided_discard_workout), color = MaterialTheme.colorScheme.error) }
-                                }
+                        LeaveWorkoutSheet(
+                            enabled = !state.isSaving,
+                            onKeepTraining = { leaving = false },
+                            onLeaveForLater = {
+                                leaving = false
+                                onLeaveForLater()
                             },
-                            confirmButton = { TextButton(onClick = { leaving = false }) {
-                                Text(stringResource(R.string.guided_keep_training), color = MaterialTheme.colorScheme.onSurface)
-                            } }
+                            onDiscardWorkout = {
+                                leaving = false
+                                viewModel.requestCancel()
+                            },
+                            onDismiss = { leaving = false }
                         )
                     }
                 }
@@ -327,7 +354,8 @@ fun ActiveWorkoutScreen(
                     state = state.addExerciseSheet,
                     onQueryChange = viewModel::updateAddExerciseQuery,
                     onSelectExercise = viewModel::appendExercise,
-                    onDismiss = viewModel::dismissAddExerciseSheet
+                    onDismiss = viewModel::dismissAddExerciseSheet,
+                    onSelectMuscle = viewModel::selectAddExerciseMuscleFilter
                 )
             }
         }
@@ -340,17 +368,23 @@ private fun ActiveWorkoutContent(
     state: ActiveWorkoutUiState.Active,
     visualProvider: ExerciseVisualProvider,
     viewModel: ActiveWorkoutViewModel,
+    snackbarHostState: SnackbarHostState,
     onLeave: () -> Unit,
     onOpenTimerSettings: () -> Unit
 ) {
     val exercise = state.currentExercise ?: return
     val locale = LocalConfiguration.current.locales[0]
     val vocabulary = LocalExerciseVocabulary.current
+    val snackbarScope = rememberCoroutineScope()
     val name = vocabulary.exerciseName(exercise.exerciseId, state.currentCatalogExercise?.name)
     val position = stringResource(R.string.workout_exercise_position,
         LocaleFormatting.formatCount(state.currentExerciseIndex + 1, locale),
         LocaleFormatting.formatCount(state.totalExercises, locale))
+    val openOverviewLabel = stringResource(R.string.guided_all_exercises_open)
+    val undoLabel = stringResource(R.string.guided_action_undo)
     val exerciseState = rememberSaveableStateHolder()
+    var showAllExercises by rememberSaveable { mutableStateOf(false) }
+    var showWorkoutTools by rememberSaveable { mutableStateOf(false) }
     val timerButtonLabel = stringResource(R.string.timer_settings_button_accessibility)
     val awakeStateLabel = stringResource(
         if (state.timerPreferences.keepScreenAwake) R.string.timer_settings_screen_awake_on
@@ -385,6 +419,11 @@ private fun ActiveWorkoutContent(
                 Text(stringResource(R.string.workout_action_finish), color = MaterialTheme.colorScheme.onSurface)
             }
         }
+
+        WorkoutProgressTrack(
+            exercises = state.session.exercises,
+            currentExerciseIndex = state.currentExerciseIndex
+        )
 
         exerciseState.SaveableStateProvider(exercise.id) {
             val sets = exercise.sets
@@ -493,18 +532,61 @@ private fun ActiveWorkoutContent(
             }.verticalScroll(scroll).padding(bottom = 8.dp), reservedControlsHeight = 344.dp, heading = {
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(position, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.clearAndSetSemantics {
-                            liveRegion = LiveRegionMode.Polite
-                            contentDescription = "$position, $name"
-                        })
-                    state.supersetLabel?.let { label ->
-                        Text(
-                            stringResource(R.string.superset_group_header, label.groupLetter),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = CrimsonRedPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = MIN_TOUCH_TARGET)
+                                .testTag("exercise-position-pill")
+                                .clickable(
+                                    enabled = !state.isSaving,
+                                    role = Role.Button,
+                                    onClickLabel = openOverviewLabel
+                                ) { showAllExercises = true }
+                                .semantics(mergeDescendants = true) {
+                                    liveRegion = LiveRegionMode.Polite
+                                    contentDescription = "$position, $name"
+                                },
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                shape = RoundedCornerShape(999.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = position,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.ExpandMore,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                            }
+                        }
+                        state.supersetLabel?.let { label ->
+                            Text(
+                                stringResource(R.string.superset_group_header, label.groupLetter),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                     WorkoutPhaseLabel(exercise.prescription.purpose)
                     Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -577,21 +659,11 @@ private fun ActiveWorkoutContent(
                         restTimer = state.restTimer,
                         onAddRest = viewModel::addRestTime,
                         onSkipRest = viewModel::skipRest,
-                        onCancelRest = viewModel::cancelRest,
-                        onOpenTimerSettings = onOpenTimerSettings,
-                        quickFeedbackSet = quickFeedbackSet,
-                        quickFeedbackDisplayNumber = quickFeedbackDisplayNumber,
-                        progressionReadiness = state.progressionReadiness,
-                        enabled = !state.isSaving,
-                        onRecordFeltManageable = { manageable ->
-                            quickFeedbackSet?.let { viewModel.recordFeltManageable(it.id, manageable) }
-                        },
-                        onRecordRir = { rir ->
-                            quickFeedbackSet?.let { viewModel.recordEffort(it.id, it.rpe, rir) }
-                        }
+                        onCancelRest = viewModel::cancelRest
                     )
-                } else if (quickFeedbackSet != null && quickFeedbackDisplayNumber != null) {
-                    StandalonePostSetFeedbackCard(
+                }
+                if (quickFeedbackSet != null && quickFeedbackDisplayNumber != null) {
+                    PostSetFeedbackCard(
                         set = quickFeedbackSet,
                         displayNumber = quickFeedbackDisplayNumber,
                         progressionReadiness = state.progressionReadiness,
@@ -645,30 +717,17 @@ private fun ActiveWorkoutContent(
                 if (quickFeedbackSet == null && state.progressionReadiness != ProgressionFeedbackReadiness.NotApplicable) {
                     ProgressionReadinessHint(state.progressionReadiness)
                 }
-                if (canAddWarmups || canRemoveUnloggedWarmups) {
+                if (canRemoveUnloggedWarmups) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Start) {
-                        if (canAddWarmups) {
-                            TextButton(
-                                onClick = { showWarmupDialog = true },
-                                enabled = !state.isSaving,
-                                modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
-                            ) {
-                                Text(
-                                    stringResource(R.string.warmup_ramp_add),
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        } else if (canRemoveUnloggedWarmups) {
-                            TextButton(
-                                onClick = viewModel::removeUnloggedWarmupSets,
-                                enabled = !state.isSaving,
-                                modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
-                            ) {
-                                Text(
-                                    stringResource(R.string.warmup_ramp_remove),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                        TextButton(
+                            onClick = viewModel::removeUnloggedWarmupSets,
+                            enabled = !state.isSaving,
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        ) {
+                            Text(
+                                stringResource(R.string.warmup_ramp_remove),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -715,6 +774,10 @@ private fun ActiveWorkoutContent(
                         } else if (warmupSets.isNotEmpty() && workOrdinal >= 0) {
                             workOrdinal + 1
                         } else set.setNumber
+                        val unloggedSetMessage = stringResource(
+                            R.string.guided_set_marked_unlogged,
+                            LocaleFormatting.formatCount(selectedDisplayNumber, locale)
+                        )
                         GymFloorSetRow(
                             set = set, weightUnit = state.weightUnit.symbol, previousSet = comparable,
                             precedingWorkSet = precedingWorkSet,
@@ -747,8 +810,22 @@ private fun ActiveWorkoutContent(
                             } else null,
                             displaySetNumber = selectedDisplayNumber,
                             onCompletionChanged = { values, completed ->
+                                val priorOutcome = if (!completed && set.isResolved) set.asRestorableOutcome() else null
                                 if (!set.isResolved && completed) awaitingResolution = set.id
                                 viewModel.setCompletion(set.id, values, completed, exerciseDisplayName = name)
+                                if (priorOutcome != null) {
+                                    snackbarScope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = unloggedSetMessage,
+                                            actionLabel = undoLabel,
+                                            duration = SnackbarDuration.Short
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) {
+                                            viewModel.restoreSetOutcome(set.id, priorOutcome)
+                                        }
+                                    }
+                                }
                             },
                             onSkipSet = { reason, partial ->
                                 if (!set.isResolved) awaitingResolution = set.id
@@ -761,42 +838,55 @@ private fun ActiveWorkoutContent(
                     }
                 }
 
-                if (state.canSwapCurrentExercise || state.canAddSetsToCurrentExercise || state.canAppendExerciseToSession) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (state.canSwapCurrentExercise) {
+                        TextButton(
+                            onClick = viewModel::openSwapSheet,
+                            enabled = !state.isSaving,
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        ) {
+                            Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text(stringResource(R.string.swap_action), color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                    if (state.canAddSetsToCurrentExercise) {
+                        TextButton(
+                            onClick = viewModel::addWorkingSet,
+                            enabled = !state.isSaving,
+                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                        ) {
+                            Text(stringResource(R.string.live_add_set), color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                    if (canAddWarmups || state.canAddSetsToCurrentExercise) {
+                        TextButton(
+                            onClick = {
+                                if (canAddWarmups) showWarmupDialog = true
+                                else viewModel.addWarmupSet()
+                            },
+                            enabled = !state.isSaving,
+                            modifier = Modifier
+                                .heightIn(min = MIN_TOUCH_TARGET)
+                                .testTag("unified-warmup-action")
+                        ) {
+                            Text(stringResource(R.string.guided_warmup_action), color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                    TextButton(
+                        onClick = { showWorkoutTools = true },
+                        enabled = !state.isSaving,
+                        modifier = Modifier
+                            .heightIn(min = MIN_TOUCH_TARGET)
+                            .testTag("workout-more-actions")
                     ) {
-                        if (state.canSwapCurrentExercise) {
-                            TextButton(
-                                onClick = viewModel::openSwapSheet,
-                                enabled = !state.isSaving
-                            ) {
-                                Text(stringResource(R.string.swap_action), color = MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
-                        if (state.canAddSetsToCurrentExercise) {
-                            TextButton(
-                                onClick = viewModel::addWorkingSet,
-                                enabled = !state.isSaving
-                            ) {
-                                Text(stringResource(R.string.live_add_set), color = MaterialTheme.colorScheme.onSurface)
-                            }
-                            TextButton(
-                                onClick = viewModel::addWarmupSet,
-                                enabled = !state.isSaving
-                            ) {
-                                Text(stringResource(R.string.live_add_warmup), color = MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
-                        if (state.canAppendExerciseToSession) {
-                            TextButton(
-                                onClick = viewModel::openAddExerciseSheet,
-                                enabled = !state.isSaving
-                            ) {
-                                Text(stringResource(R.string.live_add_exercise), color = MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
+                        Icon(Icons.Default.MoreHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text(stringResource(R.string.guided_more_actions), color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
 
@@ -814,24 +904,31 @@ private fun ActiveWorkoutContent(
                         Text(stringResource(R.string.workout_action_next), color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
-                LiveNotesSection(
-                    exerciseId = exercise.id,
-                    exerciseNotes = exercise.notes,
-                    catalogSummary = state.currentCatalogExercise?.programming?.coachingSummary,
-                    sessionNotes = state.session.notes,
-                    isSaving = state.isSaving || state.isSavingNote,
-                    onSaveExerciseNotes = { viewModel.updateExerciseNotes(exercise.id, it) },
-                    onSaveSessionNotes = viewModel::updateSessionNotes
+            }
+            if (showAllExercises) {
+                AllExercisesOverviewSheet(
+                    exercises = state.session.exercises,
+                    currentExerciseIndex = state.currentExerciseIndex,
+                    enabled = !state.isSaving,
+                    onSelectExercise = { index ->
+                        showAllExercises = false
+                        viewModel.goToExercise(index)
+                    },
+                    onDismiss = { showAllExercises = false }
                 )
-                if (state.previousSets.isNotEmpty()) {
-                    var showHistory by rememberSaveable { mutableStateOf(false) }
-                    TextButton(onClick = { showHistory = !showHistory }) {
-                        Icon(Icons.Default.History, null, Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text(stringResource(if (showHistory) R.string.guided_hide_previous_workout else R.string.guided_show_previous_workout))
-                    }
-                    if (showHistory) PreviousPerformanceCard(state.previousSets, state.previousSessionTimestamp, state.previousWeightUnit.symbol)
-                }
+            }
+            if (showWorkoutTools) {
+                WorkoutToolsSheet(
+                    state = state,
+                    exercise = exercise,
+                    onOpenAddExercise = {
+                        showWorkoutTools = false
+                        viewModel.openAddExerciseSheet()
+                    },
+                    onSaveExerciseNotes = { viewModel.updateExerciseNotes(exercise.id, it) },
+                    onSaveSessionNotes = viewModel::updateSessionNotes,
+                    onDismiss = { showWorkoutTools = false }
+                )
             }
             if (showWarmupDialog && canAddWarmups) {
                 WarmupRampDialog(
@@ -927,74 +1024,90 @@ private fun RestTimerBar(
     restTimer: RestTimerUiState,
     onAddRest: () -> Unit,
     onSkipRest: () -> Unit,
-    onCancelRest: () -> Unit,
-    onOpenTimerSettings: () -> Unit = {},
-    quickFeedbackSet: WorkoutSet? = null,
-    quickFeedbackDisplayNumber: Int? = null,
-    progressionReadiness: ProgressionFeedbackReadiness = ProgressionFeedbackReadiness.NotApplicable,
-    enabled: Boolean = true,
-    onRecordFeltManageable: (Boolean) -> Unit = {},
-    onRecordRir: (Int?) -> Unit = {}
+    onCancelRest: () -> Unit
 ) {
-    var menu by remember { mutableStateOf(false) }
     val countdown = restCountdownLabel(restTimer.remainingSeconds)
     val label = if (restTimer.isRunning) stringResource(R.string.rest_running, countdown) else stringResource(R.string.rest_finished)
     val spoken = if (restTimer.isRunning) stringResource(R.string.rest_remaining_accessibility, countdown) else label
     Column(
         Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(10.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         FlowRow(
             Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.Center
         ) {
             Column(Modifier.align(Alignment.CenterVertically).clearAndSetSemantics { contentDescription = spoken }) {
                 if (restTimer.isRunning) {
-                    Text(stringResource(R.string.guided_rest), style = MaterialTheme.typography.labelSmall)
-                    Text(countdown, style = MaterialTheme.typography.titleSmall)
-                } else Text(label, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        stringResource(R.string.guided_rest),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        countdown,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                } else {
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
-            TextButton(onClick = onAddRest, contentPadding = PaddingValues(horizontal = 4.dp)) {
+            TextButton(
+                onClick = onAddRest,
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+            ) {
                 Text(stringResource(R.string.rest_add_thirty), color = MaterialTheme.colorScheme.onSurface)
             }
-            if (restTimer.isRunning) TextButton(onClick = onSkipRest, contentPadding = PaddingValues(horizontal = 4.dp)) {
-                Text(stringResource(R.string.rest_skip), color = MaterialTheme.colorScheme.onSurface)
+            if (restTimer.isRunning) {
+                TextButton(
+                    onClick = onSkipRest,
+                    contentPadding = PaddingValues(horizontal = 6.dp),
+                    modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                ) {
+                    Text(stringResource(R.string.rest_skip), color = MaterialTheme.colorScheme.onSurface)
+                }
             }
-            Box {
-                IconButton(onClick = { menu = true }) {
-                    Icon(Icons.Default.MoreVert, stringResource(R.string.guided_rest_options))
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.timer_settings_menu_item)) },
-                        onClick = { menu = false; onOpenTimerSettings() }
-                    )
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.guided_dismiss_timer)) },
-                        onClick = { menu = false; onCancelRest() }
-                    )
-                }
+            IconButton(
+                onClick = onCancelRest,
+                modifier = Modifier.sizeIn(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = stringResource(R.string.guided_dismiss_timer),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
-        if (quickFeedbackSet != null && quickFeedbackDisplayNumber != null) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            PostSetFeedbackControls(
-                set = quickFeedbackSet,
-                displayNumber = quickFeedbackDisplayNumber,
-                progressionReadiness = progressionReadiness,
-                enabled = enabled,
-                onRecordFeltManageable = onRecordFeltManageable,
-                onRecordRir = onRecordRir
+        if (restTimer.isRunning) {
+            LinearProgressIndicator(
+                progress = { restTimer.progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .testTag("rest-timer-progress"),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.outlineVariant
             )
         }
     }
 }
 
 @Composable
-private fun StandalonePostSetFeedbackCard(
+private fun PostSetFeedbackCard(
     set: WorkoutSet,
     displayNumber: Int,
     progressionReadiness: ProgressionFeedbackReadiness,
@@ -1003,22 +1116,30 @@ private fun StandalonePostSetFeedbackCard(
     onRecordRir: (Int?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    Column(
-        Modifier
+    Surface(
+        modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(8.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .testTag("post-set-feedback-card"),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
-        PostSetFeedbackControls(
-            set = set,
-            displayNumber = displayNumber,
-            progressionReadiness = progressionReadiness,
-            enabled = enabled,
-            onRecordFeltManageable = onRecordFeltManageable,
-            onRecordRir = onRecordRir,
-            onDismiss = onDismiss
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            PostSetFeedbackControls(
+                set = set,
+                displayNumber = displayNumber,
+                progressionReadiness = progressionReadiness,
+                enabled = enabled,
+                onRecordFeltManageable = onRecordFeltManageable,
+                onRecordRir = onRecordRir,
+                onDismiss = onDismiss
+            )
+        }
     }
 }
 
@@ -1035,6 +1156,7 @@ private fun PostSetFeedbackControls(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val setNumber = LocaleFormatting.formatCount(displayNumber, locale)
+    var showRirHelp by rememberSaveable(set.id) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             Modifier.fillMaxWidth(),
@@ -1047,6 +1169,17 @@ private fun PostSetFeedbackControls(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
+            IconButton(
+                onClick = { showRirHelp = !showRirHelp },
+                modifier = Modifier.sizeIn(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
+                    contentDescription = stringResource(R.string.guided_effort_help_toggle),
+                    tint = if (showRirHelp) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             if (onDismiss != null) {
                 IconButton(onClick = onDismiss) {
                     Icon(
@@ -1056,6 +1189,13 @@ private fun PostSetFeedbackControls(
                     )
                 }
             }
+        }
+        if (showRirHelp) {
+            Text(
+                text = stringResource(R.string.guided_rir_help),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
@@ -1431,7 +1571,7 @@ private fun SetUpdateErrorBanner(@StringRes messageRes: Int, onDismiss: () -> Un
     WallCrawlCard(
         cornerRadius = 12.dp,
         contentPadding = 12.dp,
-        borderColor = CrimsonRedPrimary
+        borderColor = MaterialTheme.colorScheme.error
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -1789,3 +1929,434 @@ private fun LiveNotesSection(
         }
     }
 }
+
+@Composable
+private fun WorkoutProgressTrack(
+    exercises: List<WorkoutExercise>,
+    currentExerciseIndex: Int
+) {
+    if (exercises.isEmpty()) return
+    val locale = LocalConfiguration.current.locales[0]
+    val completedExercises = exercises.count { ex -> ex.sets.isNotEmpty() && ex.sets.all { it.isResolved } }
+    val progressDescription = stringResource(
+        R.string.guided_workout_progress_accessibility,
+        LocaleFormatting.formatCount(completedExercises, locale),
+        LocaleFormatting.formatCount(exercises.size, locale)
+    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp)
+            .testTag("workout-progress-track")
+            .clearAndSetSemantics { contentDescription = progressDescription },
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        exercises.forEachIndexed { index, ex ->
+            val totalSets = ex.sets.size.coerceAtLeast(1)
+            val resolvedSets = ex.sets.count { it.isResolved }
+            val isCompleted = ex.sets.isNotEmpty() && resolvedSets == ex.sets.size
+            val isCurrent = index == currentExerciseIndex
+            val trackColor = if (isCurrent) {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+            } else {
+                MaterialTheme.colorScheme.outlineVariant
+            }
+            val fillFraction = when {
+                isCompleted -> 1f
+                isCurrent -> (resolvedSets.toFloat() / totalSets.toFloat()).coerceAtLeast(0.25f)
+                resolvedSets > 0 -> (resolvedSets.toFloat() / totalSets.toFloat()).coerceIn(0f, 1f)
+                else -> 0f
+            }
+            val fillColor = when {
+                isCompleted || isCurrent -> MaterialTheme.colorScheme.primary
+                else -> MaterialTheme.colorScheme.primary.copy(alpha = 0.65f)
+            }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(trackColor)
+            ) {
+                if (fillFraction > 0f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .fillMaxWidth(fillFraction)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(fillColor)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun AllExercisesOverviewSheet(
+    exercises: List<WorkoutExercise>,
+    currentExerciseIndex: Int,
+    enabled: Boolean,
+    onSelectExercise: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val vocabulary = LocalExerciseVocabulary.current
+    val locale = LocalConfiguration.current.locales[0]
+    val supersetLabels = SupersetGrouping.labelsFor(exercises.map { it.supersetGroupId })
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetGesturesEnabled = true,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp)
+                .testTag("all-exercises-sheet"),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.guided_all_exercises_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f).semantics { heading() }
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_close)
+                    )
+                }
+            }
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 440.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                itemsIndexed(exercises, key = { _, ex -> ex.id }) { index, ex ->
+                    val isCurrent = index == currentExerciseIndex
+                    val completedCount = ex.sets.count { it.isCompleted }
+                    val allResolved = ex.sets.isNotEmpty() && ex.sets.all { it.isResolved }
+                    val totalCount = ex.sets.size
+                    val exerciseName = vocabulary.exerciseName(ex.exerciseId)
+                    val supersetLabel = supersetLabels.getOrNull(index)
+                    val setsCountLabel = stringResource(
+                        R.string.guided_all_exercises_sets_count,
+                        LocaleFormatting.formatCount(completedCount, locale),
+                        LocaleFormatting.formatCount(totalCount, locale)
+                    )
+                    val containerColor = if (isCurrent) {
+                        MaterialTheme.colorScheme.primaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceVariant
+                    }
+                    val contentColor = if (isCurrent) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    }
+                    val secondaryTextColor = if (isCurrent) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    val border = if (isCurrent) {
+                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    } else {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    Surface(
+                        onClick = { onSelectExercise(index) },
+                        enabled = enabled,
+                        shape = RoundedCornerShape(12.dp),
+                        color = containerColor,
+                        contentColor = contentColor,
+                        border = border,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .testTag("all-exercises-item-$index")
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            if (allResolved) {
+                                Icon(
+                                    imageVector = Icons.Default.CheckCircle,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            } else {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = LocaleFormatting.formatCount(index + 1, locale),
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontFeatureSettings = "tnum"
+                                            ),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                    }
+                                }
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = exerciseName,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = contentColor,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = setsCountLabel,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                        color = secondaryTextColor,
+                                        modifier = Modifier.align(Alignment.CenterVertically)
+                                    )
+                                    if (supersetLabel != null) {
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.surface,
+                                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                            shape = MaterialTheme.shapes.small
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.superset_badge, supersetLabel.shortTag),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (isCurrent) {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.guided_all_exercises_current),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WorkoutToolsSheet(
+    state: ActiveWorkoutUiState.Active,
+    exercise: WorkoutExercise,
+    onOpenAddExercise: () -> Unit,
+    onSaveExerciseNotes: (String) -> Unit,
+    onSaveSessionNotes: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetGesturesEnabled = true,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(bottom = 24.dp)
+                .testTag("workout-tools-sheet"),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.guided_more_actions_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f).semantics { heading() }
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_close)
+                    )
+                }
+            }
+            if (state.canAppendExerciseToSession) {
+                WallCrawlOutlinedButton(
+                    text = stringResource(R.string.live_add_exercise),
+                    onClick = onOpenAddExercise,
+                    enabled = !state.isSaving,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            LiveNotesSection(
+                exerciseId = exercise.id,
+                exerciseNotes = exercise.notes,
+                catalogSummary = state.currentCatalogExercise?.programming?.coachingSummary,
+                sessionNotes = state.session.notes,
+                isSaving = state.isSaving || state.isSavingNote,
+                onSaveExerciseNotes = onSaveExerciseNotes,
+                onSaveSessionNotes = onSaveSessionNotes
+            )
+            if (state.previousSets.isNotEmpty()) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                var showHistory by rememberSaveable(exercise.id) { mutableStateOf(true) }
+                TextButton(
+                    onClick = { showHistory = !showHistory },
+                    modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                ) {
+                    Icon(Icons.Default.History, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(
+                            if (showHistory) R.string.guided_hide_previous_workout
+                            else R.string.guided_show_previous_workout
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
+                if (showHistory) {
+                    PreviousPerformanceCard(
+                        sets = state.previousSets,
+                        completedAtTimestamp = state.previousSessionTimestamp,
+                        weightUnit = state.previousWeightUnit.symbol
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LeaveWorkoutSheet(
+    enabled: Boolean,
+    onKeepTraining: () -> Unit,
+    onLeaveForLater: () -> Unit,
+    onDiscardWorkout: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        sheetGesturesEnabled = true,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 24.dp)
+                .testTag("leave-workout-sheet"),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.guided_leave_workout),
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f).semantics { heading() }
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = stringResource(R.string.action_close)
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.guided_leave_workout_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            WallCrawlPrimaryButton(
+                text = stringResource(R.string.guided_keep_training),
+                onClick = onKeepTraining
+            )
+            WallCrawlOutlinedButton(
+                text = stringResource(R.string.guided_resume_later),
+                onClick = onLeaveForLater,
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth()
+            )
+            TextButton(
+                onClick = onDiscardWorkout,
+                enabled = enabled,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = MIN_TOUCH_TARGET)
+            ) {
+                Text(
+                    text = stringResource(R.string.guided_discard_workout),
+                    color = MaterialTheme.colorScheme.error,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
+}
+
+private fun WorkoutSet.asRestorableOutcome(): SetPerformanceInput = SetPerformanceInput(
+    reps = completedReps,
+    weight = completedWeight,
+    assistanceWeight = completedAssistanceWeight,
+    durationSeconds = completedDurationSeconds,
+    distanceMeters = completedDistanceMeters,
+    rpe = rpe,
+    rir = rir,
+    feltManageable = feltManageable,
+    completedAtTimestamp = completedAtTimestamp,
+    stoppedAtTimestamp = stoppedAtTimestamp,
+    stopReason = stopReason,
+    isCompleted = isCompleted
+)

@@ -356,6 +356,45 @@ class GymFloorSetRowTest {
     }
 
     @Test
+    fun rpeStepper_startsAtSevenOnPlusAndSixOnMinusAndOffersInlineHelp() {
+        val effort = mutableListOf<Pair<Float?, Int?>>()
+        var rpe by mutableStateOf<Float?>(null)
+        composeRule.setContent {
+            WallCrawlTheme {
+                GymFloorSetRow(
+                    set = weightRepsSet(isCompleted = true).copy(rpe = rpe),
+                    weightUnit = "kg",
+                    previousSet = null,
+                    onCompletionChanged = { _, _ -> },
+                    onSkipSet = { _, _ -> },
+                    onRecordEffort = { nextRpe, nextRir ->
+                        rpe = nextRpe
+                        effort += nextRpe to nextRir
+                    },
+                    onRecordFeltManageable = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Add feedback (optional)").performClick()
+        composeRule.waitForIdle()
+
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        composeRule.onNodeWithContentDescription(context.getString(R.string.guided_effort_help_toggle)).performClick()
+        composeRule.onNodeWithText(context.getString(R.string.guided_effort_help)).assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Increase RPE for set 1").performClick()
+        composeRule.waitForIdle()
+        assertThat(effort.last().first).isEqualTo(7.0f)
+
+        composeRule.onNodeWithText("Clear").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithContentDescription("Decrease RPE for set 1").performClick()
+        composeRule.waitForIdle()
+        assertThat(effort.last().first).isEqualTo(6.0f)
+    }
+
+    @Test
     fun steppersStopAtTheBoundsAndLogOnlyApplicableFields() {
         val base = weightRepsSet().copy(targetWeight = null, targetReps = null)
         var set by mutableStateOf(base.copy(exerciseType = ExerciseType.BODYWEIGHT_REPS, targetReps = 999))

@@ -7,7 +7,6 @@
     <string name="guided_discard_workout">Descartar entrenamiento…</string>
     <string name="guided_previous_exercise">Ejercicio anterior</string>
     <string name="guided_expand_demo">Ampliar la demostración de %1$s</string>
-    <string name="guided_rest_options">Opciones del temporizador</string>
     <string name="guided_dismiss_timer">Cerrar temporizador</string>
     <string name="guided_log_set">Registrar serie</string>
     <string name="guided_save_changes">Guardar cambios</string>
@@ -38,4 +37,21 @@
     <string name="guided_from_your_rack">De tu juego de mancuernas</string>
     <string name="guided_confirm_per_dumbbell">Registré ese peso por mancuerna</string>
     <string name="guided_other_weight">Otro peso</string>
+    <string name="guided_workout_progress_accessibility">Progreso del entrenamiento: %1$s de %2$s ejercicios completados</string>
+    <string name="guided_all_exercises_open">Ver todos los ejercicios</string>
+    <string name="guided_all_exercises_title">Ejercicios del entrenamiento</string>
+    <string name="guided_all_exercises_sets_count">%1$s/%2$s series</string>
+    <string name="guided_all_exercises_current">Actual</string>
+    <string name="guided_warmup_action">Calentamiento</string>
+    <string name="guided_more_actions">Más</string>
+    <string name="guided_more_actions_title">Herramientas del entrenamiento</string>
+    <string name="guided_leave_workout_body">Tus series registradas se guardan si sales para reanudar más tarde.</string>
+    <string name="guided_set_marked_unlogged">Serie %1$s marcada sin registrar</string>
+    <string name="guided_action_undo">Deshacer</string>
+    <string name="guided_clear_search">Borrar búsqueda</string>
+    <string name="guided_filter_all">Todos</string>
+    <string name="guided_effort_help_toggle">Explicar la escala de esfuerzo</string>
+    <string name="guided_rir_help">RIR = repeticiones que te quedan antes del fallo (0 = esfuerzo máximo, 2–3 = serie de trabajo controlada).</string>
+    <string name="guided_effort_help">RPE: escala de esfuerzo del 1 al 10 (7–9 = serie exigente). RIR: repeticiones en reserva antes del fallo.</string>
+    <string name="guided_hold_timer_options">Opciones del temporizador</string>
 </resources>

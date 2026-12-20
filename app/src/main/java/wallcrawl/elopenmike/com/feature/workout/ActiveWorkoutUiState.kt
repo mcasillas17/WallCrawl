@@ -85,6 +85,8 @@ sealed interface SwapSheetUiState {
 data class AddExerciseSheetUiState(
     val isOpen: Boolean = false,
     val query: String = "",
+    val selectedMuscle: String? = null,
+    val availableMuscles: List<String> = emptyList(),
     val results: List<Exercise> = emptyList(),
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
@@ -104,10 +106,15 @@ sealed interface FinishDecision {
 data class RestTimerUiState(
     val state: RestTimerState = RestTimerState.Idle,
     val remainingSeconds: Int = 0,
+    val totalSeconds: Int = 0,
     val naturalExpirySequence: Long = 0L
 ) {
     val isRunning: Boolean get() = state is RestTimerState.Running
     val isVisible: Boolean get() = state !is RestTimerState.Idle
+    val progress: Float
+        get() = if (isRunning && totalSeconds > 0) {
+            (remainingSeconds.toFloat() / totalSeconds.toFloat()).coerceIn(0f, 1f)
+        } else 0f
 
     companion object {
         val Idle = RestTimerUiState()
