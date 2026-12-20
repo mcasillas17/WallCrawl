@@ -17,9 +17,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
+
+// Preserve Material 3's untrimmed centered line-height box when overriding LocalTextStyle
+// so single-line button labels honor their 20-22sp lineHeight instead of collapsing to raw glyph metrics.
+private val ButtonLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Center,
+    trim = LineHeightStyle.Trim.None
+)
 
 @Composable
 fun WallCrawlPrimaryButton(
@@ -54,7 +62,8 @@ fun WallCrawlPrimaryButton(
             modifier = if (showForwardArrow) Modifier.weight(1f).padding(end = 8.dp) else Modifier,
             style = MaterialTheme.typography.titleMedium.copy(
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.3.sp
+                letterSpacing = 0.3.sp,
+                lineHeightStyle = ButtonLineHeightStyle
             )
         )
         if (showForwardArrow) {
@@ -93,7 +102,8 @@ fun WallCrawlSecondaryButton(
             text = text,
             style = MaterialTheme.typography.titleSmall.copy(
                 fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                lineHeightStyle = ButtonLineHeightStyle
             ),
             color = if (enabled) MaterialTheme.colorScheme.onSurface else disabledContent
         )
@@ -129,7 +139,8 @@ fun WallCrawlOutlinedButton(
             text = text,
             style = MaterialTheme.typography.titleSmall.copy(
                 fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                lineHeightStyle = ButtonLineHeightStyle
             ),
             color = if (enabled) MaterialTheme.colorScheme.onSurface else disabledContent
         )
