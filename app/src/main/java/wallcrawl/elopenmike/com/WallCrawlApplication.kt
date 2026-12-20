@@ -17,6 +17,7 @@ import wallcrawl.elopenmike.com.feature.workout.ElapsedRealtimeClock
 import wallcrawl.elopenmike.com.feature.workout.RestTimerCoordinator
 import wallcrawl.elopenmike.com.feature.workout.RestTimerNotificationBridge
 import wallcrawl.elopenmike.com.feature.workout.TimerAlertFeedback
+import wallcrawl.elopenmike.com.core.exercise.visual.ExercisePlayback
 import wallcrawl.elopenmike.com.core.exercise.visual.IllustrationCatalog
 import wallcrawl.elopenmike.com.core.ai.FakeWorkoutPlanner
 import wallcrawl.elopenmike.com.core.ai.GeneratedWorkoutValidator
@@ -236,11 +237,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
     }
 
     override val exerciseVisualProvider: ExerciseVisualProvider by lazy {
-        WorkoutGuideVisualProvider(workoutGuideCatalogStore, IllustrationCatalog {
-            withContext(Dispatchers.IO) {
-                context.assets.open("exercise-illustrations/index.json").bufferedReader().use { it.readText() }
+        WorkoutGuideVisualProvider(
+            workoutGuideCatalogStore,
+            IllustrationCatalog {
+                withContext(Dispatchers.IO) {
+                    context.assets.open("exercise-illustrations/index.json").bufferedReader().use { it.readText() }
+                }
+            },
+            ExercisePlayback {
+                context.assets.open("exercise-playback.json").bufferedReader().use { it.readText() }
             }
-        })
+        )
     }
 
     override val exerciseFilter: ExerciseFilter by lazy {

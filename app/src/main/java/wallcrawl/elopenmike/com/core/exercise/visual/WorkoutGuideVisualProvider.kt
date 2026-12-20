@@ -11,8 +11,12 @@ import wallcrawl.elopenmike.com.core.model.IllustrationVariant
  */
 class WorkoutGuideVisualProvider(
     private val source: WorkoutGuideCatalogSource,
-    private val illustrations: IllustrationCatalog? = null
+    private val illustrations: IllustrationCatalog? = null,
+    private val playback: ExercisePlayback? = null
 ) : ExerciseVisualProvider {
+
+    override suspend fun playbackFor(frames: List<ExerciseVisual>): List<PlaybackFrame> =
+        playback?.prepare(frames) ?: super.playbackFor(frames)
 
     override fun framesFor(exerciseId: String): List<ExerciseVisual> =
         source.currentSnapshot()

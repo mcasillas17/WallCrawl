@@ -11,6 +11,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
@@ -31,6 +33,26 @@ class ExerciseIllustrationMotionTest {
     @Test fun compactWorkoutIllustrationRespectsMotionChanges() = checkMotion(88)
 
     @Test fun expandedWorkoutIllustrationRespectsMotionChanges() = checkMotion(210)
+
+    @Test fun heldPoseKeepsItsLocalizedFrameLabelWithoutCycling() {
+        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WallCrawlApplication
+        val exercise = runBlocking {
+            app.container.exerciseCatalog.getExerciseById("supine-wall-supported-piriformis-stretch")!!
+        }
+        motion.scaleFactor = 1f
+        compose.setContent {
+            WallCrawlTheme {
+                ExerciseIllustration(exercise, app.container.exerciseVisualProvider, height = 210)
+            }
+        }
+        val counter = app.getString(R.string.illustration_frame_counter, "1", "1")
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(counter).fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.onNodeWithText(counter).assertExists()
+        compose.onNodeWithContentDescription(
+            app.getString(R.string.illustration_content_description, exercise.name)
+        ).assertExists()
+    }
 
     private fun checkMotion(height: Int) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WallCrawlApplication
@@ -56,9 +78,24 @@ class ExerciseIllustrationMotionTest {
         val still = artworkRow()
         compose.mainClock.advanceTimeBy(1_100)
         assertThat(artworkRow()).isEqualTo(still)
+        compose.mainClock.autoAdvance = false
         compose.runOnIdle { motion.scaleFactor = 1f }
-        compose.mainClock.advanceTimeBy(950)
-        compose.waitUntil(8_000) { artworkRow().let { hasArtwork(it) && it != still } }
+        // Coil finishes on a real background thread. Only the transition uses the test clock.
+        compose.mainClock.advanceTimeBy(640)
+        compose.waitUntil(8_000) {
+            compose.mainClock.advanceTimeBy(32)
+            artworkRow().let { hasArtwork(it) && it != still }
+        }
+        compose.mainClock.advanceTimeBy(48)
+        val transition = artworkRow()
+        compose.mainClock.advanceTimeBy(200)
+        val second = artworkRow()
+        compose.mainClock.autoAdvance = true
+        assertThat(hasArtwork(transition)).isTrue()
+        assertThat(hasArtwork(second)).isTrue()
+        assertThat(second).isNotEqualTo(still)
+        assertThat(transition).isNotEqualTo(still)
+        assertThat(transition).isNotEqualTo(second)
         compose.runOnIdle { motion.scaleFactor = 0f }
         compose.waitUntil(8_000) { artworkRow() == still }
         compose.mainClock.advanceTimeBy(1_100)
