@@ -1,6 +1,7 @@
 package wallcrawl.elopenmike.com.feature.templates
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -84,22 +85,27 @@ fun WorkoutTemplatesScreen(
     var pendingExportTemplateId by remember { mutableStateOf<String?>(null) }
     val shareChooserTitle = stringResource(R.string.template_share_chooser)
 
-    val exportDocument = rememberLauncherForActivityResult(
-        ActivityResultContracts.CreateDocument(WorkoutTemplateTransferFormat.MIME_TYPE)
-    ) { destination ->
-        val id = pendingExportTemplateId
-        pendingExportTemplateId = null
-        if (destination != null && id != null) {
-            viewModel.exportTemplateTo(id, destination)
+    val hasActivityResultRegistry = LocalActivityResultRegistryOwner.current != null
+    val exportDocument = if (hasActivityResultRegistry) {
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument(WorkoutTemplateTransferFormat.MIME_TYPE)
+        ) { destination ->
+            val id = pendingExportTemplateId
+            pendingExportTemplateId = null
+            if (destination != null && id != null) {
+                viewModel.exportTemplateTo(id, destination)
+            }
         }
-    }
-    val importDocument = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocument()
-    ) { source ->
-        if (source != null) {
-            viewModel.importTemplateFrom(source)
+    } else null
+    val importDocument = if (hasActivityResultRegistry) {
+        rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { source ->
+            if (source != null) {
+                viewModel.importTemplateFrom(source)
+            }
         }
-    }
+    } else null
 
     // While a start is in flight nothing else opens: the start navigates when it returns,
     // and would land on top of whatever was opened meanwhile.
@@ -120,7 +126,7 @@ fun WorkoutTemplatesScreen(
     val openImport = dropUnlessResumed {
         if (!viewModel.navigationLocked.value && !state.isTransferring) {
             viewModel.clearError()
-            importDocument.launch(arrayOf("*/*"))
+            importDocument?.launch(arrayOf("*/*"))
         }
     }
     // Leaving would clear this screen's ViewModel and cancel a start that may already have
@@ -241,7 +247,7 @@ fun WorkoutTemplatesScreen(
                             onExportFile = {
                                 if (!viewModel.navigationLocked.value && !state.isTransferring) {
                                     pendingExportTemplateId = template.id
-                                    exportDocument.launch(viewModel.suggestedExportFileName(template.name))
+                                    exportDocument?.launch(viewModel.suggestedExportFileName(template.name))
                                 }
                             },
                             onShare = {

@@ -95,7 +95,7 @@ class Migration22To23Test {
         val loadedTemplate = templateRepo.getTemplate("tpl-ss")!!
         assertThat(loadedTemplate.exercises.map { it.supersetGroupId }).containsExactly("ss-a", "ss-a")
 
-        val workoutRepo = OfflineWorkoutRepository(db.workoutSessionDao(), db.workoutSetDao())
+        val workoutRepo = OfflineWorkoutRepository(db.workoutSessionDao(), db.workoutSetDao(), exerciseCatalog = catalog)
         val profile = db.userProfileDao().getProfile("default_user")!!.toUserProfile()
         val activeSession = workoutRepo.startWorkoutFromTemplate(loadedTemplate, profile)
         assertThat(activeSession.status).isEqualTo(SessionStatus.IN_PROGRESS)
