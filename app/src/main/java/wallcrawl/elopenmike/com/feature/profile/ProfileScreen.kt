@@ -30,22 +30,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.dropUnlessResumed
+import java.time.DayOfWeek
+import java.time.format.TextStyle
 import wallcrawl.elopenmike.com.R
+import wallcrawl.elopenmike.com.core.health.HealthConnectStatusSummary
 import wallcrawl.elopenmike.com.core.locale.AppLanguage
 import wallcrawl.elopenmike.com.core.locale.AppLanguageController
 import wallcrawl.elopenmike.com.core.model.*
 import wallcrawl.elopenmike.com.core.preferences.WorkoutTimerPreferencesRepository
+import wallcrawl.elopenmike.com.core.reminders.WorkoutReminderSchedule
 import wallcrawl.elopenmike.com.core.ui.ConditionUiState
 import wallcrawl.elopenmike.com.core.ui.components.*
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.*
 import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 import wallcrawl.elopenmike.com.core.ui.theme.TextWhite
+import wallcrawl.elopenmike.com.feature.reminders.formatReminderTime
 
 private enum class SettingsGroup(val title: Int) {
     TRAINING(R.string.guided_training_preferences),
     EQUIPMENT(R.string.guided_equipment),
     MOVEMENT(R.string.guided_movement_restrictions),
+    REMINDERS(R.string.profile_reminders_title),
+    HEALTH_CONNECT(R.string.profile_health_connect_title),
     APP(R.string.guided_app_preferences),
     DATA(R.string.guided_your_data),
     CREDITS(R.string.guided_about_credits)
@@ -58,6 +65,10 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onPersonalize: () -> Unit = {},
+    healthConnectSummary: HealthConnectStatusSummary? = null,
+    reminderSchedule: WorkoutReminderSchedule? = null,
+    healthConnectSection: @Composable () -> Unit = {},
+    remindersSection: @Composable () -> Unit = {},
     localDataSection: @Composable () -> Unit = {},
     timerPreferencesRepository: WorkoutTimerPreferencesRepository? = null
 ) {
@@ -128,14 +139,32 @@ fun ProfileScreen(
                                 }),
                                 colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.background),
                                 headlineContent = { Text(stringResource(entry.title)) },
-                                supportingContent = { Text(groupSummary(entry, current.profile)) },
+                                supportingContent = {
+                                    Text(
+                                        groupSummary(
+                                            group = entry,
+                                            profile = current.profile,
+                                            healthConnectSummary = healthConnectSummary,
+                                            reminderSchedule = reminderSchedule
+                                        )
+                                    )
+                                },
                                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
                             )
                             HorizontalDivider()
                         }
                     }
                 } else key(selected) {
-                    SettingsDetail(selected, current, conditions, viewModel, localDataSection, timerPreferencesRepository)
+                    SettingsDetail(
+                        group = selected,
+                        state = current,
+                        conditions = conditions,
+                        viewModel = viewModel,
+                        healthConnectSection = healthConnectSection,
+                        remindersSection = remindersSection,
+                        localDataSection = localDataSection,
+                        timerPreferencesRepository = timerPreferencesRepository
+                    )
                 }
             }
         }
@@ -143,7 +172,12 @@ fun ProfileScreen(
 }
 
 @Composable
-private fun groupSummary(group: SettingsGroup, profile: UserProfile): String {
+private fun groupSummary(
+    group: SettingsGroup,
+    profile: UserProfile,
+    healthConnectSummary: HealthConnectStatusSummary?,
+    reminderSchedule: WorkoutReminderSchedule?
+): String {
     val locale = LocalConfiguration.current.locales[0]
     val separator = stringResource(R.string.detail_separator)
     fun count(value: Int) = LocaleFormatting.formatCount(value, locale)
@@ -171,6 +205,34 @@ private fun groupSummary(group: SettingsGroup, profile: UserProfile): String {
                 }
             }
         }
+        SettingsGroup.REMINDERS -> {
+            if (reminderSchedule == null || !reminderSchedule.isEffectivelyActive) {
+                stringResource(R.string.profile_reminders_summary_off)
+            } else {
+                val days = DayOfWeek.entries
+                    .filter { it in reminderSchedule.daysOfWeek }
+                    .joinToString(", ") { it.getDisplayName(TextStyle.SHORT, locale) }
+                val time = formatReminderTime(reminderSchedule.hour, reminderSchedule.minute, locale)
+                listOf(days, time).joinToString(separator)
+            }
+        }
+        SettingsGroup.HEALTH_CONNECT -> {
+            when {
+                healthConnectSummary == null || !healthConnectSummary.exportEnabled ->
+                    stringResource(R.string.profile_hc_summary_off)
+
+                healthConnectSummary.exportedCount > 0 -> listOf(
+                    stringResource(R.string.profile_hc_summary_on),
+                    pluralStringResource(
+                        R.plurals.hc_exported_count,
+                        healthConnectSummary.exportedCount,
+                        count(healthConnectSummary.exportedCount)
+                    )
+                ).joinToString(separator)
+
+                else -> stringResource(R.string.profile_hc_summary_on)
+            }
+        }
         SettingsGroup.APP -> listOf(
             stringResource(profile.preferredUnit.shortLabelRes), stringResource(profile.themePreference.shortLabelRes),
             stringResource(AppLanguageController.current().labelRes)
@@ -187,6 +249,8 @@ private fun SettingsDetail(
     state: ProfileUiState.Success,
     conditions: ConditionUiState,
     viewModel: ProfileViewModel,
+    healthConnectSection: @Composable () -> Unit,
+    remindersSection: @Composable () -> Unit,
     localDataSection: @Composable () -> Unit,
     timerPreferencesRepository: WorkoutTimerPreferencesRepository?
 ) {
@@ -332,6 +396,8 @@ private fun SettingsDetail(
                     item { WorkoutTimerPreferencesCard(repository = timerPreferencesRepository) }
                 }
             }
+            SettingsGroup.REMINDERS -> item { remindersSection() }
+            SettingsGroup.HEALTH_CONNECT -> item { healthConnectSection() }
             SettingsGroup.DATA -> item { localDataSection() }
             SettingsGroup.CREDITS -> Unit // Credits already has a graph destination.
         }

@@ -7,7 +7,10 @@ answers, preferences, user-controlled deload choices, optional program enrollmen
 frozen session memberships, templates, active/completed workouts, logged set feedback,
 and the reconstructable weekly-ledger cache are stored locally in Room. The
 catalog and exercise artwork are bundled with the app. The current application
-has no cloud-sync service, analytics upload, Health Connect or Wear integration.
+has no cloud-sync service, analytics upload, `INTERNET` permission, or Wear
+integration. Optional Health Connect workout export, the offline home screen
+widget, and local-only workout reminders are strictly opt-in and never required
+for core training.
 Workout recommendations are computed by local rules, without model downloads or
 runtime model calls. The bundled catalog's `AI_ACCEPTED` metadata
 (see [reviewed exercise metadata](reviewed-exercise-metadata.md)) was produced by an
@@ -101,7 +104,7 @@ from the same local history. It writes nothing, not even the ledger cache. Its s
 holds only the four filter choices, which week is expanded and how many rows are shown,
 never history or chart values. It sends no telemetry and makes no
 network or model call. Package 15 adds the weight unit a template's loads are in.
-Current storage uses Room 20 and archive version 11.
+Current storage uses Room 21 and archive version 11.
 
 The repository's [Room schema JSON](room-schemas.md) is separate build evidence: table
 definitions and compiler metadata, with no user records. It is not a user-data archive,
@@ -231,6 +234,9 @@ It does **not** touch:
 - files you already exported, wherever you saved them;
 - copies you or a provider made elsewhere, including anything a cloud-backed
   destination synchronised;
+- records previously written to Health Connect, unless you explicitly choose to
+  delete WallCrawl-exported Health Connect records first (or remove them via
+  Profile → Health Connect export);
 - backups a previous version of Android or an OEM tool may still hold
   (see [platform limitations](#platform-limitations-and-old-backups));
 - the bundled exercise catalog and artwork, which are application assets;
@@ -238,6 +244,71 @@ It does **not** touch:
   data, so fresh onboarding after deletion opens in the language already chosen.
 
 Deleting local data is not a claim of remote erasure.
+
+## Optional Health Connect export, home widget, and local reminders
+
+### Opt-in Health Connect export
+
+Health Connect export is **off by default** and never required for core workouts.
+
+- **Minimum permission:** WallCrawl declares only
+  `android.permission.health.WRITE_EXERCISE` (`ExerciseSessionRecord` write
+  access). It declares no Health Connect read permissions, never reads external
+  health data, and never imports Health Connect sessions into WallCrawl history.
+  Room remains authoritative.
+- **Data written (and omitted):** When opted in, each completed workout is
+  mapped to an `ExerciseSessionRecord` (`EXERCISE_TYPE_STRENGTH_TRAINING`) using
+  a deterministic `clientRecordId` (`wallcrawl-session-<sessionId>`) for
+  idempotent writes and retries. Only the workout title, session start/end
+  timestamps with time-zone offsets, and non-overlapping `ExerciseSegment`
+  entries derived from persisted completed-set timestamps are exported. Older
+  sessions whose sets have null completion timestamps export with empty segments
+  rather than fabricated times. Free-text workout notes, planner rationale,
+  movement-capability answers, and condition selections/context are **never**
+  written to Health Connect. Calories, heart rate, GPS routes, and loads/RPE are
+  not synthesized or exported.
+- **Failure isolation:** Provider absence, missing/revoked permission, or write
+  errors never block, delay, or roll back a completed local workout; failed
+  attempts record a retryable local row in Room's `health_connect_exports` table.
+- **Disabling vs. deleting:** Turning export off stops future writes without
+  deleting records already in Health Connect or clearing local export IDs. A
+  separate explicit control in **Profile → Health Connect export** deletes
+  WallCrawl-exported records from Health Connect **before** clearing local
+  export IDs. **Delete all local data** also detects tracked external records
+  and offers explicit external deletion first; if revoked permission or provider
+  unavailability prevents cleanup, deletion stops before removing local export
+  IDs and reports the failure honestly.
+- **Device-local scope:** The Health Connect toggle (`health_connect_prefs`)
+  and `health_connect_exports` tracking rows stay device-local, are excluded
+  from Android cloud backup/device transfer, and are deliberately omitted from
+  portable JSON archives (so restoring an archive on another device never
+  silently enables export).
+- **Play declaration note:** Distribution on Google Play with
+  `WRITE_EXERCISE` requires completing Play Console's Health Apps declaration
+  and linking the privacy policy served by
+  `HealthConnectPrivacyRationaleActivity` (registered for both
+  `androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE` and Android 14+
+  `android.intent.action.VIEW_PERMISSION_USAGE`).
+
+### Offline home screen widget
+
+WallCrawl provides an optional Jetpack Glance home screen widget that reads
+weekly progress (`completedThisWeek / daysPerWeek`), current week streak, and
+active workout status directly from the local Room database with zero network
+calls. Tapping its action launches WallCrawl directly to resume an active
+workout or start today's validated workout on the Today screen.
+
+### Optional local-only workout reminders
+
+Workout reminders are **off by default** and scheduled strictly on-device with
+AndroidX WorkManager (no network constraints, no cloud push, no exact-alarm
+permission). `POST_NOTIFICATIONS` is requested on Android 13+ only when the user
+opts in; denying notifications leaves reminders off and never affects core
+workouts. Reminders are automatically skipped on days where a workout was
+already completed or while a workout is active. Reminder settings
+(`workout_reminders_prefs`) are device-local, excluded from Android backups, not
+exported into JSON archives, and cleared along with pending WorkManager jobs by
+Delete all local data.
 
 ## Storage and configuration
 

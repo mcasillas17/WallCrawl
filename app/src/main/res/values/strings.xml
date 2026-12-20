@@ -1470,4 +1470,109 @@
     <string name="custom_exercise_delete_confirm">Delete</string>
     <string name="custom_exercise_discard_title">Discard changes?</string>
     <string name="custom_exercise_discard_message">Your unsaved edits to this custom exercise will be lost.</string>
+
+    <!-- Health Connect export, home screen widget, and local workout reminders -->
+    <string name="action_save">Save</string>
+    <string name="profile_reminders_title">Workout reminders</string>
+    <string name="profile_reminders_summary_off">Off</string>
+    <string name="profile_health_connect_title">Health Connect export</string>
+    <string name="profile_hc_summary_off">Off</string>
+    <string name="profile_hc_summary_on">On</string>
+
+    <string name="hc_privacy_rationale_title">WallCrawl Health Connect access</string>
+    <string name="hc_privacy_rationale_what_written_title">What WallCrawl writes</string>
+    <string name="hc_privacy_rationale_what_written_body">When you opt in, WallCrawl writes completed strength workouts to Health Connect using only the exercise-write permission. Each record includes the workout title, session start and end times, and completed-set timing when recorded. WallCrawl never reads data from Health Connect, never imports external records into your history, never exports private workout notes or condition selections, and never uploads data to a server.</string>
+    <string name="hc_privacy_rationale_controls_title">How you control it</string>
+    <string name="hc_privacy_rationale_controls_body">Turning off export stops future writes without deleting records already in Health Connect. You can delete WallCrawl-exported records at any time from Profile → Health Connect export, or before deleting all local data. Core workouts stay completely offline whether Health Connect is connected or not.</string>
+
+    <string name="hc_section_heading">HEALTH CONNECT EXPORT</string>
+    <string name="hc_section_description">Optionally write completed WallCrawl workouts to Health Connect on this device. WallCrawl stays offline and never reads or imports Health Connect records.</string>
+    <string name="hc_status_not_supported">Health Connect is not available on this device. Your WallCrawl workouts work completely offline without it.</string>
+    <string name="hc_status_update_required">Install or update Health Connect from Google Play to enable optional workout export. Core workouts work normally without it.</string>
+    <string name="hc_toggle_title">Export completed workouts</string>
+    <string name="hc_toggle_on_subtitle">New completed workouts will be written to Health Connect.</string>
+    <string name="hc_toggle_off_subtitle">Off. Turning off export stops future writes and leaves existing Health Connect records untouched.</string>
+    <string name="hc_permission_missing_notice">Exercise write permission is not granted. Grant permission to export workouts to Health Connect.</string>
+    <string name="hc_grant_permission_action">Grant write permission</string>
+    <string name="hc_retry_exports_action">Retry pending exports</string>
+    <string name="hc_delete_exported_hint">This removes WallCrawl-exported workout sessions from Health Connect before clearing local export IDs. Your workouts inside WallCrawl stay untouched.</string>
+    <string name="hc_delete_exported_action">Delete exported Health Connect records</string>
+    <string name="hc_open_settings_action">Open Health Connect settings</string>
+    <string name="hc_privacy_footer">Write-only permission (Exercise sessions). Local WallCrawl history remains authoritative, and export errors never block or roll back a finished workout.</string>
+    <string name="hc_delete_confirm_title">Delete Health Connect records?</string>
+    <plurals name="hc_delete_confirm_body">
+        <item quantity="one">This will delete %1$s workout exported by WallCrawl from Health Connect and then clear its local export ID. Your workout history inside WallCrawl will not be deleted.</item>
+        <item quantity="other">This will delete %1$s workouts exported by WallCrawl from Health Connect and then clear their local export IDs. Your workout history inside WallCrawl will not be deleted.</item>
+    </plurals>
+    <string name="hc_delete_confirm_action">Delete from Health Connect</string>
+    <string name="hc_delete_confirm_cancel">Keep records</string>
+    <plurals name="hc_exported_count">
+        <item quantity="one">%1$s workout exported</item>
+        <item quantity="other">%1$s workouts exported</item>
+    </plurals>
+    <plurals name="hc_pending_retry_count">
+        <item quantity="one">%1$s export waiting to retry</item>
+        <item quantity="other">%1$s exports waiting to retry</item>
+    </plurals>
+    <string name="hc_msg_enabled">Health Connect export is on. Completed workouts will be exported using write-only permission.</string>
+    <string name="hc_msg_disabled">Health Connect export is off. Future workouts will not be exported, and records already in Health Connect were kept.</string>
+    <string name="hc_msg_permission_denied">Health Connect permission was not granted. Export stays off, and your local workouts are unaffected.</string>
+    <plurals name="hc_msg_retry_succeeded">
+        <item quantity="one">Exported %1$s workout to Health Connect.</item>
+        <item quantity="other">Exported %1$s workouts to Health Connect.</item>
+    </plurals>
+    <string name="hc_msg_retry_failed">Pending exports could not be written right now. Check Health Connect permission and try again.</string>
+    <plurals name="hc_msg_delete_succeeded">
+        <item quantity="one">Deleted %1$s WallCrawl record from Health Connect and cleared its local export ID.</item>
+        <item quantity="other">Deleted %1$s WallCrawl records from Health Connect and cleared their local export IDs.</item>
+    </plurals>
+    <string name="hc_msg_delete_nothing">There are no tracked WallCrawl records to delete from Health Connect.</string>
+    <string name="hc_msg_delete_permission_revoked">Health Connect write permission was revoked, so external records could not be deleted. Local export IDs were kept so you can re-grant permission and try again.</string>
+    <string name="hc_msg_delete_provider_unavailable">Health Connect is unavailable on this device, so external records could not be deleted. Local export IDs were kept.</string>
+    <string name="hc_msg_delete_failed">WallCrawl could not delete the records from Health Connect. Local export IDs were kept so you can retry.</string>
+    <string name="hc_error_provider_unavailable">Last attempt failed because Health Connect was unavailable.</string>
+    <string name="hc_error_permission_denied">Last attempt failed because exercise write permission was missing or revoked.</string>
+    <string name="hc_error_invalid_timing">Last attempt skipped because session timestamps were invalid.</string>
+    <string name="hc_error_write_failed">Last attempt could not write to Health Connect.</string>
+    <string name="hc_error_delete_failed">Last delete attempt could not reach Health Connect.</string>
+
+    <plurals name="local_data_delete_hc_notice">
+        <item quantity="one">%1$s workout was exported to Health Connect. Deleting local data alone will not remove it from Health Connect and will erase the local export ID needed to delete it later.</item>
+        <item quantity="other">%1$s workouts were exported to Health Connect. Deleting local data alone will not remove them from Health Connect and will erase the local export IDs needed to delete them later.</item>
+    </plurals>
+    <string name="local_data_delete_hc_checkbox">Also delete WallCrawl records from Health Connect first</string>
+    <string name="local_data_delete_hc_permission_revoked">Could not delete Health Connect records because permission was revoked. Your local data and export IDs were kept so you can re-grant permission and retry, or delete local data without removing Health Connect records.</string>
+    <string name="local_data_delete_hc_unavailable">Health Connect is unavailable, so external records could not be deleted. Your local data and export IDs were kept.</string>
+    <string name="local_data_delete_hc_failed">Could not delete Health Connect records. Your local data and export IDs were kept so you can try again.</string>
+
+    <string name="widget_name">WallCrawl Progress</string>
+    <string name="widget_description">Shows your weekly workout progress, current week streak, and a quick button to start or resume training offline.</string>
+    <string name="widget_setup_prompt">Finish setup in WallCrawl to track your weekly progress here.</string>
+    <string name="widget_action_setup">Set up WallCrawl</string>
+    <string name="widget_weekly_progress">%1$s / %2$s workouts this week</string>
+    <plurals name="widget_streak_weeks">
+        <item quantity="one">%1$s wk streak</item>
+        <item quantity="other">%1$s wk streak</item>
+    </plurals>
+    <string name="widget_active_sets_progress">%1$s · %2$s/%3$s sets</string>
+    <string name="widget_active_workout_fallback">Active workout</string>
+    <string name="widget_action_resume">Resume workout</string>
+    <string name="widget_action_start_today">Start today\'s workout</string>
+
+    <string name="reminder_channel_name">Workout reminders</string>
+    <string name="reminder_channel_description">Optional local reminders on the days and time you choose.</string>
+    <string name="reminder_notification_title">Time to train</string>
+    <string name="reminder_notification_body">Your WallCrawl workout is ready whenever you are.</string>
+    <string name="reminders_section_heading">LOCAL WORKOUT REMINDERS</string>
+    <string name="reminders_section_description">Schedule optional on-device reminders on your chosen days and time. No network connection or account is used.</string>
+    <string name="reminders_toggle_title">Enable reminders</string>
+    <string name="reminders_toggle_on_subtitle">Local reminders are scheduled on your selected days.</string>
+    <string name="reminders_toggle_off_subtitle">Off. Turn on to receive gentle local habit nudges.</string>
+    <string name="reminders_permission_denied_notice">Notifications are currently disabled for WallCrawl. Core workouts work normally without them, or you can enable notifications in Android settings.</string>
+    <string name="reminders_open_settings_action">Open notification settings</string>
+    <string name="reminders_days_heading">Reminder days</string>
+    <string name="reminders_time_heading">Reminder time</string>
+    <string name="reminders_time_button">Remind me at %1$s</string>
+    <string name="reminders_time_picker_title">Choose reminder time</string>
+    <string name="reminders_local_only_footer">Completely local on this device. Reminders are skipped automatically on days you have already worked out or while a workout is in progress.</string>
 </resources>

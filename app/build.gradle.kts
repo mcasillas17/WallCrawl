@@ -124,9 +124,9 @@ dependencies {
                 because("GHSA-xxph-c9ww-hj94 in lint and Room's compiler; preserve the JRE variant")
             }
         }
-        listOf("testImplementation", "androidTestImplementation").forEach {
+        listOf("implementation", "testImplementation", "androidTestImplementation").forEach {
             add(it, libs.test.guava) {
-                because("GHSA-xxph-c9ww-hj94 in Truth; preserve the Android variant")
+                because("GHSA-xxph-c9ww-hj94 in Health Connect and Truth; preserve the Android variant")
             }
         }
         listOf(libs.build.bcprov, libs.build.bcpkix, libs.build.bcutil).forEach {
@@ -163,6 +163,12 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
+    // Opt-in Health Connect export, Glance home widget, and local-only WorkManager reminders
+    implementation(libs.androidx.health.connect.client)
+    implementation(libs.androidx.glance.appwidget)
+    implementation(libs.androidx.glance.material3)
+    implementation(libs.androidx.work.runtime.ktx)
+
     // Coroutines
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.kotlinx.coroutines.android)
@@ -178,6 +184,7 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.truth)
+    androidTestImplementation(libs.androidx.work.testing)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.ui.test.junit4)
 

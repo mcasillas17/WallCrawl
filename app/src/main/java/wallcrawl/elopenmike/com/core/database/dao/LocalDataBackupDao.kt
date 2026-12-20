@@ -240,6 +240,9 @@ interface LocalDataBackupDao {
     @Query("DELETE FROM weekly_dose_ledger_state")
     suspend fun deleteLedgerCache()
 
+    @Query("DELETE FROM health_connect_exports")
+    suspend fun deleteHealthConnectExports()
+
     /**
      * Removes every user-owned row and every derived cache row in one transaction.
      *
@@ -249,6 +252,7 @@ interface LocalDataBackupDao {
      */
     @Transaction
     suspend fun deleteAll() {
+        deleteHealthConnectExports()
         deleteConditionReassessmentPending()
         deleteProgramAssociations()
         deleteProgramEnrollments()

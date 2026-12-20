@@ -210,7 +210,9 @@ class OfflineWorkoutRepository(
                 if (!overrides.isDefault) throw ConditionStartRefused("condition-validation-unavailable")
                 legacy(intent, index, read, support)
             }
-        }
+        },
+    private val onWorkoutCompleted: (sessionId: String) -> Unit = {},
+    private val onWorkoutStateChanged: () -> Unit = {}
 ) : WorkoutRepository {
     override fun observePendingConditionReassessments(profileId: String): Flow<List<PendingConditionReassessment>> =
         sessionDao.observeConditionPendingProbe(profileId, ConditionHistoryDao.MAX_CONDITION_MARKERS + 1).map { rows ->
@@ -458,7 +460,7 @@ class OfflineWorkoutRepository(
             }
         }
 
-        return localDataWriteGate.withLock { sessionDao.insertWorkoutUnlessActive(
+        val started = localDataWriteGate.withLock { sessionDao.insertWorkoutUnlessActive(
             session = sessionEntity,
             exercises = exerciseEntities,
             sets = setEntities,
@@ -526,6 +528,8 @@ class OfflineWorkoutRepository(
                 }
             } else null
         ).toWorkoutSession() }
+        onWorkoutStateChanged()
+        return started
     }
 
     private suspend fun validateCurrentGenerated(generated: GeneratedWorkout, recommendation: RecommendationSnapshot,
@@ -563,6 +567,7 @@ class OfflineWorkoutRepository(
         check(affectedRows == 1) {
             "Workout set '$setId' was not found or its session is not in progress."
         }
+        onWorkoutStateChanged()
     }
 
     override suspend fun addWarmupSets(
@@ -643,12 +648,15 @@ class OfflineWorkoutRepository(
     override suspend fun completeWorkout(sessionId: String, actualDurationMinutes: Int): WorkoutSummary {
         require(sessionId.isNotBlank()) { "sessionId must not be blank." }
         require(actualDurationMinutes > 0) { "actualDurationMinutes must be greater than zero." }
-        return localDataWriteGate.withLock { sessionDao.completeWorkoutAndReadSummary(
+        val summary = localDataWriteGate.withLock { sessionDao.completeWorkoutAndReadSummary(
             sessionId = sessionId,
             completedAt = nowTimestamp(),
             actualDuration = actualDurationMinutes,
             calculator = progressCalculator
         ) }
+        onWorkoutCompleted(sessionId)
+        onWorkoutStateChanged()
+        return summary
     }
 
     override suspend fun getWorkoutSummary(sessionId: String): WorkoutSummary? {
@@ -661,6 +669,7 @@ class OfflineWorkoutRepository(
         if (localDataWriteGate.withLock { sessionDao.deleteActiveSession(sessionId) } != 1) {
             throw wallcrawl.elopenmike.com.core.model.ProgramException(wallcrawl.elopenmike.com.core.model.ProgramFailure.MISSING_OR_NOT_ACTIVE)
         }
+        onWorkoutStateChanged()
     }
 
     override suspend fun loadSubstitutionCandidates(

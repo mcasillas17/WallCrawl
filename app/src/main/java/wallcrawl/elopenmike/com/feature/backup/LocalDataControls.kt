@@ -14,13 +14,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -111,6 +114,9 @@ fun LocalDataSection(
 
     if (state.isConfirmingDelete) {
         DeleteEverythingDialog(
+            trackedHealthConnectExports = state.trackedHealthConnectExports,
+            deleteHealthConnectFirst = state.deleteHealthConnectFirst,
+            onToggleDeleteHealthConnectFirst = viewModel::setDeleteHealthConnectFirst,
             onConfirm = viewModel::confirmDeleteAllLocalData,
             onDismiss = viewModel::cancelDeleteConfirmation
         )
@@ -369,7 +375,14 @@ private fun RestoreControl(viewModel: LocalDataViewModel, state: LocalDataUiStat
  * this app set the same colours for the same reason.
  */
 @Composable
-private fun DeleteEverythingDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun DeleteEverythingDialog(
+    trackedHealthConnectExports: Int,
+    deleteHealthConnectFirst: Boolean,
+    onToggleDeleteHealthConnectFirst: (Boolean) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val locale = LocalConfiguration.current.locales[0]
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(LOCAL_DATA_DELETE_CONFIRM_TEST_TAG),
@@ -383,10 +396,47 @@ private fun DeleteEverythingDialog(onConfirm: () -> Unit, onDismiss: () -> Unit)
             )
         },
         text = {
-            Text(
-                text = stringResource(R.string.local_data_delete_confirm_body),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.local_data_delete_confirm_body),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (trackedHealthConnectExports > 0) {
+                    Text(
+                        text = pluralStringResource(
+                            R.plurals.local_data_delete_hc_notice,
+                            trackedHealthConnectExports,
+                            LocaleFormatting.formatCount(trackedHealthConnectExports, locale)
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = deleteHealthConnectFirst,
+                                role = Role.Checkbox,
+                                onValueChange = onToggleDeleteHealthConnectFirst
+                            )
+                            .testTag("local_data_delete_hc_checkbox"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Checkbox(
+                            checked = deleteHealthConnectFirst,
+                            onCheckedChange = null
+                        )
+                        Text(
+                            text = stringResource(R.string.local_data_delete_hc_checkbox),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            }
         },
         confirmButton = {
             TextButton(onClick = onConfirm) {

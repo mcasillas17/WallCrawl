@@ -1462,4 +1462,109 @@
     <string name="custom_exercise_delete_confirm">Eliminar</string>
     <string name="custom_exercise_discard_title">¿Descartar los cambios?</string>
     <string name="custom_exercise_discard_message">Se perderán los cambios sin guardar de este ejercicio personalizado.</string>
+
+    <!-- Exportación a Health Connect, widget de inicio y recordatorios locales -->
+    <string name="action_save">Guardar</string>
+    <string name="profile_reminders_title">Recordatorios de entrenamiento</string>
+    <string name="profile_reminders_summary_off">Desactivados</string>
+    <string name="profile_health_connect_title">Exportación a Health Connect</string>
+    <string name="profile_hc_summary_off">Desactivada</string>
+    <string name="profile_hc_summary_on">Activada</string>
+
+    <string name="hc_privacy_rationale_title">Acceso de WallCrawl a Health Connect</string>
+    <string name="hc_privacy_rationale_what_written_title">Qué escribe WallCrawl</string>
+    <string name="hc_privacy_rationale_what_written_body">Cuando lo activas, WallCrawl escribe tus entrenamientos de fuerza completados en Health Connect usando únicamente el permiso de escritura de sesiones de ejercicio. Cada registro incluye el título del entrenamiento, las horas de inicio y fin, y los horarios de series completadas cuando existen. WallCrawl nunca lee datos de Health Connect, nunca importa registros externos a tu historial, nunca exporta notas privadas ni selecciones de condiciones, y nunca envía datos a un servidor.</string>
+    <string name="hc_privacy_rationale_controls_title">Cómo lo controlas</string>
+    <string name="hc_privacy_rationale_controls_body">Desactivar la exportación detiene escrituras futuras sin eliminar los registros que ya están en Health Connect. Puedes eliminar los registros exportados por WallCrawl en cualquier momento desde Perfil → Exportación a Health Connect, o antes de borrar todos los datos locales. Los entrenamientos siguen siendo completamente sin conexión tengas o no conectado Health Connect.</string>
+
+    <string name="hc_section_heading">EXPORTACIÓN A HEALTH CONNECT</string>
+    <string name="hc_section_description">Escribe opcionalmente tus entrenamientos completados de WallCrawl en Health Connect en este dispositivo. WallCrawl funciona sin conexión y nunca lee ni importa registros de Health Connect.</string>
+    <string name="hc_status_not_supported">Health Connect no está disponible en este dispositivo. Tus entrenamientos de WallCrawl funcionan completamente sin conexión sin él.</string>
+    <string name="hc_status_update_required">Instala o actualiza Health Connect desde Google Play para activar la exportación opcional de entrenamientos. Los entrenamientos funcionan con normalidad sin él.</string>
+    <string name="hc_toggle_title">Exportar entrenamientos completados</string>
+    <string name="hc_toggle_on_subtitle">Los nuevos entrenamientos completados se escribirán en Health Connect.</string>
+    <string name="hc_toggle_off_subtitle">Desactivada. Al desactivar la exportación se detienen escrituras futuras y se conservan los registros existentes en Health Connect.</string>
+    <string name="hc_permission_missing_notice">El permiso de escritura de ejercicio no está concedido. Concede el permiso para exportar entrenamientos a Health Connect.</string>
+    <string name="hc_grant_permission_action">Conceder permiso de escritura</string>
+    <string name="hc_retry_exports_action">Reintentar exportaciones pendientes</string>
+    <string name="hc_delete_exported_hint">Esto elimina de Health Connect las sesiones exportadas por WallCrawl antes de borrar sus ID locales de exportación. Tu historial dentro de WallCrawl no se modifica.</string>
+    <string name="hc_delete_exported_action">Eliminar registros exportados de Health Connect</string>
+    <string name="hc_open_settings_action">Abrir ajustes de Health Connect</string>
+    <string name="hc_privacy_footer">Permiso solo de escritura (sesiones de ejercicio). El historial local de WallCrawl sigue siendo la fuente principal, y los errores de exportación nunca bloquean ni revierten un entrenamiento completado.</string>
+    <string name="hc_delete_confirm_title">¿Eliminar registros de Health Connect?</string>
+    <plurals name="hc_delete_confirm_body">
+        <item quantity="one">Esto eliminará %1$s entrenamiento exportado por WallCrawl de Health Connect y luego borrará su ID local de exportación. Tu historial dentro de WallCrawl no se eliminará.</item>
+        <item quantity="other">Esto eliminará %1$s entrenamientos exportados por WallCrawl de Health Connect y luego borrará sus ID locales de exportación. Tu historial dentro de WallCrawl no se eliminará.</item>
+    </plurals>
+    <string name="hc_delete_confirm_action">Eliminar de Health Connect</string>
+    <string name="hc_delete_confirm_cancel">Conservar registros</string>
+    <plurals name="hc_exported_count">
+        <item quantity="one">%1$s entrenamiento exportado</item>
+        <item quantity="other">%1$s entrenamientos exportados</item>
+    </plurals>
+    <plurals name="hc_pending_retry_count">
+        <item quantity="one">%1$s exportación pendiente de reintento</item>
+        <item quantity="other">%1$s exportaciones pendientes de reintento</item>
+    </plurals>
+    <string name="hc_msg_enabled">La exportación a Health Connect está activada. Los entrenamientos completados se exportarán con permiso solo de escritura.</string>
+    <string name="hc_msg_disabled">La exportación a Health Connect está desactivada. Los futuros entrenamientos no se exportarán y los registros que ya estaban en Health Connect se conservaron.</string>
+    <string name="hc_msg_permission_denied">No se concedió el permiso de Health Connect. La exportación sigue desactivada y tus entrenamientos locales no se ven afectados.</string>
+    <plurals name="hc_msg_retry_succeeded">
+        <item quantity="one">Se exportó %1$s entrenamiento a Health Connect.</item>
+        <item quantity="other">Se exportaron %1$s entrenamientos a Health Connect.</item>
+    </plurals>
+    <string name="hc_msg_retry_failed">No se pudieron escribir las exportaciones pendientes ahora mismo. Revisa el permiso de Health Connect e inténtalo de nuevo.</string>
+    <plurals name="hc_msg_delete_succeeded">
+        <item quantity="one">Se eliminó %1$s registro de WallCrawl de Health Connect y se borró su ID local de exportación.</item>
+        <item quantity="other">Se eliminaron %1$s registros de WallCrawl de Health Connect y se borraron sus ID locales de exportación.</item>
+    </plurals>
+    <string name="hc_msg_delete_nothing">No hay registros de WallCrawl registrados para eliminar de Health Connect.</string>
+    <string name="hc_msg_delete_permission_revoked">Se revocó el permiso de escritura de Health Connect, así que no se pudieron eliminar los registros externos. Se conservaron los ID locales para que puedas volver a conceder el permiso e intentarlo de nuevo.</string>
+    <string name="hc_msg_delete_provider_unavailable">Health Connect no está disponible en este dispositivo, así que no se pudieron eliminar los registros externos. Se conservaron los ID locales.</string>
+    <string name="hc_msg_delete_failed">WallCrawl no pudo eliminar los registros de Health Connect. Se conservaron los ID locales para que puedas reintentarlo.</string>
+    <string name="hc_error_provider_unavailable">El último intento falló porque Health Connect no estaba disponible.</string>
+    <string name="hc_error_permission_denied">El último intento falló porque faltaba o se revocó el permiso de escritura de ejercicio.</string>
+    <string name="hc_error_invalid_timing">Se omitió el último intento porque las marcas de tiempo de la sesión no eran válidas.</string>
+    <string name="hc_error_write_failed">El último intento no pudo escribir en Health Connect.</string>
+    <string name="hc_error_delete_failed">El último intento de eliminación no pudo comunicarse con Health Connect.</string>
+
+    <plurals name="local_data_delete_hc_notice">
+        <item quantity="one">Se exportó %1$s entrenamiento a Health Connect. Borrar solo los datos locales no lo eliminará de Health Connect y borrará el ID local necesario para eliminarlo después.</item>
+        <item quantity="other">Se exportaron %1$s entrenamientos a Health Connect. Borrar solo los datos locales no los eliminará de Health Connect y borrará los ID locales necesarios para eliminarlos después.</item>
+    </plurals>
+    <string name="local_data_delete_hc_checkbox">Eliminar también primero los registros de WallCrawl en Health Connect</string>
+    <string name="local_data_delete_hc_permission_revoked">No se pudieron eliminar los registros de Health Connect porque se revocó el permiso. Se conservaron tus datos locales y los ID de exportación para que puedas volver a conceder el permiso y reintentar, o borrar los datos locales sin eliminar los de Health Connect.</string>
+    <string name="local_data_delete_hc_unavailable">Health Connect no está disponible, así que no se pudieron eliminar los registros externos. Se conservaron tus datos locales y los ID de exportación.</string>
+    <string name="local_data_delete_hc_failed">No se pudieron eliminar los registros de Health Connect. Se conservaron tus datos locales y los ID de exportación para que puedas intentarlo de nuevo.</string>
+
+    <string name="widget_name">Progreso de WallCrawl</string>
+    <string name="widget_description">Muestra tu progreso semanal de entrenamientos, tu racha actual de semanas y un botón rápido para iniciar o reanudar sin conexión.</string>
+    <string name="widget_setup_prompt">Completa la configuración en WallCrawl para ver aquí tu progreso semanal.</string>
+    <string name="widget_action_setup">Configurar WallCrawl</string>
+    <string name="widget_weekly_progress">%1$s / %2$s entrenamientos esta semana</string>
+    <plurals name="widget_streak_weeks">
+        <item quantity="one">Racha de %1$s sem.</item>
+        <item quantity="other">Racha de %1$s sem.</item>
+    </plurals>
+    <string name="widget_active_sets_progress">%1$s · %2$s/%3$s series</string>
+    <string name="widget_active_workout_fallback">Entrenamiento activo</string>
+    <string name="widget_action_resume">Reanudar entrenamiento</string>
+    <string name="widget_action_start_today">Iniciar entrenamiento de hoy</string>
+
+    <string name="reminder_channel_name">Recordatorios de entrenamiento</string>
+    <string name="reminder_channel_description">Recordatorios locales opcionales en los días y la hora que elijas.</string>
+    <string name="reminder_notification_title">Hora de entrenar</string>
+    <string name="reminder_notification_body">Tu entrenamiento de WallCrawl está listo cuando quieras.</string>
+    <string name="reminders_section_heading">RECORDATORIOS LOCALES DE ENTRENAMIENTO</string>
+    <string name="reminders_section_description">Programa recordatorios locales opcionales en los días y la hora que elijas. No usa conexión a internet ni cuenta.</string>
+    <string name="reminders_toggle_title">Activar recordatorios</string>
+    <string name="reminders_toggle_on_subtitle">Los recordatorios locales están programados en tus días elegidos.</string>
+    <string name="reminders_toggle_off_subtitle">Desactivados. Actívalos para recibir recordatorios locales sencillos.</string>
+    <string name="reminders_permission_denied_notice">Las notificaciones están desactivadas para WallCrawl. Los entrenamientos funcionan con normalidad sin ellas, o puedes activarlas en los ajustes de Android.</string>
+    <string name="reminders_open_settings_action">Abrir ajustes de notificaciones</string>
+    <string name="reminders_days_heading">Días de recordatorio</string>
+    <string name="reminders_time_heading">Hora del recordatorio</string>
+    <string name="reminders_time_button">Recordarme a las %1$s</string>
+    <string name="reminders_time_picker_title">Elige la hora del recordatorio</string>
+    <string name="reminders_local_only_footer">Totalmente local en este dispositivo. Los recordatorios se omiten automáticamente los días en que ya entrenaste o mientras tienes un entrenamiento activo.</string>
 </resources>

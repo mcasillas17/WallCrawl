@@ -65,7 +65,7 @@ model downloads, model-driven features, a network connection, or a companion dev
 | Progress and history | Calendar-week activity, separately labelled reviewed primary dose, records/trends, one completion-summary flow, paged completed history, read-only snapshot detail, and a filterable 4–52-week Over time card whose week rows list the workouts behind each week and whose observations open their workout; range-wide omission counts are not linked | Substitution-specific detail awaits Package 10; no genuinely human-`APPROVED` metadata exists |
 | Deterministic coach | Reviewed eligibility/ranking, weekly ledger, state guidance and whole-program validation; Packages 9 and 12 add single-axis progression, persistent user-controlled deload and optional completion-driven programs in the production composition | Genuine human `APPROVED` review remains independent; substitutions remain future work |
 | Planner evaluation | Versioned persona corpus (`planner-fixtures/manifest.txt` is the authoritative roster), with the reviewed-enabled personas' weeks replayed through the real ledger and every successful persona's proposal validated as a complete program, importer unit tests, real pinned-upstream regeneration check, JVM tests, and Android CI shipped | None for this package; reviewed-planner enablement (package 7) is done, and human-approval rollout (package 3) is the remaining gate |
-| Health Connect and Wear OS | Not started; only `:app` exists | Shared modules, privacy controls, validation, substitutions, protocol, and device evidence |
+| Health Connect and Wear OS | Opt-in Health Connect write-only workout export (Room 21 `health_connect_exports`, gateway abstraction, idempotent retries, separate disable/delete controls), offline Glance home widget, and optional local-only WorkManager workout reminders shipped in `:app`; Wear OS not started | Shared modules (`:core:model`, `:companion-protocol`, `:wear`), substitutions, watch protocol, Play Health Connect declaration, and Health Connect/Wear physical-device evidence |
 | Operational quality | Dependabot, SBOM submission, JVM/lint/build CI, API 36 and 37 instrumentation with an API 26 smoke, the target SDK 37 review, compiler-exported Room schemas with a CI drift guard, and prerelease automation shipped | Accessibility baseline, signed/minified release posture, and next alpha |
 
 The production path today is the reviewed deterministic planner. Reviewed eligibility,
@@ -163,9 +163,12 @@ These decisions must be recorded before the related implementation package close
    shrinking, configure signing, and move beyond debug prerelease APKs.
 7. **Optional sync:** explicitly approve the product/privacy scope before a sync design is
    written; local operation without an account remains non-negotiable.
-8. **External-record deletion:** disabling an integration must stop future writes without
-    silently deleting external records; users also need a separate, explicit way to delete
-    WallCrawl-exported Health Connect records before local export IDs are removed.
+8. **External-record deletion:** ~~decided~~ and implemented for Health Connect export.
+    Disabling export stops future writes without silently deleting external records or local
+    export IDs; a separate explicit control in Profile → Health Connect export deletes
+    WallCrawl-exported Health Connect records before clearing local export IDs, and Delete all
+    local data offers external cleanup first while preserving local export IDs if revoked
+    permission blocks deletion.
 9. **Watch ownership:** the first companion release should allow one active execution owner.
     Decide whether additional paired watches are rejected or read-only; multi-watch editing
     must not enter the protocol without an explicit conflict policy.
@@ -1066,35 +1069,37 @@ are caught automatically where Compose supports it.
 **Done when:** phone behavior is unchanged, shared contracts compile without Android/Room, and
 both phone and future watch code consume one model definition.
 
-### 22. Add opt-in Health Connect export and precise set timing
+### 22. Add opt-in Health Connect export, home widget, and local reminders
 
-**Status:** Not started.
+**Status:** Implemented in `:app` (with JVM and instrumentation tests); shared-module
+extraction (Package 21) and Play Console Health Connect declaration remain independent.
 
-**Depends on:** Packages 1, 2, and 21 plus re-verification of current Health Connect APIs.
+**Implemented:**
 
-**Implementation tasks:**
-
-1. Define a gateway abstraction for availability, minimum write permissions, and idempotent
-   completed-session export.
-2. Map committed WallCrawl sessions to supported strength-session records; keep Room
-   authoritative and do not import external records as WallCrawl history.
-3. Persist export preference, client record ID/version, last exported revision, and visible
-   retry state.
-4. Capture segment-quality start/completion timing in WallCrawl when the product needs it,
-   preserving honest nulls for older history.
-5. Make provider absence, denial, revocation, and export failure non-blocking.
-6. Add separate controls for disabling future export and deleting WallCrawl-exported Health
-   Connect records; integrate delete-all-local-data so it offers external deletion before
-   local record IDs are removed and reports when revoked permission prevents cleanup.
-7. Document permissions, data use, Play declarations, retention/deletion behavior, and
-   unsupported detail.
-
-**Likely surfaces:** version catalog/app dependencies, manifest, a `core/health` boundary,
-profile integration UI, session/set persistence, and unit/instrumentation tests.
-
-**Done when:** export is explicit, idempotent, least-privilege, retryable, and cannot roll back
-or block a completed local workout; disabling and deleting are distinct, test-covered actions,
-and local deletion never falsely claims external records were removed.
+1. `core/health` gateway abstraction (`HealthConnectGateway` / `AndroidHealthConnectGateway`)
+   for provider availability, minimum `WRITE_EXERCISE` write-only permission (no read
+   permissions), idempotent completed-session export, and explicit external deletion, plus
+   `HealthConnectPrivacyRationaleActivity` for API 26–33 and API 34+ rationale intents.
+2. `HealthConnectSessionMapper` maps committed sessions to `ExerciseSessionRecord`
+   (`EXERCISE_TYPE_STRENGTH_TRAINING`) with `Metadata.manualEntry(clientRecordId, version)` and
+   non-overlapping `ExerciseSegment`s derived strictly from persisted completed-set timestamps
+   (preserving empty segments for older history with null set timestamps; never exporting
+   private notes or condition selections; Room remains authoritative).
+3. Room schema 21 (`MIGRATION_20_21`) adds `health_connect_exports` for idempotent client IDs,
+   Health Connect record IDs, and visible retry state; device-local opt-in preference lives in
+   backup-excluded SharedPreferences and is omitted from portable JSON archives.
+4. Non-blocking post-commit export hook ensures provider absence, denial, revocation, or write
+   failure can never block or roll back a completed local workout.
+5. Distinct Profile controls for disabling future writes vs. explicitly deleting exported
+   Health Connect records before clearing local IDs, integrated with Delete all local data so
+   external cleanup is offered first and revoked permission halts cleanup honestly without
+   erasing local export IDs.
+6. Offline Jetpack Glance home screen widget (`WallCrawlWidget`) showing weekly progress
+   (`completedThisWeek / daysPerWeek`), current week streak, and a 1-tap Start Today's Workout /
+   Resume Active Workout action.
+7. Optional local-only scheduled workout reminders (`core/reminders`, WorkManager, user-selected
+   days and time, zero network, smart same-day/active-workout suppression, gracefully optional
+   if notifications are denied) with EN/ES copy and updated [privacy policy](docs/privacy.md).
 
 ### 23. Define the versioned companion protocol and run a Wear spike
 
