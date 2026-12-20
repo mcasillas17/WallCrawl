@@ -590,7 +590,7 @@ class ActiveWorkoutScreenTest {
 
         val withWarmups = runBlocking { repository.getActiveSessionOnce() }!!.exercises.single().sets
         assertThat(withWarmups.count { it.type == SetType.WARMUP }).isEqualTo(2)
-        composeRule.onNodeWithContentDescription("Warm-up 1").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(text(R.string.live_warmup_set_a11y).format("1")).performScrollTo().assertIsDisplayed()
 
         composeRule.onNodeWithText("Remove warm-ups").performScrollTo().performClick()
         composeRule.waitForIdle()
