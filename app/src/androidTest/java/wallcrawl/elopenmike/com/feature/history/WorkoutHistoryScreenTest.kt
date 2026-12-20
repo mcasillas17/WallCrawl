@@ -36,7 +36,11 @@ import wallcrawl.elopenmike.com.core.database.repository.WorkoutHistoryDetail
 import wallcrawl.elopenmike.com.core.database.repository.HistoricalExercisePerformance
 import wallcrawl.elopenmike.com.core.database.repository.HistoricalSessionHeader
 import wallcrawl.elopenmike.com.core.database.repository.HistoricalSourceKey
+import wallcrawl.elopenmike.com.core.exercise.localization.ExerciseLocalization
+import wallcrawl.elopenmike.com.core.exercise.localization.LocalizedExerciseText
 import wallcrawl.elopenmike.com.core.model.*
+import wallcrawl.elopenmike.com.core.ui.localization.ExerciseVocabulary
+import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
 import wallcrawl.elopenmike.com.core.ui.theme.LightBackground
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
@@ -65,10 +69,11 @@ class WorkoutHistoryScreenTest {
         scrollTo(instruction.en)
         compose.onNodeWithText(instruction.en).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.condition_supportive)).assertExists()
-        scrollTo("Previous performance for the same purpose")
-        compose.onNodeWithText("Previous performance for the same purpose").assertIsDisplayed()
         scrollTo("withdrawn · context 4 · support old-v1")
         compose.onNodeWithText("withdrawn · context 4 · support old-v1").assertIsDisplayed()
+        expandAuditDrawer(context)
+        scrollTo("Previous performance for the same purpose")
+        compose.onNodeWithText("Previous performance for the same purpose").assertIsDisplayed()
         val output = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File) ?: context.filesDir
         output.mkdirs()
         File(output, "history-frozen-condition-light.png").outputStream().use {
@@ -113,6 +118,7 @@ class WorkoutHistoryScreenTest {
                 }
             }
         }
+        expandAuditDrawer(spanish)
         val explanation = "Se registró un avance en asistencia. No se guardó un par fijo de prescripciones anterior y posterior."
         scrollTo(explanation)
         compose.onNodeWithText(explanation).assertIsDisplayed()
@@ -199,7 +205,7 @@ class WorkoutHistoryScreenTest {
         compose.onNodeWithText(context.getString(R.string.history_unsupported)).assertIsDisplayed()
         compose.runOnIdle { state.value = WorkoutHistoryDetailUiState.ReadError }
         compose.onNodeWithText(context.getString(R.string.history_retry)).performClick()
-        compose.onNodeWithText(context.getString(R.string.action_back)).performClick()
+        compose.onNodeWithContentDescription(context.getString(R.string.action_back)).performClick()
         assertThat(retries).isEqualTo(1)
         assertThat(backs).isEqualTo(1)
     }
@@ -236,9 +242,12 @@ class WorkoutHistoryScreenTest {
                         progressionSources = mapOf(HistoricalSourceKey("cited", "instance") to performance(cited))), reasons), {}, {})
             }
         }
-        listOf("80 ${WeightUnit.LBS.symbol}", "42 ${WeightUnit.KG.symbol}", "95 ${WeightUnit.LBS.symbol}").forEach {
+        scrollTo("42 ${WeightUnit.KG.symbol}")
+        compose.onNodeWithText("42 ${WeightUnit.KG.symbol}", substring = true).assertExists()
+        expandAuditDrawer(context)
+        listOf("80 ${WeightUnit.LBS.symbol}", "95 ${WeightUnit.LBS.symbol}").forEach {
             scrollTo(it)
-            compose.onNodeWithText(it).assertExists()
+            compose.onNodeWithText(it, substring = true).assertExists()
         }
         scrollTo(context.getString(R.string.history_source_unavailable))
         compose.onNodeWithText(context.getString(R.string.history_source_unavailable)).assertExists()
@@ -259,13 +268,74 @@ class WorkoutHistoryScreenTest {
                 )
             }
         }
+        compose.onAllNodesWithText("Page 1").assertCountEquals(0)
         compose.onNodeWithText("Original historical text").assertHasClickAction()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
             .performClick()
         assertThat(opened).isEqualTo("recorded")
-        compose.onNodeWithTag("history-list").performScrollToNode(hasText("Older workouts"))
-        compose.onNodeWithText("Older workouts").assertHasClickAction().performClick()
+        val loadOlder = context.getString(R.string.ux_history_load_older)
+        compose.onNodeWithTag("history-list").performScrollToNode(hasText(loadOlder))
+        compose.onNodeWithText(loadOlder).assertHasClickAction().performClick()
         assertThat(older).isEqualTo(1)
+    }
+
+    @Test fun exerciseHeadingsLocalizeNamesHideRawTemplateIdAndOmitUnrecordedSetNoise() {
+        val vocabulary = ExerciseVocabulary(
+            ExerciseLocalization(
+                languages = listOf("en"),
+                exercisesById = mapOf(
+                    "ab-wheel" to mapOf("en" to LocalizedExerciseText("Ab Wheel Rollout"))
+                ),
+                musclesByCanonicalName = emptyMap(),
+                equipmentByCanonicalName = emptyMap()
+            ),
+            languageTag = "en"
+        )
+        val exercise = WorkoutExercise(
+            id = "ex-1",
+            sessionId = "recorded",
+            exerciseId = "ab-wheel",
+            orderIndex = 0,
+            prescription = ExercisePrescription(ExerciseType.WEIGHT_REPS, 1, RepRange(8, 12), targetWeight = 135.0),
+            sets = listOf(
+                WorkoutSet(
+                    id = "set-1",
+                    workoutExerciseId = "ex-1",
+                    setNumber = 1,
+                    exerciseType = ExerciseType.WEIGHT_REPS,
+                    targetReps = 8,
+                    targetWeight = 135.0,
+                    completedReps = 8,
+                    completedWeight = 135.0,
+                    isCompleted = true
+                )
+            )
+        )
+        val stored = detail().copy(
+            session = detail().session.copy(
+                sourceTemplateId = "template-uuid-9c4e",
+                exercises = listOf(exercise)
+            )
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalExerciseVocabulary provides vocabulary) {
+                WallCrawlTheme {
+                    WorkoutHistoryDetailScreen(WorkoutHistoryDetailUiState.Loaded(stored, null), {}, {})
+                }
+            }
+        }
+        scrollTo("Ab Wheel Rollout")
+        compose.onNodeWithText("Ab Wheel Rollout").assertIsDisplayed()
+        compose.onAllNodesWithText("ab-wheel", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("template-uuid-9c4e", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText(context.getString(R.string.effort_not_recorded), substring = true).assertCountEquals(0)
+
+        scrollTo(context.getString(R.string.history_technical))
+        compose.onNodeWithText(context.getString(R.string.history_technical)).performClick()
+        scrollTo("template-uuid-9c4e")
+        compose.onNodeWithText("template-uuid-9c4e", substring = true).assertExists()
+        scrollTo("ab-wheel")
+        compose.onNodeWithText("ab-wheel", substring = true).assertExists()
     }
 
     @Test fun unknownReasonIdentitiesAreDisclosedNotPresentedAsExplanationProse() {
@@ -371,6 +441,12 @@ class WorkoutHistoryScreenTest {
 
     private fun scrollTo(text: String) {
         compose.onNodeWithTag("history-detail").performScrollToNode(hasText(text, substring = true))
+    }
+
+    private fun expandAuditDrawer(localizedContext: android.content.Context) {
+        val label = localizedContext.getString(R.string.ux_history_comparison_and_recommendation)
+        scrollTo(label)
+        compose.onNodeWithTag("history-audit-toggle").performClick()
     }
 
     private fun detail(): WorkoutHistoryDetail {

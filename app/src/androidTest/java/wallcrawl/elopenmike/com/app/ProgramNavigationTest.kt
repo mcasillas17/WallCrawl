@@ -169,6 +169,9 @@ class ProgramNavigationTest {
         val before = container.programRepository.getHeader()
         click(R.string.program_restart)
         waitText(R.string.program_confirm)
+        before.programId?.let { runId ->
+            compose.onAllNodesWithText(runId, substring = true).assertCountEquals(0)
+        }
         val profile = container.userProfileRepository.getUserProfile().first()
         container.programRepository.act(ProgramAction.RESTART, ProgramExpectation(profile.id, profile.revision, before.programId, before.revision), true)
         val replacement = container.programRepository.getHeader()
@@ -438,16 +441,22 @@ class ProgramNavigationTest {
 
     private fun assertTodayDisclosureReadable(fontScale: Float) {
         click(R.string.program_manage)
-        val disclosure = compose.onNodeWithText(text(R.string.program_disclosure))
-        disclosure.performScrollTo().assertIsDisplayed()
-        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
-        disclosure.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        val layout = layouts.single()
-        assertThat(layout.layoutInput.density.fontScale).isEqualTo(fontScale)
-        assertThat(layout.didOverflowHeight).isFalse()
-        repeat(layout.lineCount) { line ->
-            assertThat(layout.getLineLeft(line)).isAtLeast(0f)
-            assertThat(layout.getLineRight(line)).isAtMost(layout.size.width.toFloat())
+        listOf(
+            R.string.ux_program_rule_weeks,
+            R.string.ux_program_rule_advance,
+            R.string.ux_program_rule_allowances
+        ).forEach { ruleRes ->
+            val disclosure = compose.onNodeWithText(text(ruleRes))
+            disclosure.performScrollTo().assertIsDisplayed()
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            disclosure.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertThat(layout.layoutInput.density.fontScale).isEqualTo(fontScale)
+            assertThat(layout.didOverflowHeight).isFalse()
+            repeat(layout.lineCount) { line ->
+                assertThat(layout.getLineLeft(line)).isAtLeast(0f)
+                assertThat(layout.getLineRight(line)).isAtMost(layout.size.width.toFloat())
+            }
         }
     }
 

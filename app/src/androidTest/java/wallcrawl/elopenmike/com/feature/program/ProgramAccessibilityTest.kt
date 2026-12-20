@@ -16,7 +16,7 @@ import com.google.common.truth.Truth.assertThat
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
-import wallcrawl.elopenmike.com.core.model.WorkoutPlanningIntent
+import wallcrawl.elopenmike.com.core.model.*
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
 
@@ -47,5 +47,80 @@ class ProgramAccessibilityTest {
         compose.onNodeWithTag("planning-PROGRAM").assertIsSelected().assertIsNotEnabled()
         compose.onNodeWithTag("planning-ORDINARY").assertIsEnabled().performClick()
         assertThat(choice).isEqualTo(WorkoutPlanningIntent.ORDINARY)
+    }
+
+    @Test fun programScreenShowsSlotTrackerCompletedCardsAndFriendlyConfirmationWithoutUuid() {
+        val runId = "11111111-1111-1111-1111-111111111111"
+        val profile = UserProfile(
+            onboardingCompleted = true,
+            daysPerWeek = 2,
+            goals = setOf(FitnessGoal.GENERAL_FITNESS)
+        )
+        val config = ProgramConfiguration(
+            primaryGoal = FitnessGoal.GENERAL_FITNESS,
+            goals = listOf(FitnessGoal.GENERAL_FITNESS),
+            sessionsPerWeek = 2
+        )
+        val enrollment = ProgramEnrollment(
+            profileId = profile.id,
+            programId = runId,
+            revision = 2L,
+            configuration = config,
+            status = ProgramStatus.ACTIVE,
+            createdAtEpochMillis = 1_000L,
+            updatedAtEpochMillis = 2_000L
+        )
+        val completedPos = ProgramPosition(slotOrdinal = 0, blockNumber = 1, weekNumber = 1, sessionInWeek = 1)
+        val nextPos = ProgramPosition(slotOrdinal = 3, blockNumber = 1, weekNumber = 2, sessionInWeek = 2)
+        val completedSlot = ProgramSlotSession(
+            association = ProgramAssociation(
+                sessionId = "session-slot-1",
+                profileId = profile.id,
+                snapshot = ProgramSessionSnapshot(
+                    programId = runId,
+                    enrollmentRevision = 1L,
+                    configuration = config,
+                    position = completedPos,
+                    objective = ProgramObjective.ESTABLISH_ROUTINE
+                )
+            ),
+            status = SessionStatus.COMPLETED,
+            completedAtEpochMillis = 1_700_000_000_000L
+        )
+        val readState = ProgramReadState.Supported(
+            header = ProgramHeader(profile.id, runId, 2L, "a".repeat(64)),
+            enrollment = enrollment,
+            progress = ProgramProgress(completedSlots = 3, nextPosition = nextPos, activeSessionId = null),
+            sessions = listOf(completedSlot),
+            profile = profile
+        )
+        val uiState = ProgramUiState(
+            loading = false,
+            program = readState,
+            confirmation = ProgramConfirmation(
+                action = ProgramAction.RESTART,
+                expected = ProgramExpectation(profile.id, profile.revision, runId, 2L)
+            )
+        )
+        var openedSession: String? = null
+        compose.setContent {
+            WallCrawlTheme {
+                ProgramScreen(
+                    state = uiState,
+                    onAction = {},
+                    onConfirm = {},
+                    onDismiss = {},
+                    onRetry = {},
+                    onBack = {},
+                    onEditProfile = {},
+                    onResume = {},
+                    onOpenHistory = { openedSession = it }
+                )
+            }
+        }
+        compose.onNodeWithTag("program-slot-tracker").assertExists()
+        compose.onNodeWithText("4-week program · 3 of 8 sessions finished").assertIsDisplayed()
+        compose.onAllNodesWithText(runId, substring = true).assertCountEquals(0)
+        assertThat(openedSession).isNull()
     }
 }
