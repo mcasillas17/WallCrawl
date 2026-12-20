@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.hasText
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -141,9 +142,15 @@ class TodayAdjustSheetTest {
         compose.onNodeWithTag("today-adjust-sheet").assertIsDisplayed()
 
         // Choose 30 min, Legs split, and disable warm-up/cooldown phases.
-        compose.onNodeWithText(localized.getString(R.string.profile_duration_value, "30")).performClick()
-        compose.onNodeWithText(localized.getString(R.string.split_legs)).performClick()
-        compose.onNodeWithTag("today-adjust-phases-switch").performClick()
+        compose.onNodeWithText(localized.getString(R.string.profile_duration_value, "30"))
+            .performScrollTo()
+            .performClick()
+        compose.onNodeWithText(localized.getString(R.string.split_legs))
+            .performScrollTo()
+            .performClick()
+        compose.onNodeWithTag("today-adjust-phases-switch")
+            .performScrollTo()
+            .performClick()
         compose.onNodeWithText(localized.getString(R.string.today_adjust_apply)).performClick()
 
         assertThat(appliedOverrides).isEqualTo(
