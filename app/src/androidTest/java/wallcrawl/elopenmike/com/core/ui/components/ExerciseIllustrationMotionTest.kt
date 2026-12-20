@@ -56,9 +56,24 @@ class ExerciseIllustrationMotionTest {
         val still = artworkRow()
         compose.mainClock.advanceTimeBy(1_100)
         assertThat(artworkRow()).isEqualTo(still)
+        compose.mainClock.autoAdvance = false
         compose.runOnIdle { motion.scaleFactor = 1f }
-        compose.mainClock.advanceTimeBy(950)
-        compose.waitUntil(8_000) { artworkRow().let { hasArtwork(it) && it != still } }
+        // Coil finishes on a real background thread. Only the transition uses the test clock.
+        compose.mainClock.advanceTimeBy(640)
+        compose.waitUntil(8_000) {
+            compose.mainClock.advanceTimeBy(32)
+            artworkRow().let { hasArtwork(it) && it != still }
+        }
+        compose.mainClock.advanceTimeBy(48)
+        val transition = artworkRow()
+        compose.mainClock.advanceTimeBy(200)
+        val second = artworkRow()
+        compose.mainClock.autoAdvance = true
+        assertThat(hasArtwork(transition)).isTrue()
+        assertThat(hasArtwork(second)).isTrue()
+        assertThat(second).isNotEqualTo(still)
+        assertThat(transition).isNotEqualTo(still)
+        assertThat(transition).isNotEqualTo(second)
         compose.runOnIdle { motion.scaleFactor = 0f }
         compose.waitUntil(8_000) { artworkRow() == still }
         compose.mainClock.advanceTimeBy(1_100)

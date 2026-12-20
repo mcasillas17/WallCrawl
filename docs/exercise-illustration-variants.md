@@ -32,9 +32,11 @@ It uses the profile's illustration variant, then tries the original artwork if t
 variant is unavailable. If both are unavailable, the title uses the available width.
 
 The active workout uses `ExerciseIllustration` for the inline and full-screen
-demonstrations. Animated exercises play their 1–2–3–2 sequence. With reduced
-motion enabled they show a still. Changing the profile's illustration variant resets
-playback. An unavailable variant falls back to the original sequence.
+demonstrations. The player waits for the complete sequence to decode and blends
+between poses over 180 ms of each 850 ms step. Three poses play 1–2–3–2 and two
+poses play out and back. A single pose has no timer or counter. Reduced motion
+shows the first playback pose. Changing the profile's illustration variant resets
+playback. An unavailable variant falls back to the original sequence as a unit.
 
 The following captures show the real bundled SVGs in the exercise component after
 changing the profile gender in the test harness. The component itself contains no
@@ -43,6 +45,46 @@ gender control. Both captures show frame 2 of the squat sequence.
 | Female artwork | Male artwork |
 | --- | --- |
 | ![Female squat frame](../art/pilots/female-exercises/integration/previews/pr-illustration-female-en.png) | ![Male squat frame](../art/pilots/female-exercises/integration/previews/pr-illustration-male-en.png) |
+
+## Playback alignment
+
+[Playback placements](../app/src/main/assets/exercise-playback.json) are keyed
+by the resolved asset directory. Each array selects one-based source frame numbers
+in playback order. Optional `scale` resizes about the artwork center, `x` and `y`
+translate in fractions of the fitted square, and `opacity` tones down unusually
+heavy strokes. Missing entries use the source sequence unmodified. Thumbnails,
+posters, provenance and the pinned SVG bytes stay independent of playback.
+
+The review covered the 327 exercises in each profile set and 302 distinct original
+sequences. The other 25 exercises reuse male artwork as their fallback. For new
+art, compare adjacent poses and the return leg. Match stationary contacts such
+as shoes, bench feet or a pull-up bar. Keep the same camera framing through
+the repetition, including intentional travel. Avoid centering the moving silhouette
+in each pose. Allow enough room for every pose in the sequence.
+
+Run the offline check from the repository root with the pinned authoring dependencies.
+
+```sh
+npm ci --prefix tools/workout-guide/authoring --ignore-scripts
+node tools/workout-guide/audit_exercise_playback.mjs > /tmp/wallcrawl-playback.csv
+```
+
+The check decodes every source SVG at 512 × 512, validates placement ranges
+and rejects new clipping. It measures vertical spread for fixed floor contacts
+and horizontal spread for a subset with a planted stance. Blank measurements
+mean that the landmark check does not apply. A passing bounds check cannot
+establish that the drawing depicts the exercise correctly.
+
+### Artwork that needs another pass
+
+- The female and original ab-wheel sequences switch between different equipment
+  and positions. The original hack squat changes machines. These three sequences
+  show the consistent middle pose until matching drawings are available.
+- Two-pose loops skip a duplicate or an incompatible drawing, including the
+  reversed male leg curl and the nearly transparent original Pallof press.
+  The CSV lists the source frame numbers in playback order.
+- Seal Jack shows parallel bars in all three sets. The female Walking Lunge
+  barely changes stance. Both need replacement drawings for clearer demonstrations.
 
 ## Packaging
 
@@ -78,9 +120,10 @@ are promoted by rerunning the packager after the selected pilot ledgers are upda
 At integration, all frames were produced and individually reviewed by AI. Nine
 female pilot frames were user-approved. The September 9 correction pass resolves
 the 50 previously held male sequences to AI-reviewed selections: 138 app SVGs
-changed and 12 existing endpoints were retained. All 302 male sequences now have
-AI animation review records; the female catalog does not have a completed full
-animation review. [Playback previews and per-sequence notes](../art/pilots/female-exercises/animation-corrections-20260909/review/README.md)
+changed and 12 existing endpoints were retained. That pass produced AI animation
+review records for all 302 male sequences. The later playback alignment audit
+covered both sets separately and did not change the production review ledgers.
+[Playback previews and per-sequence notes](../art/pilots/female-exercises/animation-corrections-20260909/review/README.md)
 document the changes and remaining contour, alignment and phase-spacing variations.
 Bear crawl and crab walk show partial forward-and-return steps; cycling uses a
 limited pedal arc. These are not claims of anatomically perfect animation or

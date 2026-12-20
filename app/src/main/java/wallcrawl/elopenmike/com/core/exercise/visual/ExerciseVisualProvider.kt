@@ -15,4 +15,7 @@ interface ExerciseVisualProvider {
 
     suspend fun framesFor(exerciseId: String, variant: IllustrationVariant): List<ExerciseVisual> =
         framesFor(exerciseId)
+
+    suspend fun playbackFor(frames: List<ExerciseVisual>): List<PlaybackFrame> =
+        frames.map(::PlaybackFrame)
 }

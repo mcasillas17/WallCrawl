@@ -1,5 +1,7 @@
 package wallcrawl.elopenmike.com.core.ui.components
 
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -17,39 +19,44 @@ import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.MotionDurationScale
-import kotlinx.coroutines.flow.collectLatest
-import androidx.compose.runtime.key
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 import wallcrawl.elopenmike.com.R
+import wallcrawl.elopenmike.com.core.exercise.visual.ExerciseVisual
+import wallcrawl.elopenmike.com.core.exercise.visual.ExerciseVisualProvider
+import wallcrawl.elopenmike.com.core.exercise.visual.PlaybackFrame
+import wallcrawl.elopenmike.com.core.model.Exercise
+import wallcrawl.elopenmike.com.core.model.IllustrationVariant
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.labelRes
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import wallcrawl.elopenmike.com.core.exercise.visual.ExerciseVisualProvider
-import wallcrawl.elopenmike.com.core.exercise.visual.ExerciseVisual
-import wallcrawl.elopenmike.com.core.model.IllustrationVariant
-import wallcrawl.elopenmike.com.core.model.Exercise
 import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 import wallcrawl.elopenmike.com.core.ui.theme.GraphiteBorder
 import wallcrawl.elopenmike.com.core.ui.theme.GraphiteSurface
@@ -71,7 +78,7 @@ fun ExerciseIllustration(
     showFrameCounter: Boolean = true
 ) {
     val variant = LocalIllustrationVariant.current
-    key(exercise?.id, visualProvider, variant) {
+    key(exercise?.id, visualProvider, variant, thumbnail) {
         ExerciseIllustrationContent(exercise, visualProvider, variant, modifier, height, thumbnail, showFrameCounter)
     }
 }
@@ -87,32 +94,17 @@ private fun ExerciseIllustrationContent(
     showFrameCounter: Boolean
 ) {
     var useOriginals by remember { mutableStateOf(false) }
-    val frames by produceState<List<ExerciseVisual>>(emptyList(), useOriginals) {
-        value = exercise?.id?.let { id ->
-            if (useOriginals) visualProvider.framesFor(id) else visualProvider.framesFor(id, variant)
-        }.orEmpty()
-    }
-    var frameIndex by remember(frames) { mutableIntStateOf(0) }
-
-    LaunchedEffect(frames, thumbnail) {
-        frameIndex = 0
-        if (frames.size <= 1 || thumbnail) return@LaunchedEffect
-        val scale = currentCoroutineContext()[MotionDurationScale]
-        val sequence = frames.indices.toList() + (frames.lastIndex - 1 downTo 1).toList()
-        snapshotFlow { scale?.scaleFactor ?: 1f }.collectLatest { durationScale ->
-            frameIndex = 0
-            if (durationScale == 0f) return@collectLatest
-            var index = 0
-            while (currentCoroutineContext().isActive) {
-                delay(FRAME_DURATION_MILLIS)
-                index = (index + 1) % sequence.size
-                frameIndex = sequence[index]
-            }
+    var imageFailed by remember { mutableStateOf(false) }
+    // Discard the previous painters before starting a fallback request, even for identical paths.
+    val originals = useOriginals
+    val frames by key(originals) {
+        produceState<List<PlaybackFrame>>(emptyList()) {
+            val id = exercise?.id ?: return@produceState
+            val resolved = if (originals) visualProvider.framesFor(id) else visualProvider.framesFor(id, variant)
+            value = if (thumbnail) resolved.take(1).map(::PlaybackFrame) else visualProvider.playbackFor(resolved)
         }
     }
-
-    val activeFrame = frames.getOrNull(frameIndex)
-    var imageFailed by remember(activeFrame?.assetPath) { mutableStateOf(false) }
+    var frameIndex by remember(frames) { mutableIntStateOf(0) }
 
     Box(
         modifier = modifier
@@ -128,25 +120,22 @@ private fun ExerciseIllustrationContent(
         contentAlignment = Alignment.Center
     ) {
         val vocabulary = LocalExerciseVocabulary.current
-        if (activeFrame != null && !imageFailed) {
-            ExerciseFrame(
-                frame = activeFrame,
-                exerciseName = exercise?.let(vocabulary::exerciseName),
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(8.dp),
-                onError = {
-                    imageFailed = true
-                    useOriginals = true
-                }
-            )
+        if (frames.isNotEmpty() && !imageFailed) {
+            key(frames, originals) {
+                ExerciseSequence(
+                    frames = frames,
+                    exerciseName = exercise?.let(vocabulary::exerciseName),
+                    onFrame = { frameIndex = it },
+                    onError = { if (originals) imageFailed = true else useOriginals = true }
+                )
+            }
         } else if (height <= 100 || thumbnail) {
             Icon(Icons.Default.FitnessCenter, stringResource(R.string.illustration_unavailable), tint = TextSecondary)
         } else {
             IllustrationPlaceholder(exercise = exercise)
         }
 
-        if (showFrameCounter && frames.size > 1 && height > 100 && !thumbnail) {
+        if (!imageFailed && showFrameCounter && frames.size > 1 && height > 100 && !thumbnail) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
@@ -167,6 +156,71 @@ private fun ExerciseIllustrationContent(
                     color = TextMuted
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun ExerciseSequence(
+    frames: List<PlaybackFrame>,
+    exerciseName: String?,
+    onFrame: (Int) -> Unit,
+    onError: () -> Unit
+) {
+    val modifier = Modifier.fillMaxSize().padding(8.dp)
+    if (frames.size == 1) {
+        ExerciseFrame(frames.single().visual, exerciseName, modifier, onError = onError)
+        return
+    }
+
+    // Keep all painters mounted. Starting the clock before decoding finishes can flash a blank pose.
+    var ready by remember { mutableStateOf(emptySet<Int>()) }
+    var current by remember { mutableIntStateOf(0) }
+    var next by remember { mutableIntStateOf(0) }
+    var blend by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(ready.size == frames.size) {
+        if (ready.size != frames.size) return@LaunchedEffect
+        val scale = currentCoroutineContext()[MotionDurationScale]
+        snapshotFlow { scale?.scaleFactor ?: 1f }.collectLatest { durationScale ->
+            current = 0
+            next = 0
+            blend = 0f
+            onFrame(0)
+            if (durationScale == 0f) return@collectLatest
+            var direction = 1
+            while (currentCoroutineContext().isActive) {
+                delay(FRAME_DURATION_MILLIS - BLEND_MILLIS)
+                next = current + direction
+                animate(0f, 1f, animationSpec = tween(BLEND_MILLIS)) { value, _ -> blend = value }
+                current = next
+                blend = 0f
+                onFrame(current)
+                if (current == 0 || current == frames.lastIndex) direction = -direction
+            }
+        }
+    }
+
+    val description = exerciseName?.let { stringResource(R.string.illustration_content_description, it) }
+    Box(modifier.semantics { if (description != null) contentDescription = description }) {
+        frames.forEachIndexed { index, pose ->
+            ExerciseFrame(
+                frame = pose.visual,
+                exerciseName = null,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    // ContentScale.Fit draws a square even when the card is wide or tall.
+                    translationX = pose.x * size.minDimension
+                    translationY = pose.y * size.minDimension
+                    scaleX = pose.scale
+                    scaleY = pose.scale
+                    alpha = pose.opacity * when (index) {
+                        current -> 1f - blend
+                        next -> blend
+                        else -> 0f
+                    }
+                },
+                onSuccess = { ready = ready + index },
+                onError = onError
+            )
         }
     }
 }
@@ -193,12 +247,19 @@ internal fun ExerciseStill(exerciseId: String, visualProvider: ExerciseVisualPro
 }
 
 @Composable
-private fun ExerciseFrame(frame: ExerciseVisual, exerciseName: String?, modifier: Modifier, onError: () -> Unit) {
+private fun ExerciseFrame(
+    frame: ExerciseVisual,
+    exerciseName: String?,
+    modifier: Modifier,
+    onSuccess: () -> Unit = {},
+    onError: () -> Unit
+) {
     AsyncImage(
         model = "$ANDROID_ASSET_URI_PREFIX${frame.assetPath}",
         contentDescription = exerciseName?.let { stringResource(R.string.illustration_content_description, it) },
         modifier = modifier,
         contentScale = ContentScale.Fit,
+        onSuccess = { onSuccess() },
         onError = { onError() }
     )
 }
@@ -248,3 +309,4 @@ private fun IllustrationPlaceholder(exercise: Exercise?) {
 
 private const val ANDROID_ASSET_URI_PREFIX = "file:///android_asset/"
 private const val FRAME_DURATION_MILLIS = 850L
+private const val BLEND_MILLIS = 180
