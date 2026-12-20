@@ -9,6 +9,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,13 +25,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.TrendingUp
 import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.TrackChanges
-import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,8 +71,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -100,12 +98,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import wallcrawl.elopenmike.com.R
-import wallcrawl.elopenmike.com.core.ui.theme.GraphiteSurfaceElevated
-import wallcrawl.elopenmike.com.core.ui.theme.LightSurfaceCard
-import wallcrawl.elopenmike.com.core.ui.theme.ObsidianBlack
-import wallcrawl.elopenmike.com.core.ui.theme.SpiderRedDeep
+import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
+import wallcrawl.elopenmike.com.core.ui.components.WallCrawlWordmark
 import wallcrawl.elopenmike.com.core.ui.theme.SpiderRedPrimary
-import wallcrawl.elopenmike.com.core.ui.theme.SpiderRedVibrant
 import wallcrawl.elopenmike.com.core.ui.theme.TextDisabled
 import wallcrawl.elopenmike.com.feature.welcome.WelcomeMotion as M
 
@@ -113,8 +108,6 @@ const val WELCOME_INTRO_TEST_TAG = "welcome_intro"
 const val WELCOME_ABOUT_TEST_TAG = "welcome_about"
 
 private enum class WelcomePhase { INTRO, ABOUT }
-
-private val WordmarkFont = FontFamily(Font(R.font.roboto_condensed_black, FontWeight.Black))
 
 /** Where the shared emblem's slots and the screen are, read every frame by the overlay. */
 private class Slots {
@@ -364,12 +357,19 @@ private fun IntroContent(
     val chrome = { (if (reduced) M.reducedIntroAlpha(clock()) else M.introChrome(clock())) * skipFade() }
     val density = LocalDensity.current
     // The logo is fixed in dp and ignores the font scale; everything else uses sp.
-    val logoStyle = with(density) {
-        TextStyle(fontFamily = WordmarkFont, fontWeight = FontWeight.Black, fontSize = 40.dp.toSp(),
-            lineHeight = 44.dp.toSp(), letterSpacing = 0.5.sp)
-    }
+    val logoFontSize = with(density) { 40.dp.toSp() }
 
-    Box(Modifier.fillMaxSize().testTag(WELCOME_INTRO_TEST_TAG)) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .testTag(WELCOME_INTRO_TEST_TAG)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClickLabel = stringResource(R.string.welcome_skip),
+                onClick = onSkip
+            )
+    ) {
         Column(
             Modifier.align(Alignment.Center).fillMaxWidth().padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -378,33 +378,25 @@ private fun IntroContent(
                 EmblemSlot(M.INTRO_SLOT_DP, drawSlot, glowAlpha, paths) { slots.intro = it }
             }
             Spacer(Modifier.height(24.dp))
-            Row(
-                Modifier
+            WallCrawlWordmark(
+                modifier = Modifier
                     .height(44.dp)
-                    .graphicsLayer { alpha = chrome() }
-                    .clearAndSetSemantics { contentDescription = "WallCrawl" },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    "WALL",
-                    style = logoStyle,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    modifier = Modifier.graphicsLayer {
-                        val p = M.wall(t()); alpha = p; translationY = 16.dp.toPx() * (1f - p)
-                    },
-                )
-                Box(
-                    Modifier
-                        .graphicsLayer { val s = M.pillScale(t()); scaleX = s; scaleY = s; alpha = M.pillAlpha(t()) }
-                        .height(44.dp)
-                        .background(SpiderRedPrimary, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text("CRAWL", style = logoStyle, color = ObsidianBlack)
-                }
-            }
+                    .graphicsLayer { alpha = chrome() },
+                fontSize = logoFontSize,
+                pillScaleFactor = 1f,
+                spacing = 8.dp,
+                pillCornerRadius = 8.dp,
+                pillHorizontalPadding = 12.dp,
+                pillVerticalPadding = 0.dp,
+                wallModifier = Modifier.graphicsLayer {
+                    val p = M.wall(t()); alpha = p; translationY = 16.dp.toPx() * (1f - p)
+                },
+                crawlModifier = Modifier
+                    .graphicsLayer {
+                        val s = M.pillScale(t()); scaleX = s; scaleY = s; alpha = M.pillAlpha(t())
+                    }
+                    .height(44.dp)
+            )
             Spacer(Modifier.height(20.dp))
             Text(
                 stringResource(R.string.welcome_tagline_line1),
@@ -467,8 +459,8 @@ private fun AboutContent(
 ) {
     val scroll = rememberScrollState()
     val colors = MaterialTheme.colorScheme
-    val nodeFill = if (dark) GraphiteSurfaceElevated else LightSurfaceCard
-    val connectorColor = if (dark) SpiderRedVibrant else SpiderRedDeep
+    val nodeFill = if (dark) colors.surfaceContainer else colors.surfaceContainerLow
+    val connectorColor = if (dark) colors.primary else colors.onPrimaryContainer
 
     Column(Modifier.fillMaxSize().graphicsLayer { alpha = fade() }.testTag(WELCOME_ABOUT_TEST_TAG)) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -510,15 +502,13 @@ private fun AboutContent(
 
         Column(Modifier.rise({ M.footer(clock()) }, 24).background(colors.background)) {
             if (scroll.maxValue > 0) HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
-            Button(
+            WallCrawlPrimaryButton(
+                text = stringResource(R.string.welcome_get_started),
                 onClick = onGetStarted,
                 modifier = Modifier
                     .padding(top = 12.dp, start = 24.dp, end = 24.dp, bottom = 24.dp)
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp),
-            ) {
-                Text(stringResource(R.string.welcome_get_started), fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.3.sp)
-            }
+                    .heightIn(min = 56.dp)
+            )
         }
     }
 }

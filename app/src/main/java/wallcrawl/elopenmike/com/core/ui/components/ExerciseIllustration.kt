@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FitnessCenter
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,7 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -42,7 +43,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -57,12 +57,8 @@ import wallcrawl.elopenmike.com.core.model.IllustrationVariant
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.labelRes
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
-import wallcrawl.elopenmike.com.core.ui.theme.GraphiteBorder
-import wallcrawl.elopenmike.com.core.ui.theme.GraphiteSurface
-import wallcrawl.elopenmike.com.core.ui.theme.GraphiteSurfaceElevated
-import wallcrawl.elopenmike.com.core.ui.theme.TextMuted
-import wallcrawl.elopenmike.com.core.ui.theme.TextSecondary
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
+import wallcrawl.elopenmike.com.core.ui.theme.tabularNumbers
 
 /**
  * Renders provider-owned exercise visuals without exposing upstream asset paths to feature UI.
@@ -105,18 +101,25 @@ private fun ExerciseIllustrationContent(
         }
     }
     var frameIndex by remember(frames) { mutableIntStateOf(0) }
+    val isDark = WallCrawlTheme.extendedColors.isDark
+    val colors = MaterialTheme.colorScheme
+    val surfaceBrush = if (isDark) {
+        Brush.verticalGradient(colors = listOf(colors.surfaceContainer, colors.surface))
+    } else {
+        Brush.verticalGradient(colors = listOf(colors.surfaceContainerLow, colors.surfaceContainer))
+    }
+    // Bundled exercise SVGs are monochrome #fff silhouettes; tint to primary ink in Light theme.
+    val silhouetteFilter = if (isDark) null else ColorFilter.tint(colors.onSurface)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height.dp)
             .background(
-                brush = Brush.verticalGradient(
-                    colors = listOf(GraphiteSurfaceElevated, GraphiteSurface)
-                ),
+                brush = surfaceBrush,
                 shape = RoundedCornerShape(16.dp)
             )
-            .border(1.dp, GraphiteBorder, RoundedCornerShape(16.dp)),
+            .border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp)),
         contentAlignment = Alignment.Center
     ) {
         val vocabulary = LocalExerciseVocabulary.current
@@ -125,12 +128,18 @@ private fun ExerciseIllustrationContent(
                 ExerciseSequence(
                     frames = frames,
                     exerciseName = exercise?.let(vocabulary::exerciseName),
+                    colorFilter = silhouetteFilter,
+                    isDark = isDark,
                     onFrame = { frameIndex = it },
                     onError = { if (originals) imageFailed = true else useOriginals = true }
                 )
             }
         } else if (height <= 100 || thumbnail) {
-            Icon(Icons.Default.FitnessCenter, stringResource(R.string.illustration_unavailable), tint = TextSecondary)
+            Icon(
+                Icons.Default.FitnessCenter,
+                stringResource(R.string.illustration_unavailable),
+                tint = colors.onSurfaceVariant
+            )
         } else {
             IllustrationPlaceholder(exercise = exercise)
         }
@@ -140,8 +149,8 @@ private fun ExerciseIllustrationContent(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(10.dp)
-                    .background(GraphiteSurface.copy(alpha = 0.82f), RoundedCornerShape(6.dp))
-                    .border(1.dp, GraphiteBorder, RoundedCornerShape(6.dp))
+                    .background(colors.surface.copy(alpha = 0.90f), RoundedCornerShape(6.dp))
+                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(6.dp))
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 val locale = LocalConfiguration.current.locales[0]
@@ -151,9 +160,8 @@ private fun ExerciseIllustrationContent(
                         LocaleFormatting.formatCount(frameIndex + 1, locale),
                         LocaleFormatting.formatCount(frames.size, locale)
                     ),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = TextMuted
+                    style = MaterialTheme.typography.labelSmall.tabularNumbers().copy(fontWeight = FontWeight.Bold),
+                    color = colors.onSurfaceVariant
                 )
             }
         }
@@ -164,18 +172,28 @@ private fun ExerciseIllustrationContent(
 private fun ExerciseSequence(
     frames: List<PlaybackFrame>,
     exerciseName: String?,
+    colorFilter: ColorFilter?,
+    isDark: Boolean,
     onFrame: (Int) -> Unit,
     onError: () -> Unit
 ) {
     val modifier = Modifier.fillMaxSize().padding(8.dp)
-    if (frames.size == 1) {
-        ExerciseFrame(frames.single().visual, exerciseName, modifier, onError = onError)
-        return
-    }
-
     val motion = frames.first().visual.motion
     if (motion != null) {
-        MotionIllustration(frames, motion, exerciseName, modifier, onFrame, onError)
+        MotionIllustration(
+            frames = frames,
+            motion = motion,
+            exerciseName = exerciseName,
+            modifier = modifier,
+            animate = frames.size > 1,
+            lightTheme = !isDark,
+            onFrame = onFrame,
+            onError = onError
+        )
+        return
+    }
+    if (frames.size == 1) {
+        ExerciseFrame(frames.single().visual, exerciseName, modifier, colorFilter = colorFilter, onError = onError)
         return
     }
 
@@ -224,6 +242,7 @@ private fun ExerciseSequence(
                         else -> 0f
                     }
                 },
+                colorFilter = colorFilter,
                 onSuccess = { ready = ready + index },
                 onError = onError
             )
@@ -231,9 +250,23 @@ private fun ExerciseSequence(
     }
 }
 
+/**
+ * Single static frame of an exercise silhouette.
+ *
+ * Defaults [onDarkSurface] to `true` because existing callers mount stills on dark surfaces
+ * (the Train workout poster and preview thumbnails); callers placing stills on light-adaptive
+ * cards pass `onDarkSurface = false` to tint the monochrome `#fff` SVG to `onSurface` in Light Mode.
+ */
 @Composable
-internal fun ExerciseStill(exerciseId: String, visualProvider: ExerciseVisualProvider, modifier: Modifier) {
+internal fun ExerciseStill(
+    exerciseId: String,
+    visualProvider: ExerciseVisualProvider,
+    modifier: Modifier,
+    onDarkSurface: Boolean = true
+) {
     val variant = LocalIllustrationVariant.current
+    val isDark = WallCrawlTheme.extendedColors.isDark
+    val colorFilter = if (onDarkSurface || isDark) null else ColorFilter.tint(MaterialTheme.colorScheme.onSurface)
     key(exerciseId, visualProvider, variant) {
         var frame by remember { mutableStateOf<ExerciseVisual?>(null) }
         var loading by remember { mutableStateOf(true) }
@@ -244,9 +277,30 @@ internal fun ExerciseStill(exerciseId: String, visualProvider: ExerciseVisualPro
         }
         if (loading) Spacer(modifier)
         frame?.let { current ->
-            ExerciseFrame(current, LocalExerciseVocabulary.current.exerciseName(exerciseId), modifier) {
-                frame = visualProvider.framesFor(exerciseId).firstOrNull()
-                    ?.takeUnless { it.assetPath == current.assetPath }
+            val currentMotion = current.motion
+            if (currentMotion != null && !onDarkSurface && !isDark) {
+                MotionIllustration(
+                    frames = listOf(PlaybackFrame(current)),
+                    motion = currentMotion,
+                    exerciseName = LocalExerciseVocabulary.current.exerciseName(exerciseId),
+                    modifier = modifier,
+                    animate = false,
+                    lightTheme = true,
+                    onError = {
+                        frame = visualProvider.framesFor(exerciseId).firstOrNull()
+                            ?.takeUnless { it.assetPath == current.assetPath }
+                    }
+                )
+            } else {
+                ExerciseFrame(
+                    frame = current,
+                    exerciseName = LocalExerciseVocabulary.current.exerciseName(exerciseId),
+                    modifier = modifier,
+                    colorFilter = if (currentMotion == null) colorFilter else null
+                ) {
+                    frame = visualProvider.framesFor(exerciseId).firstOrNull()
+                        ?.takeUnless { it.assetPath == current.assetPath }
+                }
             }
         }
     }
@@ -257,6 +311,7 @@ private fun ExerciseFrame(
     frame: ExerciseVisual,
     exerciseName: String?,
     modifier: Modifier,
+    colorFilter: ColorFilter? = null,
     onSuccess: () -> Unit = {},
     onError: () -> Unit
 ) {
@@ -265,6 +320,7 @@ private fun ExerciseFrame(
         contentDescription = exerciseName?.let { stringResource(R.string.illustration_content_description, it) },
         modifier = modifier,
         contentScale = ContentScale.Fit,
+        colorFilter = colorFilter,
         onSuccess = { onSuccess() },
         onError = { onError() }
     )
@@ -272,6 +328,7 @@ private fun ExerciseFrame(
 
 @Composable
 private fun IllustrationPlaceholder(exercise: Exercise?) {
+    val colors = MaterialTheme.colorScheme
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -282,14 +339,14 @@ private fun IllustrationPlaceholder(exercise: Exercise?) {
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .background(Color(0x22E63946), RoundedCornerShape(28.dp))
-                .border(1.dp, CrimsonRedPrimary.copy(alpha = 0.5f), RoundedCornerShape(28.dp)),
+                .background(colors.primaryContainer, RoundedCornerShape(28.dp))
+                .border(1.dp, colors.primary.copy(alpha = 0.45f), RoundedCornerShape(28.dp)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.FitnessCenter,
                 contentDescription = null,
-                tint = CrimsonRedPrimary,
+                tint = colors.onPrimaryContainer,
                 modifier = Modifier.size(28.dp)
             )
         }
@@ -299,9 +356,8 @@ private fun IllustrationPlaceholder(exercise: Exercise?) {
         Text(
             text = exercise?.let(vocabulary::exerciseName)
                 ?: stringResource(R.string.illustration_unavailable),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Bold,
-            color = TextSecondary
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            color = colors.onSurface
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
@@ -310,8 +366,8 @@ private fun IllustrationPlaceholder(exercise: Exercise?) {
                 exercise?.programming?.movementPattern != null -> stringResource(exercise.programming.movementPattern.labelRes)
                 else -> stringResource(R.string.illustration_motion_preview)
             },
-            fontSize = 11.sp,
-            color = TextMuted
+            style = MaterialTheme.typography.labelSmall,
+            color = colors.onSurfaceVariant
         )
     }
 }

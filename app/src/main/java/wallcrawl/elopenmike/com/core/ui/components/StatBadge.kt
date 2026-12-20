@@ -3,6 +3,7 @@ package wallcrawl.elopenmike.com.core.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -20,7 +21,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import wallcrawl.elopenmike.com.core.ui.theme.tabularNumbers
 
 @Composable
 fun StatBadge(
@@ -28,7 +29,7 @@ fun StatBadge(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     badgeColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outline,
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     textColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
     Box(
@@ -50,8 +51,7 @@ fun StatBadge(
             }
             Text(
                 text = label,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
+                style = MaterialTheme.typography.labelMedium.tabularNumbers(),
                 color = textColor
             )
         }
@@ -69,33 +69,30 @@ fun MetricHighlight(
     Box(
         modifier = modifier
             .background(MaterialTheme.colorScheme.surface, RoundedCornerShape(12.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
             .padding(12.dp)
     ) {
         Row(
             modifier = Modifier,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            androidx.compose.foundation.layout.Column {
+            Column {
                 Text(
                     // Upper-cased in the reader's locale, so a language with locale-specific
                     // casing rules is not folded through English rules.
                     text = title.uppercase(LocalConfiguration.current.locales[0]),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp,
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
                     text = value,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Black,
+                    style = MaterialTheme.typography.titleLarge.tabularNumbers().copy(fontWeight = FontWeight.Black),
                     color = valueColor
                 )
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall.tabularNumbers(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
