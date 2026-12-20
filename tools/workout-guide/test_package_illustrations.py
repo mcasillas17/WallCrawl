@@ -48,7 +48,7 @@ class PngValidationTest(unittest.TestCase):
                 self.assertEqual(p.digest(raw), frame['generationRecordSha256'])
                 source = record['sources'][frame['frameNumber'] - 1]
                 self.assertEqual(source['sha256'], frame['sourceSha256'])
-                p.verified_file(assets, source)
+                p.verified_file(public.parent, source)
                 p.verified_file(public.parent, record['nativeStrip'])
 
     def test_rgba8_rows_accept_each_defined_filter(self):

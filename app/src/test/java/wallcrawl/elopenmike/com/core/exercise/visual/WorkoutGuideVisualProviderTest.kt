@@ -11,7 +11,7 @@ import wallcrawl.elopenmike.com.core.exercise.workoutguide.testCatalogAttributio
 class WorkoutGuideVisualProviderTest {
 
     private val inclineFrames = (1..3).map { frame ->
-        ExerciseVisual("workout-guide/assets/incline-dumbbell-press/frame-$frame.svg")
+        ExerciseVisual("workout-guide/assets/fixture-press/frame-$frame.svg")
     }
     private val pullUpFrames = (1..3).map { frame ->
         ExerciseVisual("workout-guide/assets/pull-up/frame-$frame.svg")
@@ -19,8 +19,8 @@ class WorkoutGuideVisualProviderTest {
     private val snapshot = WorkoutGuideCatalogSnapshot(
         exercises = emptyList(),
         framesByExerciseId = mapOf(
-            "incline-dumbbell-press" to inclineFrames,
-            "pull-ups" to pullUpFrames
+            "fixture-press" to inclineFrames,
+            "fixture-pulls" to pullUpFrames
         ),
         catalogAttribution = testCatalogAttribution(frameCount = 6)
     )
@@ -28,29 +28,29 @@ class WorkoutGuideVisualProviderTest {
 
     @Test
     fun chosenVariantReturnsItsCompleteSequenceAndMissingVariantFallsBackAsAWhole() = runTest {
-        val paths = (1..3).map { "exercise-illustrations/female/pull-ups/frame-$it.svg" }
-        val index = """{"schemaVersion":1,"exercises":{"pull-ups":{"female":${org.json.JSONArray(paths)}}}}"""
+        val paths = (1..3).map { "exercise-illustrations/female/fixture-pulls/frame-$it.svg" }
+        val index = """{"schemaVersion":1,"exercises":{"fixture-pulls":{"female":${org.json.JSONArray(paths)}}}}"""
         val variants = WorkoutGuideVisualProvider(FixedSource(snapshot), IllustrationCatalog { index })
-        assertThat(variants.framesFor(" PULL-UPS ", IllustrationVariant.FEMALE).map { it.assetPath })
+        assertThat(variants.framesFor(" FIXTURE-PULLS ", IllustrationVariant.FEMALE).map { it.assetPath })
             .containsExactlyElementsIn(paths).inOrder()
-        assertThat(variants.framesFor("pull-ups", IllustrationVariant.MALE)).isEqualTo(pullUpFrames)
+        assertThat(variants.framesFor("fixture-pulls", IllustrationVariant.MALE)).isEqualTo(pullUpFrames)
         assertThat(variants.framesFor("unknown", IllustrationVariant.FEMALE)).isEmpty()
     }
 
     @Test
     fun framesFor_directCatalogId_returnsOrderedBundledFrames() {
-        assertThat(provider.framesFor("incline-dumbbell-press").map { it.assetPath })
+        assertThat(provider.framesFor("fixture-press").map { it.assetPath })
             .containsExactly(
-                "workout-guide/assets/incline-dumbbell-press/frame-1.svg",
-                "workout-guide/assets/incline-dumbbell-press/frame-2.svg",
-                "workout-guide/assets/incline-dumbbell-press/frame-3.svg"
+                "workout-guide/assets/fixture-press/frame-1.svg",
+                "workout-guide/assets/fixture-press/frame-2.svg",
+                "workout-guide/assets/fixture-press/frame-3.svg"
             )
             .inOrder()
     }
 
     @Test
-    fun framesFor_wallCrawlAlias_mapsToPinnedUpstreamAssetId() {
-        assertThat(provider.framesFor("pull-ups").map { it.assetPath })
+    fun framesFor_differentCatalogSlug_mapsToPinnedUpstreamAssetId() {
+        assertThat(provider.framesFor("fixture-pulls").map { it.assetPath })
             .containsExactly(
                 "workout-guide/assets/pull-up/frame-1.svg",
                 "workout-guide/assets/pull-up/frame-2.svg",
@@ -76,13 +76,24 @@ class WorkoutGuideVisualProviderTest {
             assertThat(originals).isEqualTo(motionProvider.framesFor(id, IllustrationVariant.MALE))
             for (variant in IllustrationVariant.entries) {
                 val frames = motionProvider.framesFor(id, variant)
-                assertThat(frames.size).isGreaterThan(3)
-                assertThat(frames.first().motion?.poses).isEqualTo(frames.size)
-                assertThat(frames.map { it.assetPath }).containsExactlyElementsIn(
-                    (1..frames.size).map { "exercise-motion/${variant.assetDirectory}/$id/frame-$it.svg" }
-                ).inOrder()
+                val file = frames.single()
+                assertThat(file.motion!!.poses).isGreaterThan(3)
+                assertThat(file.assetPath).isEqualTo("exercise-motion/${variant.assetDirectory}/$id.svg")
             }
         }
+    }
+
+    @Test fun holdsKeepOneVariantPoseWithoutAMotionClock() = runTest {
+        val paths = (1..3).map { "exercise-illustrations/female/plank/frame-$it.svg" }
+        val index = """{"schemaVersion":1,"exercises":{"plank":{"female":${org.json.JSONArray(paths)}}}}"""
+        val holds = WorkoutGuideVisualProvider(
+            FixedSource(snapshot.copy(framesByExerciseId = mapOf("plank" to inclineFrames))),
+            IllustrationCatalog { index }
+        )
+        val pose = holds.framesFor("plank", IllustrationVariant.FEMALE).single()
+        assertThat(pose.assetPath).isEqualTo(paths.first())
+        assertThat(pose.motion).isNull()
+        assertThat(holds.framesFor("plank").single()).isEqualTo(inclineFrames.first())
     }
 
     @Test fun motionReturnsSmoothlyOrAlternatesLegsThroughTheSeam() {

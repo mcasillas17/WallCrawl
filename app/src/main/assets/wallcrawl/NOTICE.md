@@ -53,6 +53,6 @@ records remain empty.
 
 ## Animated artwork
 
-WallCrawl contributors drew the path-based exercise-motion sequences for both demonstrators. These drawings and the catalog versions derived from them are licensed under CC BY-SA 4.0. The Ab Wheel, Hack Squat, Walking Lunge, Seal Jack and Glute Bridge sequences replace the displayed poses. The source catalog and historical illustration credits are preserved separately.
+WallCrawl contributors drew the path-based exercise-motion sequences for both demonstrators. These drawings and the catalog versions derived from them are licensed under CC BY-SA 4.0. The compact sequences replace the displayed poses for 302 moving exercises. The source catalog and historical illustration credits are preserved separately.
 
 The seated ankle exercises follow Hall et al. (https://pmc.ncbi.nlm.nih.gov/articles/PMC6089027/), with the supported heel and forward anchor from AAOS Foot and Ankle Conditioning Program, exercise 9, and directional band routing from ACE, “Ankles, Knees and Hips” (https://www.acefitness.org/resources/pros/expert-articles/9158/ankles-knees-and-hips-10-joint-friendly-exercises-for-the-lower-extremity/). The standing rotation follows Watson et al., stage 1, figure 3a (https://pmc.ncbi.nlm.nih.gov/articles/PMC5023053/) and Warby et al., table 1 (https://doi.org/10.1177/0363546517734508).

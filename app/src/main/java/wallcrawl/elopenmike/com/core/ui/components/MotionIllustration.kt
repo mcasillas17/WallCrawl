@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
+import android.util.Base64
 import android.util.Xml
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
@@ -25,6 +26,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.core.graphics.PathParser
+import java.io.DataInputStream
+import java.util.zip.InflaterInputStream
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -49,9 +52,9 @@ internal fun MotionIllustration(
     onError: () -> Unit = {}
 ) {
     val assets = LocalContext.current.assets
-    val drawing by produceState<MotionDrawing?>(null, frames, assets) {
+    val drawing by produceState<MotionDrawing?>(null, frames, assets, animate) {
         try {
-            value = withContext(Dispatchers.IO) { MotionDrawing(assets, frames) }
+            value = withContext(Dispatchers.IO) { MotionDrawing(assets, frames, animate) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -61,7 +64,7 @@ internal fun MotionIllustration(
     val ready = drawing ?: return
     var position by remember(ready) { mutableFloatStateOf(0f) }
     LaunchedEffect(ready, animate) {
-        if (!animate || frames.size <= 1) {
+        if (!animate) {
             position = 0f
             onFrame(0)
             return@LaunchedEffect
@@ -76,7 +79,7 @@ internal fun MotionIllustration(
             while (currentCoroutineContext().isActive) {
                 val elapsed = withInfiniteAnimationFrameNanos { it - start }
                 position = motion.position((elapsed / (1_000_000.0 * factor)).toLong())
-                val nearest = position.roundToInt() % frames.size
+                val nearest = position.roundToInt() % motion.poses
                 if (nearest != previous) {
                     previous = nearest
                     onFrame(nearest)
@@ -98,27 +101,62 @@ private data class Outline(
     val width: Float
 )
 
-private fun readPose(assets: AssetManager, path: String): List<Outline> = assets.open(path).use { stream ->
-    val xml = Xml.newPullParser()
-    xml.setInput(stream, "UTF-8")
-    fun attribute(name: String) = requireNotNull(xml.getAttributeValue(null, name))
-    buildList {
+/** The SVG is a complete thumbnail. The optional animation data lives inside
+ * the same file so the artwork identity covers both the drawing and every pose.
+ * Each signed big-endian 16-bit delta is in tenths of a viewBox unit, in SVG
+ * path/node/parameter order. Never allocate based on an untrusted count.
+ */
+private fun readPoses(assets: AssetManager, frame: PlaybackFrame, animate: Boolean): List<List<Outline>> {
+    val motion = requireNotNull(frame.visual.motion)
+    require(motion.poses in 2..32)
+    val first = mutableListOf<Outline>()
+    val encoded = assets.open(frame.visual.assetPath).use { stream ->
+        val xml = Xml.newPullParser()
+        xml.setInput(stream, "UTF-8")
+        fun attribute(name: String) = requireNotNull(xml.getAttributeValue(null, name))
+        xml.nextTag()
+        require(xml.name == "svg")
+        val data = attribute("data-deltas")
         while (xml.next() != XmlPullParser.END_DOCUMENT) {
-            if (xml.eventType != XmlPullParser.START_TAG || xml.name != "path") continue
-            add(Outline(
+            if (xml.eventType != XmlPullParser.START_TAG) continue
+            require(xml.name == "path")
+            first.add(Outline(
                 PathParser.createNodesFromPathData(attribute("d")),
                 attribute("fill").takeUnless { it == "none" }?.let(Color::parseColor),
                 Color.parseColor(attribute("stroke")),
                 attribute("stroke-width").toFloat()
             ))
         }
-        require(isNotEmpty())
+        data
+    }
+    require(first.isNotEmpty())
+    if (!animate) return listOf(first)
+    val compressed = Base64.decode(encoded, Base64.NO_WRAP)
+    return DataInputStream(InflaterInputStream(compressed.inputStream()).buffered()).use { deltas ->
+        buildList<List<Outline>> {
+            add(first)
+            repeat(motion.poses - 1) {
+                add(last().map { outline ->
+                    val nodes = PathParser.deepCopyNodes(outline.nodes)
+                    for (node in nodes) {
+                        val values = node.params
+                        for (i in values.indices) {
+                            val next = (values[i] * 10).roundToInt() + deltas.readShort()
+                            require(next in 0..5120)
+                            values[i] = next / 10f
+                        }
+                    }
+                    outline.copy(nodes = nodes)
+                })
+            }
+            require(deltas.read() == -1)
+        }
     }
 }
 
 /** One reusable set of drawing buffers per player, regardless of pose count. */
-internal class MotionDrawing(assets: AssetManager, frames: List<PlaybackFrame>) {
-    private val poses = frames.map { readPose(assets, it.visual.assetPath) }
+internal class MotionDrawing(assets: AssetManager, frames: List<PlaybackFrame>, animate: Boolean = true) {
+    private val poses = readPoses(assets, frames.single(), animate)
     private val layers = poses.first().map { PathParser.deepCopyNodes(it.nodes) }
     private val path = Path()
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -126,15 +164,6 @@ internal class MotionDrawing(assets: AssetManager, frames: List<PlaybackFrame>) 
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-    }
-
-    init {
-        for (pose in poses) {
-            require(pose.size == layers.size)
-            pose.forEachIndexed { index, outline ->
-                require(PathParser.canMorph(layers[index], outline.nodes))
-            }
-        }
     }
 
     fun draw(canvas: Canvas, position: Float, width: Float, height: Float, lightTheme: Boolean = false) {

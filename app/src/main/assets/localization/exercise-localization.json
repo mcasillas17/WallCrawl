@@ -164,11 +164,11 @@
           "Ab wheel",
           "Rollout con rueda"
         ],
-        "coachingSummary": "Sujeta la rueda abdominal y hazla rodar hacia delante mientras extiendes el cuerpo sin arquear la zona lumbar. Hazla rodar de vuelta hacia ti. La animación combina versiones de pie y de rodillas."
+        "coachingSummary": "Sujeta la rueda abdominal y hazla rodar hacia delante mientras extiendes el cuerpo sin arquear la zona lumbar. Hazla rodar de vuelta hacia ti."
       },
       "en": {
         "name": "Ab Wheel Rollout",
-        "coachingSummary": "Grip the ab wheel and roll it forward as your body extends, keeping your lower back steady. Roll it back toward you. The animation mixes standing and kneeling rollouts."
+        "coachingSummary": "Grip the ab wheel and roll it forward as your body extends, keeping your lower back steady. Roll it back toward you."
       }
     },
     "active-hang": {
@@ -237,11 +237,11 @@
     "assisted-dip": {
       "es": {
         "name": "Fondo asistido",
-        "coachingSummary": "Agarra las manijas de la máquina de fondos asistidos y usa su apoyo para descargar parte de tu peso. Dobla los codos para bajar el cuerpo y luego empuja para subir. La animación muestra un fondo en máquina con asiento."
+        "coachingSummary": "Agarra las manijas de la máquina de fondos asistidos y usa su apoyo para descargar parte de tu peso. Dobla los codos para bajar el cuerpo y luego empuja para subir."
       },
       "en": {
         "name": "Assisted Dip",
-        "coachingSummary": "Grip the handles of an assisted dip machine and use its support to take some of your weight. Bend your elbows to lower your body, then press back up. The animation shows a seated dip press."
+        "coachingSummary": "Grip the handles of an assisted dip machine and use its support to take some of your weight. Bend your elbows to lower your body, then press back up."
       }
     },
     "assisted-pistol-squat": {
@@ -343,11 +343,11 @@
     "banded-frog-pump": {
       "es": {
         "name": "Puente de rana con banda",
-        "coachingSummary": "Túmbate boca arriba con una banda alrededor de los muslos, las plantas de los pies juntas y las rodillas abiertas. Presiona un pie contra el otro al subir las caderas y luego bájalas. La animación muestra una apertura de rodillas en posición sentada."
+        "coachingSummary": "Túmbate boca arriba con una banda alrededor de los muslos, las plantas de los pies juntas y las rodillas abiertas. Presiona un pie contra el otro al subir las caderas y luego bájalas."
       },
       "en": {
         "name": "Banded Frog Pump",
-        "coachingSummary": "Lie on your back with a band around your thighs, soles together, and knees open. Press your feet together as you lift your hips, then lower them. The animation shows a seated knee-opening movement."
+        "coachingSummary": "Lie on your back with a band around your thighs, soles together, and knees open. Press your feet together as you lift your hips, then lower them."
       }
     },
     "banded-glute-bridge": {
@@ -683,11 +683,11 @@
     "cable-crunch": {
       "es": {
         "name": "Crunch en polea",
-        "coachingSummary": "Sujeta la cuerda de una polea alta cerca de la cabeza. Flexiona el torso para acercar las costillas a las caderas y vuelve a la posición inicial sin mover las caderas. La animación combina versiones de pie y de rodillas."
+        "coachingSummary": "Sujeta la cuerda de una polea alta cerca de la cabeza. Flexiona el torso para acercar las costillas a las caderas y vuelve a la posición inicial sin mover las caderas."
       },
       "en": {
         "name": "Cable Crunch",
-        "coachingSummary": "Hold the rope from a high pulley near your head. Curl your ribs toward your hips, then return while keeping your hips steady. The animation mixes standing and kneeling setups."
+        "coachingSummary": "Hold the rope from a high pulley near your head. Curl your ribs toward your hips, then return while keeping your hips steady."
       }
     },
     "cable-curl": {
@@ -917,11 +917,11 @@
     "commando-pull-up": {
       "es": {
         "name": "Dominada comando",
-        "coachingSummary": "Ponte de lado debajo de una barra de dominadas y agárrala con una mano delante de la otra. Sube con la cabeza a un lado de la barra, luego baja y cambia de lado. La animación muestra el agarre de una dominada convencional."
+        "coachingSummary": "Ponte de lado debajo de una barra de dominadas y agárrala con una mano delante de la otra. Sube con la cabeza a un lado de la barra, luego baja y cambia de lado."
       },
       "en": {
         "name": "Commando Pull-up",
-        "coachingSummary": "Stand sideways under a pull-up bar and grip it with one hand in front of the other. Pull up with your head to one side of the bar, then lower and switch sides. The animation shows a standard pull-up grip."
+        "coachingSummary": "Stand sideways under a pull-up bar and grip it with one hand in front of the other. Pull up with your head to one side of the bar, then lower and switch sides."
       }
     },
     "concentration-curl": {
@@ -1100,11 +1100,11 @@
     "donkey-calf-raise": {
       "es": {
         "name": "Elevación de talones tipo burro",
-        "coachingSummary": "Inclínate desde las caderas y sujétate del apoyo con la parte delantera de los pies sobre una plataforma elevada. Eleva los talones y luego bájalos. La animación muestra una versión con el peso de otra persona."
+        "coachingSummary": "Inclínate desde las caderas y sujétate del apoyo con la parte delantera de los pies sobre una plataforma elevada. Eleva los talones y luego bájalos."
       },
       "en": {
         "name": "Donkey Calf Raise",
-        "coachingSummary": "Hinge forward at the hips and hold the support, with the balls of your feet on a raised platform. Lift your heels, then lower them. The animation shows a partner-loaded version."
+        "coachingSummary": "Hinge forward at the hips and hold the support, with the balls of your feet on a raised platform. Lift your heels, then lower them."
       }
     },
     "donkey-kick": {
@@ -1625,11 +1625,11 @@
     "hiking": {
       "es": {
         "name": "Senderismo",
-        "coachingSummary": "Camina por un sendero al aire libre y adapta tus pasos a los cambios del terreno. La animación muestra una máquina de cardio de interior."
+        "coachingSummary": "Camina por un sendero al aire libre y adapta tus pasos a los cambios del terreno."
       },
       "en": {
         "name": "Hiking",
-        "coachingSummary": "Walk outdoors along a trail, adjusting your steps as the terrain changes. The animation shows an indoor cardio machine."
+        "coachingSummary": "Walk outdoors along a trail, adjusting your steps as the terrain changes."
       }
     },
     "hindu-push-up": {
@@ -1665,11 +1665,11 @@
     "hip-airplane": {
       "es": {
         "name": "Avión de cadera",
-        "coachingSummary": "Mantén el equilibrio sobre una pierna e inclina el torso hacia delante desde la cadera. Gira la pelvis hacia el lado de la pierna elevada y luego vuelve a orientarla hacia el suelo. La animación muestra una elevación lateral de pierna de pie."
+        "coachingSummary": "Mantén el equilibrio sobre una pierna e inclina el torso hacia delante desde la cadera. Gira la pelvis hacia el lado de la pierna elevada y luego vuelve a orientarla hacia el suelo."
       },
       "en": {
         "name": "Hip Airplane",
-        "coachingSummary": "Balance on one leg and hinge forward at the hip. Rotate your pelvis open to the side, then turn it back toward the floor. The animation shows a standing side leg lift."
+        "coachingSummary": "Balance on one leg and hinge forward at the hip. Rotate your pelvis open to the side, then turn it back toward the floor."
       }
     },
     "hip-thrust": {
@@ -1688,11 +1688,11 @@
     "hollow-body-hold": {
       "es": {
         "name": "Sostén hollow",
-        "coachingSummary": "Túmbate boca arriba y eleva un poco los hombros y las piernas. Mantén la posición con la parte baja de la espalda apoyada en el suelo. La animación muestra varias posiciones sentadas y encogidas."
+        "coachingSummary": "Túmbate boca arriba y eleva un poco los hombros y las piernas. Mantén la posición con la parte baja de la espalda apoyada en el suelo."
       },
       "en": {
         "name": "Hollow Body Hold",
-        "coachingSummary": "Lie on your back and raise your shoulders and legs slightly off the floor. Hold the position with your lower back against the floor. The animation shows several seated and tucked positions."
+        "coachingSummary": "Lie on your back and raise your shoulders and legs slightly off the floor. Hold the position with your lower back against the floor."
       }
     },
     "hollow-rock": {
@@ -1768,11 +1768,11 @@
     "inverted-row": {
       "es": {
         "name": "Remo invertido",
-        "coachingSummary": "Sujeta una barra fija baja desde abajo y apoya los talones en el suelo. Mantén el cuerpo alineado, acerca el pecho a la barra y baja extendiendo los brazos. La animación muestra una dominada desde una barra alta."
+        "coachingSummary": "Sujeta una barra fija baja desde abajo y apoya los talones en el suelo. Mantén el cuerpo alineado, acerca el pecho a la barra y baja extendiendo los brazos."
       },
       "en": {
         "name": "Inverted Row",
-        "coachingSummary": "Hold a low, fixed bar from underneath with your heels on the floor. Keep your body straight as you pull your chest toward the bar, then straighten your arms to lower. The animation shows a pull-up from an overhead bar."
+        "coachingSummary": "Hold a low, fixed bar from underneath with your heels on the floor. Keep your body straight as you pull your chest toward the bar, then straighten your arms to lower."
       }
     },
     "jump-rope": {
@@ -1851,11 +1851,11 @@
         "aliases": [
           "L-sit"
         ],
-        "coachingSummary": "Apóyate en barras paralelas con los brazos extendidos. Extiende ambas piernas hacia delante a la altura de la cadera y mantén la posición. La animación también muestra posiciones con las rodillas flexionadas."
+        "coachingSummary": "Apóyate en barras paralelas con los brazos extendidos. Extiende ambas piernas hacia delante a la altura de la cadera y mantén la posición."
       },
       "en": {
         "name": "L-Sit Hold",
-        "coachingSummary": "Support yourself on parallel bars with your arms straight. Extend both legs straight in front of you at about hip height and hold. The animation also shows positions with bent knees."
+        "coachingSummary": "Support yourself on parallel bars with your arms straight. Extend both legs straight in front of you at about hip height and hold."
       }
     },
     "l-sit-pull-up": {
@@ -1984,11 +1984,11 @@
     "lying-hamstring-walkout": {
       "es": {
         "name": "Caminata de isquiotibiales tumbado",
-        "coachingSummary": "Túmbate boca arriba con las rodillas flexionadas y eleva la cadera en puente. Aleja los talones con pasos cortos y alternos y vuelve a acercarlos manteniendo la cadera elevada. La animación muestra una flexión de rodillas con correas de suspensión."
+        "coachingSummary": "Túmbate boca arriba con las rodillas flexionadas y eleva la cadera en puente. Aleja los talones con pasos cortos y alternos y vuelve a acercarlos manteniendo la cadera elevada."
       },
       "en": {
         "name": "Lying Hamstring Walkout",
-        "coachingSummary": "Lie on your back with your knees bent and lift your hips into a bridge. Take small alternating steps with your heels away from you, then walk them back in while keeping your hips lifted. The animation shows a hamstring curl with suspension straps."
+        "coachingSummary": "Lie on your back with your knees bent and lift your hips into a bridge. Take small alternating steps with your heels away from you, then walk them back in while keeping your hips lifted."
       }
     },
     "lying-leg-curl": {
@@ -2084,21 +2084,21 @@
     "negative-pull-up": {
       "es": {
         "name": "Dominada negativa",
-        "coachingSummary": "Empieza con la barbilla por encima de la barra de dominadas y los codos flexionados. Baja despacio hasta extender los brazos. La animación empieza mostrando la subida de una dominada."
+        "coachingSummary": "Empieza con la barbilla por encima de la barra de dominadas y los codos flexionados. Baja despacio hasta extender los brazos."
       },
       "en": {
         "name": "Negative Pull-up",
-        "coachingSummary": "Start with your chin above a pull-up bar and your elbows bent. Slowly lower your body until your arms are straight. The animation starts by showing the upward part of a pull-up."
+        "coachingSummary": "Start with your chin above a pull-up bar and your elbows bent. Slowly lower your body until your arms are straight."
       }
     },
     "neutral-grip-pull-up": {
       "es": {
         "name": "Dominada agarre neutro",
-        "coachingSummary": "Cuélgate de agarres paralelos con las palmas enfrentadas. Eleva el cuerpo hacia los agarres y baja hasta extender los brazos. La animación muestra una barra recta."
+        "coachingSummary": "Cuélgate de agarres paralelos con las palmas enfrentadas. Eleva el cuerpo hacia los agarres y baja hasta extender los brazos."
       },
       "en": {
         "name": "Neutral-Grip Pull-up",
-        "coachingSummary": "Hang from parallel handles with your palms facing each other. Pull your body up toward the handles, then lower until your arms are straight. The animation shows a straight bar."
+        "coachingSummary": "Hang from parallel handles with your palms facing each other. Pull your body up toward the handles, then lower until your arms are straight."
       }
     },
     "nordic-hamstring-curl": {
@@ -2183,11 +2183,11 @@
     "pendlay-row": {
       "es": {
         "name": "Remo Pendlay",
-        "coachingSummary": "Flexiona la cadera hasta que el torso quede casi paralelo al suelo y agarra la barra desde el suelo. Tira de ella hacia la parte baja del pecho y vuelve a apoyarla en el suelo antes de tirar otra vez. La animación muestra un remo con el torso inclinado."
+        "coachingSummary": "Flexiona la cadera hasta que el torso quede casi paralelo al suelo y agarra la barra desde el suelo. Tira de ella hacia la parte baja del pecho y vuelve a apoyarla en el suelo antes de tirar otra vez."
       },
       "en": {
         "name": "Pendlay Row",
-        "coachingSummary": "Hinge at the hips until your torso is nearly parallel to the floor and grasp the barbell on the floor. Pull it toward your lower chest, then set it back down before pulling again. The animation shows a bent-over row."
+        "coachingSummary": "Hinge at the hips until your torso is nearly parallel to the floor and grasp the barbell on the floor. Pull it toward your lower chest, then set it back down before pulling again."
       }
     },
     "pike-push-up": {
@@ -2223,11 +2223,11 @@
     "plank-jack": {
       "es": {
         "name": "Plancha con salto",
-        "coachingSummary": "Empieza en plancha con los brazos extendidos y los pies juntos. Separa los pies de un salto y vuelve a juntarlos manteniendo las manos apoyadas. La animación muestra una rodilla que se mueve hacia delante."
+        "coachingSummary": "Empieza en plancha con los brazos extendidos y los pies juntos. Separa los pies de un salto y vuelve a juntarlos manteniendo las manos apoyadas."
       },
       "en": {
         "name": "Plank Jack",
-        "coachingSummary": "Start in a high plank with your feet together. Hop both feet apart and back together while keeping your hands planted. The animation shows a forward knee drive."
+        "coachingSummary": "Start in a high plank with your feet together. Hop both feet apart and back together while keeping your hands planted."
       }
     },
     "plank-shoulder-tap": {
@@ -2263,11 +2263,11 @@
     "prone-t-raise": {
       "es": {
         "name": "Elevación en T boca abajo",
-        "coachingSummary": "Acuéstate boca abajo y extiende los brazos hacia los lados formando una T. Elévalos y luego bájalos despacio. La animación muestra una versión en banco con mancuernas."
+        "coachingSummary": "Acuéstate boca abajo y extiende los brazos hacia los lados formando una T. Elévalos y luego bájalos despacio."
       },
       "en": {
         "name": "Prone T Raise",
-        "coachingSummary": "Lie face down and extend your arms out to the sides in a T. Lift them, then lower them slowly. The animation shows a bench version with dumbbells."
+        "coachingSummary": "Lie face down and extend your arms out to the sides in a T. Lift them, then lower them slowly."
       }
     },
     "prone-y-raise": {
@@ -2493,11 +2493,11 @@
     "seal-jack": {
       "es": {
         "name": "Salto de foca",
-        "coachingSummary": "Salta para separar los pies mientras abres los brazos a la altura de los hombros. Vuelve a juntar los pies de un salto al juntar las manos al frente. La animación muestra una máquina de cadera con asiento."
+        "coachingSummary": "Salta para separar los pies mientras abres los brazos a la altura de los hombros. Vuelve a juntar los pies de un salto al juntar las manos al frente."
       },
       "en": {
         "name": "Seal Jack",
-        "coachingSummary": "Jump your feet apart as you open your arms wide at shoulder height. Jump your feet together as you bring your hands together in front. The animation shows a seated hip machine."
+        "coachingSummary": "Jump your feet apart as you open your arms wide at shoulder height. Jump your feet together as you bring your hands together in front."
       }
     },
     "seated-calf-raise": {
@@ -2703,11 +2703,11 @@
     "skater-squat": {
       "es": {
         "name": "Sentadilla de patinador",
-        "coachingSummary": "Mantén el equilibrio sobre una pierna con la otra flexionada detrás. Baja flexionando la pierna de apoyo y empuja con ese pie para volver a subir. La animación incluye posiciones de sentadilla con los dos pies apoyados."
+        "coachingSummary": "Mantén el equilibrio sobre una pierna con la otra flexionada detrás. Baja flexionando la pierna de apoyo y empuja con ese pie para volver a subir."
       },
       "en": {
         "name": "Skater Squat",
-        "coachingSummary": "Balance on one leg with the other knee bent behind you. Squat toward the floor on the standing leg, then push through that foot to rise. The animation includes two-footed squat positions."
+        "coachingSummary": "Balance on one leg with the other knee bent behind you. Squat toward the floor on the standing leg, then push through that foot to rise."
       }
     },
     "skierg": {
@@ -2806,11 +2806,11 @@
     "spider-curl": {
       "es": {
         "name": "Curl araña",
-        "coachingSummary": "Apoya el pecho en un banco inclinado con una mancuerna en cada mano y los brazos colgando. Flexiona y extiende los codos sin mover la parte superior de los brazos. La animación muestra un curl en banco Scott."
+        "coachingSummary": "Apoya el pecho en un banco inclinado con una mancuerna en cada mano y los brazos colgando. Flexiona y extiende los codos sin mover la parte superior de los brazos."
       },
       "en": {
         "name": "Spider Curl",
-        "coachingSummary": "Lie chest down on an inclined bench with a dumbbell in each hand and your arms hanging. Keep your upper arms still as you bend and straighten your elbows. The animation shows a preacher curl."
+        "coachingSummary": "Lie chest down on an inclined bench with a dumbbell in each hand and your arms hanging. Keep your upper arms still as you bend and straighten your elbows."
       }
     },
     "split-squat": {
@@ -2846,11 +2846,11 @@
     "stability-ball-hamstring-curl": {
       "es": {
         "name": "Curl femoral con balón",
-        "coachingSummary": "Acuéstate boca arriba con los talones sobre el balón y eleva la cadera. Flexiona las rodillas para acercar el balón y vuelve a extender las piernas. La animación muestra una flexión de rodillas sobre el balón en posición boca abajo."
+        "coachingSummary": "Acuéstate boca arriba con los talones sobre el balón y eleva la cadera. Flexiona las rodillas para acercar el balón y vuelve a extender las piernas."
       },
       "en": {
         "name": "Stability Ball Hamstring Curl",
-        "coachingSummary": "Lie on your back with your heels on the ball and lift your hips. Bend your knees to roll the ball toward you, then extend your legs. The animation shows a face-down ball tuck."
+        "coachingSummary": "Lie on your back with your heels on the ball and lift your hips. Bend your knees to roll the ball toward you, then extend your legs."
       }
     },
     "stair-climber": {
@@ -2956,11 +2956,11 @@
     "swimming": {
       "es": {
         "name": "Natación",
-        "coachingSummary": "Avanza en el agua coordinando las brazadas y la patada con la respiración. La animación muestra una máquina de entrenamiento en seco."
+        "coachingSummary": "Avanza en el agua coordinando las brazadas y la patada con la respiración."
       },
       "en": {
         "name": "Swimming",
-        "coachingSummary": "Move through the water by coordinating your strokes, kicks, and breathing. The animation shows a dry-land machine."
+        "coachingSummary": "Move through the water by coordinating your strokes, kicks, and breathing."
       }
     },
     "t-bar-row": {
@@ -2976,31 +2976,31 @@
     "toe-touch": {
       "es": {
         "name": "Toque de puntas",
-        "coachingSummary": "Acuéstate boca arriba con las piernas extendidas hacia arriba. Despega los hombros del suelo para acercar las manos a los pies y baja despacio. La animación muestra una flexión del torso hacia delante en posición de pie."
+        "coachingSummary": "Acuéstate boca arriba con las piernas extendidas hacia arriba. Despega los hombros del suelo para acercar las manos a los pies y baja despacio."
       },
       "en": {
         "name": "Toe Touch",
-        "coachingSummary": "Lie on your back with your legs extended upward. Curl your shoulders off the floor to reach toward your toes, then lower slowly. The animation shows a standing forward fold."
+        "coachingSummary": "Lie on your back with your legs extended upward. Curl your shoulders off the floor to reach toward your toes, then lower slowly."
       }
     },
     "torso-twist-stretch": {
       "es": {
         "name": "Giros de torso",
-        "coachingSummary": "Siéntate con la espalda erguida y gira suavemente la parte superior del cuerpo hacia un lado sin mover la cadera. Mantén el estiramiento y cambia de lado. La animación muestra un giro sentado con un disco de peso."
+        "coachingSummary": "Siéntate con la espalda erguida y gira suavemente la parte superior del cuerpo hacia un lado sin mover la cadera. Mantén el estiramiento y cambia de lado."
       },
       "en": {
         "name": "Torso Twists",
-        "coachingSummary": "Sit upright and gently turn your upper body to one side while keeping your hips still. Hold the stretch, then switch sides. The animation shows a seated twist with a weight plate."
+        "coachingSummary": "Sit upright and gently turn your upper body to one side while keeping your hips still. Hold the stretch, then switch sides."
       }
     },
     "towel-hamstring-curl": {
       "es": {
         "name": "Curl femoral con toalla",
-        "coachingSummary": "Acuéstate boca arriba con los talones sobre una toalla que se deslice por el suelo. Eleva la cadera, acerca los talones y vuelve a alejarlos. La animación muestra un estiramiento de isquiotibiales con una toalla."
+        "coachingSummary": "Acuéstate boca arriba con los talones sobre una toalla que se deslice por el suelo. Eleva la cadera, acerca los talones y vuelve a alejarlos."
       },
       "en": {
         "name": "Towel Hamstring Curl",
-        "coachingSummary": "Lie on your back with your heels on a towel that can slide along the floor. Lift your hips, pull your heels in, then slide them back out. The animation shows a hamstring stretch with a towel."
+        "coachingSummary": "Lie on your back with your heels on a towel that can slide along the floor. Lift your hips, pull your heels in, then slide them back out."
       }
     },
     "towel-pull-up": {

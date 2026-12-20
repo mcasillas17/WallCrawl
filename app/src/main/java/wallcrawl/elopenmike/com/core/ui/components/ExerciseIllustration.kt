@@ -97,7 +97,11 @@ private fun ExerciseIllustrationContent(
         produceState<List<PlaybackFrame>>(emptyList()) {
             val id = exercise?.id ?: return@produceState
             val resolved = if (originals) visualProvider.framesFor(id) else visualProvider.framesFor(id, variant)
-            value = if (thumbnail) resolved.take(1).map(::PlaybackFrame) else visualProvider.playbackFor(resolved)
+            value = if (thumbnail) {
+                resolved.take(1).map(::PlaybackFrame)
+            } else {
+                visualProvider.playbackFor(resolved)
+            }
         }
     }
     var frameIndex by remember(frames) { mutableIntStateOf(0) }
@@ -130,6 +134,7 @@ private fun ExerciseIllustrationContent(
                     exerciseName = exercise?.let(vocabulary::exerciseName),
                     colorFilter = silhouetteFilter,
                     isDark = isDark,
+                    animate = !thumbnail,
                     onFrame = { frameIndex = it },
                     onError = { if (originals) imageFailed = true else useOriginals = true }
                 )
@@ -158,7 +163,7 @@ private fun ExerciseIllustrationContent(
                     text = stringResource(
                         R.string.illustration_frame_counter,
                         LocaleFormatting.formatCount(frameIndex + 1, locale),
-                        LocaleFormatting.formatCount(frames.size, locale)
+                        LocaleFormatting.formatCount(frames.first().visual.motion?.poses ?: frames.size, locale)
                     ),
                     style = MaterialTheme.typography.labelSmall.tabularNumbers().copy(fontWeight = FontWeight.Bold),
                     color = colors.onSurfaceVariant
@@ -174,6 +179,7 @@ private fun ExerciseSequence(
     exerciseName: String?,
     colorFilter: ColorFilter?,
     isDark: Boolean,
+    animate: Boolean,
     onFrame: (Int) -> Unit,
     onError: () -> Unit
 ) {
@@ -185,7 +191,7 @@ private fun ExerciseSequence(
             motion = motion,
             exerciseName = exerciseName,
             modifier = modifier,
-            animate = frames.size > 1,
+            animate = animate,
             lightTheme = !isDark,
             onFrame = onFrame,
             onError = onError
