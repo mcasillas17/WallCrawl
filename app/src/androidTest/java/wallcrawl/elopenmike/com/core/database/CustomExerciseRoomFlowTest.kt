@@ -60,7 +60,7 @@ class CustomExerciseRoomFlowTest {
     }
 
     @Test
-    fun customExerciseLifecycleAcrossTemplatesWorkoutsHistoryChartsAndSoftDelete() = runBlocking {
+    fun customExerciseLifecycleAcrossTemplatesWorkoutsHistoryChartsAndSoftDelete() = runBlocking<Unit> {
         val now = Instant.parse("2026-10-14T15:00:00Z").toEpochMilli()
         var clock = now
         val catalogSource = FakeCatalogSource(

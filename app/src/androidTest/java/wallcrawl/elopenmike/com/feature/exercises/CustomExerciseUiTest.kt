@@ -5,6 +5,7 @@ import android.os.LocaleList
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
@@ -118,6 +120,7 @@ class CustomExerciseUiTest {
         compose.setContent {
             CompositionLocalProvider(
                 LocalContext provides spanishContext,
+                LocalResources provides spanishContext.resources,
                 LocalConfiguration provides spanishContext.resources.configuration
             ) {
                 WallCrawlTheme {
@@ -183,7 +186,7 @@ class CustomExerciseUiTest {
 
     @Test
     fun reviewedDoseCardDisclosesCustomExerciseOmissionReason() {
-        val week = TrainingWeek.startingOn(20_000L, ZoneOffset.UTC)
+        val week = TrainingWeek.startingOn(LocalDate.of(2024, 9, 30).toEpochDay(), ZoneOffset.UTC)
         val ledger = WeeklyDoseLedger(
             policyVersion = LedgerPolicyVersion.ORDINARY_PRIMARY_ONLY_V2,
             weekStartEpochDay = week.startEpochDay,
