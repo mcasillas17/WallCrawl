@@ -11,6 +11,10 @@
     <string name="history_chart_date_order">Choose an end date on or after the start date.</string>
     <string name="history_chart_empty">No logged sets in this range.</string>
     <string name="history_chart_no_sets">Complete a workout with a logged working set to see it here.</string>
+    <string name="history_chart_empty_title">Your lift history starts here</string>
+    <string name="history_chart_empty_detail">Weight, reps, and progression charts appear here as you complete working sets.</string>
+    <string name="history_chart_pick_from">Choose start date</string>
+    <string name="history_chart_pick_through">Choose end date</string>
     <string name="history_chart_weight">Weight</string>
     <string name="history_chart_distance">Distance</string>
     <string name="history_chart_previous">Previous session</string>

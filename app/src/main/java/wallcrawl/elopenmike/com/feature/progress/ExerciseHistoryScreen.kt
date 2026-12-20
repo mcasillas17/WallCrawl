@@ -1,6 +1,5 @@
 package wallcrawl.elopenmike.com.feature.progress
 
-import android.app.DatePickerDialog
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,22 +13,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,20 +44,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.util.Locale
 import wallcrawl.elopenmike.com.R
+import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
+import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 
@@ -64,8 +71,7 @@ internal fun ExerciseHistoryContent(
     onOpenTrain: () -> Unit
 ) {
     if (state.exerciseId == null) {
-        Text(stringResource(R.string.history_chart_no_sets))
-        Button(onClick = onOpenTrain) { Text(stringResource(R.string.guided_progress_train)) }
+        ExerciseHistoryEmptyState(onOpenTrain)
         return
     }
     val locale = LocalConfiguration.current.locales[0]
@@ -73,7 +79,7 @@ internal fun ExerciseHistoryContent(
     val count = remember(state.performance) {
         state.performance.asSequence().flatMap { it.observations.asSequence() }.map { it.sessionId }.distinct().count()
     }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ExercisePicker(state, onExercise)
         if (wallcrawl.elopenmike.com.core.model.CustomExercise.isCustomId(state.exerciseId)) {
             Text(
@@ -89,11 +95,19 @@ internal fun ExerciseHistoryContent(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val range = if (state.start == state.end) dateFormat.format(state.start) else
                 stringResource(R.string.history_chart_period_dates, dateFormat.format(state.start), dateFormat.format(state.end))
-            Text(range, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(pluralStringResource(R.plurals.history_chart_sessions, count, LocaleFormatting.formatCount(count, locale)),
-                Modifier.weight(1f), textAlign = TextAlign.End, style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                text = range,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = pluralStringResource(R.plurals.history_chart_sessions, count, LocaleFormatting.formatCount(count, locale)),
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.End,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         if (count == 0) {
             Text(stringResource(R.string.history_chart_empty), style = MaterialTheme.typography.bodyMedium)
@@ -103,6 +117,55 @@ internal fun ExerciseHistoryContent(
             key(state.exerciseId, state.period, customDates, series.shape) {
                 ExerciseHistoryChart(state, series, dateFormat, locale)
             }
+        }
+    }
+}
+
+@Composable
+private fun ExerciseHistoryEmptyState(onOpenTrain: () -> Unit) {
+    WallCrawlCard(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        borderColor = MaterialTheme.colorScheme.outlineVariant,
+        contentPadding = 20.dp
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ShowChart,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            }
+            Text(
+                text = stringResource(R.string.history_chart_empty_title),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = stringResource(R.string.history_chart_no_sets),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                text = stringResource(R.string.history_chart_empty_detail),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(4.dp))
+            WallCrawlPrimaryButton(
+                text = stringResource(R.string.guided_progress_train),
+                onClick = onOpenTrain,
+                showForwardArrow = true
+            )
         }
     }
 }
@@ -130,7 +193,16 @@ private fun ExercisePicker(state: ExerciseHistoryUiState.Loaded, onExercise: (St
                         it to vocabulary.exerciseName(it, state.catalogNames[it])
                     }
                 }
-                ProgressSelectionMenu(true, { open = false }, options, exerciseId, null, onExercise)
+                ProgressSelectionSheet(
+                    title = stringResource(R.string.progress_choose_exercise_title),
+                    searchPlaceholder = stringResource(R.string.progress_search_exercises),
+                    noMatchesText = stringResource(R.string.progress_search_no_matches),
+                    onDismiss = { open = false },
+                    options = options,
+                    selectedId = exerciseId,
+                    emptyText = null,
+                    onSelect = onExercise
+                )
             }
         }
     }
@@ -163,40 +235,88 @@ private fun PeriodSelector(selected: ProgressPeriod, onSelect: (ProgressPeriod) 
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun CustomDates(state: ExerciseHistoryUiState.Loaded, dates: DateTimeFormatter, onApply: (LocalDate, LocalDate) -> Unit) {
-    var from by rememberSaveable(state.start) { mutableStateOf(state.start.toEpochDay()) }
-    var through by rememberSaveable(state.end) { mutableStateOf(state.end.toEpochDay()) }
+    var from by rememberSaveable(state.start) { mutableLongStateOf(state.start.toEpochDay()) }
+    var through by rememberSaveable(state.end) { mutableLongStateOf(state.end.toEpochDay()) }
     var editStart by rememberSaveable { mutableStateOf<Boolean?>(null) }
-    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         for (startField in listOf(true, false)) {
             val label = stringResource(if (startField) R.string.history_chart_from else R.string.history_chart_through)
-            OutlinedButton(onClick = { editStart = startField }) {
+            OutlinedButton(
+                onClick = { editStart = startField },
+                modifier = Modifier.heightIn(min = 48.dp),
+                shape = RoundedCornerShape(12.dp)
+            ) {
                 Column {
-                    Text(label, style = MaterialTheme.typography.labelSmall)
-                    Text(dates.format(LocalDate.ofEpochDay(if (startField) from else through)),
-                        style = MaterialTheme.typography.labelMedium)
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        text = dates.format(LocalDate.ofEpochDay(if (startField) from else through)),
+                        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
                 }
             }
         }
-        TextButton(onClick = { onApply(LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(through)) }, enabled = from <= through) {
+        TextButton(
+            onClick = { onApply(LocalDate.ofEpochDay(from), LocalDate.ofEpochDay(through)) },
+            enabled = from <= through,
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) {
             Text(stringResource(R.string.editor_action_apply))
         }
     }
     if (from > through) Text(stringResource(R.string.history_chart_date_order), color = MaterialTheme.colorScheme.error)
     editStart?.let { startField ->
-        val context = LocalContext.current
-        DisposableEffect(context, startField, state.today, state.zoneId) {
-            val date = LocalDate.ofEpochDay(if (startField) from else through)
-            val dialog = DatePickerDialog(context, { _, year, month, day ->
-                val picked = LocalDate.of(year, month + 1, day).toEpochDay()
-                if (startField) from = picked else through = picked
-            }, date.year, date.monthValue - 1, date.dayOfMonth)
-            dialog.datePicker.maxDate = state.today.atStartOfDay(state.zoneId).toInstant().toEpochMilli()
-            dialog.setOnDismissListener { editStart = null }
-            dialog.show()
-            onDispose { dialog.setOnDismissListener(null); dialog.dismiss() }
+        val initialDate = LocalDate.ofEpochDay(if (startField) from else through)
+        val maxUtcMillis = remember(state.today) {
+            state.today.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }
+        val initialUtcMillis = remember(initialDate, maxUtcMillis) {
+            initialDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli().coerceAtMost(maxUtcMillis)
+        }
+        val datePickerState = key(startField, state.today) {
+            rememberDatePickerState(
+                initialSelectedDateMillis = initialUtcMillis,
+                selectableDates = object : SelectableDates {
+                    override fun isSelectableDate(utcTimeMillis: Long): Boolean = utcTimeMillis <= maxUtcMillis
+                    override fun isSelectableYear(year: Int): Boolean = year <= state.today.year
+                }
+            )
+        }
+        DatePickerDialog(
+            onDismissRequest = { editStart = null },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            val picked = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
+                            if (startField) from = picked else through = picked
+                        }
+                        editStart = null
+                    },
+                    enabled = datePickerState.selectedDateMillis != null
+                ) {
+                    Text(stringResource(R.string.editor_action_apply))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { editStart = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        ) {
+            DatePicker(
+                state = datePickerState,
+                title = {
+                    Text(
+                        text = stringResource(if (startField) R.string.history_chart_pick_from else R.string.history_chart_pick_through),
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(start = 24.dp, end = 12.dp, top = 16.dp)
+                    )
+                }
+            )
         }
     }
 }
