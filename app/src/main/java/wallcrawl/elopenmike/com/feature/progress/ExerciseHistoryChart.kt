@@ -31,8 +31,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -53,13 +57,72 @@ import java.time.Instant
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.log10
 import kotlin.math.max
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.model.PerformanceSeries
 import wallcrawl.elopenmike.com.core.model.PerformanceShape
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
+
+internal data class ChartYAxisRange(
+    val min: Double,
+    val mid: Double,
+    val max: Double
+) {
+    val span: Double get() = max(max - min, 0.000001)
+}
+
+internal fun computeChartYAxisRange(
+    values: List<Double>,
+    integerAxis: Boolean = false
+): ChartYAxisRange {
+    val finite = values.filter(Double::isFinite)
+    if (finite.isEmpty()) return ChartYAxisRange(0.0, 0.5, 1.0)
+    val dataMin = finite.min()
+    val dataMax = finite.max()
+    if (dataMax <= 0.0 && dataMin >= 0.0) {
+        return if (integerAxis) ChartYAxisRange(0.0, 1.0, 2.0) else ChartYAxisRange(0.0, 0.5, 1.0)
+    }
+    if (dataMax == dataMin) {
+        val rawPad = niceAxisStep(abs(dataMax) * 0.2)
+        val pad = if (integerAxis) max(1.0, ceil(rawPad)) else rawPad
+        val rawMin = dataMax - pad
+        val min = if (dataMin >= 0.0 && rawMin < 0.0) 0.0 else rawMin
+        val max = if (min == 0.0 && dataMax > 0.0) dataMax * 2.0 else dataMax + pad
+        return ChartYAxisRange(min = min, mid = (min + max) / 2.0, max = max)
+    }
+    val span = dataMax - dataMin
+    val rawStep = niceAxisStep(span / 4.0)
+    val step = if (integerAxis) max(1.0, ceil(rawStep)) else rawStep
+    val rawMin = dataMin - span * 0.15
+    val rawMax = dataMax + span * 0.15
+    var yMin = floor(rawMin / step) * step
+    if (dataMin >= 0.0 && yMin < 0.0) yMin = 0.0
+    var yMax = ceil(rawMax / step) * step
+    if (yMax <= yMin) yMax = yMin + step * 2.0
+    return ChartYAxisRange(min = yMin, mid = (yMin + yMax) / 2.0, max = yMax)
+}
+
+private fun niceAxisStep(rawStep: Double): Double {
+    if (!rawStep.isFinite() || rawStep <= 0.0) return 1.0
+    val exponent = floor(log10(rawStep))
+    val magnitude = 10.0.pow(exponent)
+    val fraction = rawStep / magnitude
+    val niceFraction = when {
+        fraction <= 1.0 -> 1.0
+        fraction <= 2.0 -> 2.0
+        fraction <= 2.5 -> 2.5
+        fraction <= 5.0 -> 5.0
+        else -> 10.0
+    }
+    return niceFraction * magnitude
+}
 
 @Composable
 internal fun ExerciseHistoryChart(
@@ -93,7 +156,12 @@ internal fun ExerciseHistoryChart(
     val selectedDate = if (sameDay) DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
         .withLocale(locale).format(timestamp) else dateFormat.format(timestamp)
     val primary = MaterialTheme.colorScheme.primary
-    WallCrawlCard(Modifier.fillMaxWidth().testTag("exercise-history-chart"), borderColor = MaterialTheme.colorScheme.outlineVariant) {
+    val tabularLabelSmall = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
+    WallCrawlCard(
+        Modifier.fillMaxWidth().testTag("exercise-history-chart"),
+        borderColor = MaterialTheme.colorScheme.outlineVariant,
+        contentPadding = 12.dp
+    ) {
         if (series.shape.charted) {
             val metrics = remember(points, series.shape) {
                 buildList {
@@ -101,13 +169,33 @@ internal fun ExerciseHistoryChart(
                     if (weighted) add(points.map { requireNotNull(it.reps).toDouble() })
                 }
             }
-            val scaleLabels = remember(metrics, locale) {
-                metrics.map { LocaleFormatting.formatMeasurement(it.max(), locale) }
+            val ranges = remember(metrics, series.shape) {
+                metrics.mapIndexed { axis, values ->
+                    val integerAxis = when {
+                        weighted && axis == 1 -> true
+                        series.shape == PerformanceShape.BODYWEIGHT_REPS -> true
+                        series.shape == PerformanceShape.HOLD_DURATION -> true
+                        series.shape == PerformanceShape.TIME_ONLY -> true
+                        else -> false
+                    }
+                    computeChartYAxisRange(values, integerAxis = integerAxis)
+                }
+            }
+            val scaleLabels = remember(ranges, locale) {
+                ranges.map { range ->
+                    Triple(
+                        LocaleFormatting.formatMeasurement(range.max, locale),
+                        LocaleFormatting.formatMeasurement(range.mid, locale),
+                        LocaleFormatting.formatMeasurement(range.min, locale)
+                    )
+                }
             }
             val measure = rememberTextMeasurer()
-            val style = MaterialTheme.typography.labelSmall
             val axisWidth = with(LocalDensity.current) {
-                scaleLabels.maxOf { measure.measure(it, style).size.width }.toDp() + 6.dp
+                scaleLabels
+                    .flatMap { listOf(it.first, it.second, it.third) }
+                    .maxOf { measure.measure(it, tabularLabelSmall).size.width }
+                    .toDp() + 8.dp
             }
             metrics.forEachIndexed { axis, values ->
                 val (label, readout) = when {
@@ -118,10 +206,23 @@ internal fun ExerciseHistoryChart(
                     else -> stringResource(if (series.shape == PerformanceShape.DISTANCE_ONLY) R.string.history_chart_distance
                         else R.string.summary_metric_duration) to observationValue(series.shape, point, state.preferredUnit)
                 }
-                Plot(label, readout, selectedDate, values, fractions, index, onSelect,
-                    color = if (axis == 0) primary else MaterialTheme.colorScheme.onSurface,
-                    scaleLabel = scaleLabels[axis], zero = LocaleFormatting.formatCount(0, locale), axisWidth = axisWidth,
-                    height = if (weighted) 112.dp else 210.dp)
+                val (maxLabel, midLabel, minLabel) = scaleLabels[axis]
+                Plot(
+                    label = label,
+                    readout = readout,
+                    date = selectedDate,
+                    values = values,
+                    range = ranges[axis],
+                    fractions = fractions,
+                    selected = index,
+                    onSelect = onSelect,
+                    color = if (axis == 0) primary else MaterialTheme.colorScheme.secondary,
+                    maxLabel = maxLabel,
+                    midLabel = midLabel,
+                    minLabel = minLabel,
+                    axisWidth = axisWidth,
+                    height = if (weighted) 72.dp else 180.dp
+                )
             }
             Row(Modifier.fillMaxWidth().padding(start = axisWidth), horizontalArrangement = Arrangement.SpaceBetween) {
                 if (state.start == state.end) {
@@ -134,15 +235,23 @@ internal fun ExerciseHistoryChart(
         } else {
             Text(stringResource(if (series.shape == PerformanceShape.ASSISTED_REPS) R.string.analytics_shape_assisted
                 else R.string.analytics_shape_distance_time), style = MaterialTheme.typography.labelMedium)
-            Text(observationValue(series.shape, point, state.preferredUnit), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                observationValue(series.shape, point, state.preferredUnit),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
+            )
         }
         if (points.size > 1 || state.start != state.end || !series.shape.charted) {
-            HorizontalDivider(Modifier.padding(top = 8.dp))
+            HorizontalDivider(Modifier.padding(top = 2.dp))
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (points.size > 1) IconButton(onClick = { onSelect(index - 1) }, enabled = index > 0) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.history_chart_previous))
                 }
-                Text(selectedDate, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                Text(
+                    selectedDate,
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    textAlign = TextAlign.Center
+                )
                 if (points.size > 1) IconButton(onClick = { onSelect(index + 1) }, enabled = index < points.lastIndex) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.history_chart_next))
                 }
@@ -153,35 +262,64 @@ internal fun ExerciseHistoryChart(
 
 @Composable
 private fun AxisText(label: String, modifier: Modifier = Modifier, align: TextAlign = TextAlign.Start) {
-    Text(label, modifier, style = MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = align)
+    Text(
+        text = label,
+        modifier = modifier,
+        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = align,
+        maxLines = 1,
+        softWrap = false
+    )
 }
 
 @Composable
 private fun Plot(
-    label: String, readout: String, date: String,
-    values: List<Double>, fractions: FloatArray, selected: Int, onSelect: (Int) -> Unit,
-    color: Color, scaleLabel: String, zero: String, axisWidth: Dp, height: Dp
+    label: String,
+    readout: String,
+    date: String,
+    values: List<Double>,
+    range: ChartYAxisRange,
+    fractions: FloatArray,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    color: Color,
+    maxLabel: String,
+    midLabel: String,
+    minLabel: String,
+    axisWidth: Dp,
+    height: Dp
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        Text(readout, style = MaterialTheme.typography.labelLarge)
+        Text(
+            text = readout,
+            style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
     val selectedDescription = stringResource(R.string.history_chart_selected_point, date, readout)
-    val seriesMax = remember(values) { max(values.max(), 0.000001) }
     val latestSelection by rememberUpdatedState(onSelect)
     val selectedIndex = rememberUpdatedState(selected)
     val grid = MaterialTheme.colorScheme.outlineVariant
+    val baseline = MaterialTheme.colorScheme.outline
     val surface = MaterialTheme.colorScheme.surfaceVariant
-    val inset = with(LocalDensity.current) { 6.dp.toPx() }
-    fun position(i: Int, size: Size) = Offset(
-        inset + fractions[i] * (size.width - 2 * inset),
-        size.height - inset - (values[i] / seriesMax).toFloat() * (size.height - 2 * inset)
-    )
-    Row(Modifier.fillMaxWidth().height(height).padding(vertical = 6.dp)) {
-        Column(Modifier.width(axisWidth).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
-            AxisText(scaleLabel)
-            AxisText(zero)
+    val inset = with(LocalDensity.current) { 8.dp.toPx() }
+    fun position(i: Int, size: Size): Offset {
+        val normalized = ((values[i] - range.min) / range.span).toFloat().coerceIn(0f, 1f)
+        return Offset(
+            inset + fractions[i] * (size.width - 2 * inset),
+            size.height - inset - normalized * (size.height - 2 * inset)
+        )
+    }
+    Row(Modifier.fillMaxWidth().height(height).padding(vertical = 2.dp)) {
+        Column(
+            Modifier.width(axisWidth).fillMaxHeight().padding(end = 6.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            AxisText(maxLabel)
+            AxisText(midLabel)
+            AxisText(minLabel)
         }
         Box(Modifier.weight(1f).fillMaxHeight()
             .semantics {
@@ -195,7 +333,7 @@ private fun Plot(
                     }
                 }
             }
-            .pointerInput(fractions, values, inset) {
+            .pointerInput(fractions, values, range, inset) {
                 detectTapGestures { tap ->
                     val bounds = size.toSize()
                     latestSelection(fractions.indices.minBy { (position(it, bounds) - tap).getDistanceSquared() })
@@ -203,6 +341,8 @@ private fun Plot(
             }
             .drawWithCache {
                 val bottom = size.height - inset
+                val mid = inset + (bottom - inset) / 2f
+                val dashEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f)
                 val line = Path().apply {
                     val first = position(0, size)
                     moveTo(first.x, first.y)
@@ -211,19 +351,60 @@ private fun Plot(
                         lineTo(next.x, next.y)
                     }
                 }
+                val area = if (values.size > 1) {
+                    Path().apply {
+                        val first = position(0, size)
+                        val last = position(values.lastIndex, size)
+                        moveTo(first.x, bottom)
+                        lineTo(first.x, first.y)
+                        for (i in 1..values.lastIndex) {
+                            val next = position(i, size)
+                            lineTo(next.x, next.y)
+                        }
+                        lineTo(last.x, bottom)
+                        close()
+                    }
+                } else null
+                val areaBrush = Brush.verticalGradient(
+                    colors = listOf(color.copy(alpha = 0.16f), Color.Transparent),
+                    startY = inset,
+                    endY = bottom
+                )
                 onDrawBehind {
-                    for (y in listOf(inset, bottom)) drawLine(grid, Offset(inset, y), Offset(size.width - inset, y), 1.dp.toPx())
+                    drawLine(grid, Offset(inset, inset), Offset(size.width - inset, inset), 1.dp.toPx(), pathEffect = dashEffect)
+                    drawLine(grid, Offset(inset, mid), Offset(size.width - inset, mid), 1.dp.toPx(), pathEffect = dashEffect)
+                    drawLine(baseline, Offset(inset, bottom), Offset(size.width - inset, bottom), 1.dp.toPx())
+                    if (area != null) {
+                        drawPath(area, brush = areaBrush)
+                    }
                     val current = position(selectedIndex.value, size)
-                    drawLine(grid, Offset(current.x, inset), Offset(current.x, bottom), 1.dp.toPx())
-                    drawPath(line, color, style = Stroke(width = 2.dp.toPx()))
+                    drawLine(
+                        color = color.copy(alpha = 0.35f),
+                        start = Offset(current.x, inset),
+                        end = Offset(current.x, bottom),
+                        strokeWidth = 1.dp.toPx(),
+                        pathEffect = dashEffect
+                    )
+                    if (values.size > 1) {
+                        drawPath(
+                            path = line,
+                            color = color,
+                            style = Stroke(width = 2.25.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        )
+                    }
                     if (values.size <= size.width / 10.dp.toPx()) {
                         for (i in values.indices) {
+                            if (i == selectedIndex.value) continue
                             val center = position(i, size)
-                            drawCircle(color, 2.75.dp.toPx(), center)
-                            drawCircle(surface, 1.25.dp.toPx(), center)
+                            drawCircle(color, 3.dp.toPx(), center)
+                            drawCircle(surface, 1.5.dp.toPx(), center)
                         }
                     }
-                    drawCircle(color, 5.dp.toPx(), current)
+                    // Selected-point emphasis: translucent halo + crisp ring + solid core.
+                    drawCircle(color.copy(alpha = 0.22f), 10.dp.toPx(), current)
+                    drawCircle(surface, 6.dp.toPx(), current)
+                    drawCircle(color, 6.dp.toPx(), current, style = Stroke(width = 2.25.dp.toPx()))
+                    drawCircle(color, 3.dp.toPx(), current)
                 }
             })
     }

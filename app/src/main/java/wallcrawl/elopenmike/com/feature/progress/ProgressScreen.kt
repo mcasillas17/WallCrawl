@@ -41,6 +41,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -56,7 +57,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.DateFormat
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.TextStyle
 import java.util.Date
+import java.util.Locale
 import java.util.TimeZone
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.model.AnalyticsSelection
@@ -72,9 +77,8 @@ import wallcrawl.elopenmike.com.core.ui.components.MetricHighlight
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedLight
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 import wallcrawl.elopenmike.com.core.ui.theme.SuccessGreen
+import wallcrawl.elopenmike.com.core.ui.theme.SuccessGreenDeep
 
 enum class ProgressSection { ACTIVITY, TRENDS, MUSCLES }
 
@@ -230,34 +234,91 @@ private fun ProgressDetailLink(label: Int, onClick: () -> Unit) {
 private fun LoggedActivityCard(state: ProgressUiState.Success) {
     val overview = state.overview
     val locale = LocalConfiguration.current.locales[0]
+    val dates = rememberWeekLabels(state.week)
+    val friendlyZone = remember(state.week.zoneId, locale) {
+        formatFriendlyTimeZone(state.week.zoneId, locale)
+    }
     var expanded by rememberSaveable { mutableStateOf(false) }
     WallCrawlCard(Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.progress_activity_heading), style = MaterialTheme.typography.titleMedium)
-        Text(pluralStringResource(R.plurals.progress_workouts_this_week, overview.workoutsThisWeek,
-            LocaleFormatting.formatCount(overview.workoutsThisWeek, locale)), style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold)
-        Text(stringResource(R.string.progress_goal, LocaleFormatting.formatCount(overview.weeklyGoal, locale)),
-            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = pluralStringResource(
+                R.plurals.progress_workouts_this_week,
+                overview.workoutsThisWeek,
+                LocaleFormatting.formatCount(overview.workoutsThisWeek, locale)
+            ),
+            style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Bold
+        )
+        Text(
+            text = stringResource(R.string.progress_goal, LocaleFormatting.formatCount(overview.weeklyGoal, locale)),
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = "${stringResource(R.string.progress_activity_range, dates.monday, dates.sunday)} · $friendlyZone",
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         if (overview.currentStreakWeeks > 0) {
-            Text(pluralStringResource(R.plurals.count_weeks_streak, overview.currentStreakWeeks,
-                LocaleFormatting.formatCount(overview.currentStreakWeeks, locale)))
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = pluralStringResource(
+                    R.plurals.count_weeks_streak,
+                    overview.currentStreakWeeks,
+                    LocaleFormatting.formatCount(overview.currentStreakWeeks, locale)
+                ),
+                style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurface
+            )
         } else if (overview.workoutsThisWeek == 0 && overview.totalWorkoutsLogged > 0) {
+            Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.progress_activity_empty), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        DetailsToggle(stringResource(R.string.progress_activity_details), expanded) { expanded = !expanded }
-        if (expanded) {
-            val dates = rememberWeekLabels(state.week)
-            Text(stringResource(R.string.progress_activity_range, dates.monday, dates.sunday))
-            Text(stringResource(R.string.progress_activity_timezone, state.week.zoneId.id))
-            Text(pluralStringResource(R.plurals.progress_all_time_workouts, overview.totalWorkoutsLogged,
-                LocaleFormatting.formatCount(overview.totalWorkoutsLogged, locale)))
-            if (overview.workoutsThisWeek > 0) {
-                CompletedSetsHighlight(overview, Modifier.fillMaxWidth())
-                WeeklyVolumeHighlight(overview, state.preferredUnit.symbol, Modifier.fillMaxWidth())
-                if (overview.completedSetsThisWeek > 0 && overview.completedSetsThisWeek == overview.warmupSetsThisWeek) {
-                    Text(stringResource(R.string.progress_activity_warmups_only))
+        if (overview.workoutsThisWeek > 0) {
+            Spacer(Modifier.height(10.dp))
+            if (LocalDensity.current.fontScale > 1.3f) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CompletedSetsHighlight(overview, Modifier.fillMaxWidth())
+                    WeeklyVolumeHighlight(overview, state.preferredUnit.symbol, Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CompletedSetsHighlight(overview, Modifier.weight(1f))
+                    WeeklyVolumeHighlight(overview, state.preferredUnit.symbol, Modifier.weight(1f))
                 }
             }
+            if (overview.completedSetsThisWeek > 0 && overview.completedSetsThisWeek == overview.warmupSetsThisWeek) {
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.progress_activity_warmups_only), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        DetailsToggle(stringResource(R.string.progress_how_calculated), expanded) { expanded = !expanded }
+        if (expanded) {
+            val detailedZone = if (friendlyZone == state.week.zoneId.id) {
+                state.week.zoneId.id
+            } else {
+                "$friendlyZone (${state.week.zoneId.id})"
+            }
+            Text(
+                stringResource(R.string.progress_activity_timezone, detailedZone),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Text(
+                pluralStringResource(
+                    R.plurals.progress_all_time_workouts,
+                    overview.totalWorkoutsLogged,
+                    LocaleFormatting.formatCount(overview.totalWorkoutsLogged, locale)
+                ),
+                style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
             ActivityMetricDefinition(stringResource(R.string.progress_metric_sets_def))
             ActivityMetricDefinition(stringResource(R.string.progress_metric_reps_def))
             ActivityMetricDefinition(stringResource(R.string.progress_metric_volume_def))
@@ -320,7 +381,7 @@ private fun WeeklyVolumeHighlight(
             repsText
         },
         subtitle = if (hasLoadedVolume) repsText else stringResource(R.string.progress_no_weight_logged),
-        valueColor = CrimsonRedLight,
+        valueColor = MaterialTheme.colorScheme.primary,
         modifier = modifier
     )
 }
@@ -624,6 +685,9 @@ private fun StrengthTrendsSection(
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val vocabulary = LocalExerciseVocabulary.current
+    val isDarkSurface = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val positiveColor = if (isDarkSurface) SuccessGreen else SuccessGreenDeep
+    val negativeColor = MaterialTheme.colorScheme.error
     WallCrawlCard(cornerRadius = 16.dp, contentPadding = 16.dp) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -634,7 +698,7 @@ private fun StrengthTrendsSection(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.TrendingUp,
                     contentDescription = null,
-                    tint = SuccessGreen,
+                    tint = positiveColor,
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -643,7 +707,7 @@ private fun StrengthTrendsSection(
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp,
-                    color = SuccessGreen
+                    color = positiveColor
                 )
             }
             Text(
@@ -687,14 +751,14 @@ private fun StrengthTrendsSection(
                             performanceLabel(trend.previous, unit),
                             performanceLabel(trend.current, unit)
                         ),
-                        fontSize = 12.sp,
+                        style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
                 Spacer(modifier = Modifier.width(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    val trendColor = if (trend.isPositive) SuccessGreen else CrimsonRedLight
+                    val trendColor = if (trend.isPositive) positiveColor else negativeColor
                     Icon(
                         imageVector = if (trend.isPositive) {
                             Icons.Default.ArrowUpward
@@ -710,8 +774,11 @@ private fun StrengthTrendsSection(
                             R.string.progress_percentage,
                             LocaleFormatting.formatCount(trend.percentageChange, locale)
                         ),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFeatureSettings = "tnum"
+                        ),
                         color = trendColor
                     )
                 }
@@ -783,6 +850,16 @@ private fun rememberWeekLabels(week: TrainingWeek): WeekLabels {
             sunday = format.format(Date(week.endEpochMillisExclusive - 1))
         )
     }
+}
+
+internal fun formatFriendlyTimeZone(zoneId: ZoneId, locale: Locale): String {
+    val id = zoneId.id
+    if (zoneId == ZoneOffset.UTC || id == "UTC" || id == "Etc/UTC" || id == "Z") return "UTC"
+    val fullName = zoneId.getDisplayName(TextStyle.FULL, locale)
+    if (fullName.isNotBlank() && fullName != id && !fullName.contains('/')) return fullName
+    val shortName = zoneId.getDisplayName(TextStyle.SHORT, locale)
+    if (shortName.isNotBlank() && shortName != id && !shortName.contains('/')) return shortName
+    return id.substringAfterLast('/').replace('_', ' ')
 }
 
 internal fun LedgerOmissionReason.labelRes(): Int = when (this) {

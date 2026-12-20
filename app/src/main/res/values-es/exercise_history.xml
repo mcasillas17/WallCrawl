@@ -11,6 +11,10 @@
     <string name="history_chart_date_order">Elige una fecha final igual o posterior a la inicial.</string>
     <string name="history_chart_empty">No hay series registradas en este periodo.</string>
     <string name="history_chart_no_sets">Completa un entrenamiento con una serie de trabajo registrada para verla aquí.</string>
+    <string name="history_chart_empty_title">Tu historial de ejercicios empieza aquí</string>
+    <string name="history_chart_empty_detail">El peso, las repeticiones y las gráficas de progreso aparecerán aquí cuando completes series de trabajo.</string>
+    <string name="history_chart_pick_from">Elegir fecha inicial</string>
+    <string name="history_chart_pick_through">Elegir fecha final</string>
     <string name="history_chart_weight">Peso</string>
     <string name="history_chart_distance">Distancia</string>
     <string name="history_chart_previous">Sesión anterior</string>

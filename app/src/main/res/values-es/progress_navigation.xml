@@ -2,4 +2,18 @@
 <resources>
     <string name="progress_more_options">Más opciones de progreso</string>
     <string name="progress_training_activity">Actividad de entrenamiento</string>
+    <string name="progress_tab_lifts">Ejercicios</string>
+    <string name="progress_tab_activity">Actividad</string>
+    <string name="progress_tab_trends">Tendencias</string>
+    <string name="progress_tab_muscles">Músculos</string>
+    <string name="progress_how_calculated">Cómo se calculan</string>
+    <string name="progress_loading_label">Cargando progreso</string>
+    <string name="progress_search_exercises">Buscar ejercicios</string>
+    <string name="progress_search_muscles">Buscar músculos</string>
+    <string name="progress_search_clear">Borrar búsqueda</string>
+    <string name="progress_search_no_matches">Ningún ejercicio coincide</string>
+    <string name="progress_search_no_muscle_matches">Ningún músculo coincide</string>
+    <string name="progress_choose_exercise_title">Elegir ejercicio</string>
+    <string name="progress_choose_muscle_title">Elegir músculo</string>
+    <string name="progress_sections_heading">Secciones de progreso</string>
 </resources>

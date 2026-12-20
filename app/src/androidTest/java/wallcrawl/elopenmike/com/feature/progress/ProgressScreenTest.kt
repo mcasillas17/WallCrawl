@@ -28,6 +28,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -56,6 +57,8 @@ import wallcrawl.elopenmike.com.core.model.LedgerOmissionReason
 import wallcrawl.elopenmike.com.core.model.LedgerPolicyVersion
 import wallcrawl.elopenmike.com.core.model.MuscleProgressStat
 import wallcrawl.elopenmike.com.core.model.ProgressOverview
+import wallcrawl.elopenmike.com.core.model.StrengthPerformance
+import wallcrawl.elopenmike.com.core.model.StrengthTrend
 import wallcrawl.elopenmike.com.core.model.ThemePreference
 import wallcrawl.elopenmike.com.core.model.TrainingWeek
 import wallcrawl.elopenmike.com.core.model.WeeklyDoseLedger
@@ -65,6 +68,7 @@ import wallcrawl.elopenmike.com.core.model.SessionStatus
 import wallcrawl.elopenmike.com.core.ui.localization.ExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
+import wallcrawl.elopenmike.com.core.ui.theme.LightSurface
 import wallcrawl.elopenmike.com.core.ui.theme.LightSurfaceCard
 import wallcrawl.elopenmike.com.core.ui.theme.LightBackground
 
@@ -197,7 +201,7 @@ class ProgressScreenTest {
     @Test
     fun lightThemeDisclosureTextHasReadableContrast() {
         render(success(), LATIN_AMERICAN_SPANISH, ThemePreference.LIGHT)
-        val label = spanish.getString(R.string.progress_activity_details)
+        val label = spanish.getString(R.string.progress_how_calculated)
         scrollTo(label)
         val layouts = mutableListOf<TextLayoutResult>()
         composeRule.onNodeWithText(label, useUnmergedTree = true)
@@ -207,6 +211,102 @@ class ProgressScreenTest {
             layouts.first().layoutInput.style.color.toArgb(), LightSurfaceCard.toArgb()
         )
         assertThat(contrast).isAtLeast(4.5)
+    }
+
+    @Test
+    fun weeklyMetricsAreVisibleUpfrontAndWeeklyVolumeMeetsLightContrast() {
+        render(success(), Locale.ENGLISH, ThemePreference.LIGHT)
+        // Completed sets, weekly volume, and streak appear directly without expanding details.
+        val volumeText = english.getString(R.string.progress_volume_tonnage, "8,400", "lb")
+        val streakText = english.resources.getQuantityString(R.plurals.count_weeks_streak, 3, "3")
+        scrollTo("14")
+        composeRule.onNodeWithText("14").assertIsDisplayed()
+        scrollTo(volumeText)
+        composeRule.onNodeWithText(volumeText).assertIsDisplayed()
+        scrollTo(streakText)
+        composeRule.onNodeWithText(streakText).assertIsDisplayed()
+        composeRule.onNodeWithText(english.getString(R.string.progress_metric_sets_def)).assertDoesNotExist()
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(volumeText, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertThat(layouts).isNotEmpty()
+        val contrast = ColorUtils.calculateContrast(
+            layouts.first().layoutInput.style.color.toArgb(), LightSurface.toArgb()
+        )
+        assertThat(contrast).isAtLeast(4.5)
+
+        val howCalculated = english.getString(R.string.progress_how_calculated)
+        scrollTo(howCalculated)
+        composeRule.onNodeWithText(howCalculated).performClick()
+        scrollTo(english.getString(R.string.progress_metric_sets_def))
+        composeRule.onNodeWithText(english.getString(R.string.progress_metric_sets_def)).assertIsDisplayed()
+    }
+
+    @Test
+    fun strengthTrendsMeetLightThemeContrastForBothPositiveAndNegativeChanges() {
+        val trends = listOf(
+            StrengthTrend(
+                exerciseId = "bench-press",
+                exerciseName = "Bench Press",
+                previous = StrengthPerformance(weight = 180.0, reps = 8),
+                current = StrengthPerformance(weight = 198.0, reps = 8),
+                percentageChange = 10,
+                isPositive = true
+            ),
+            StrengthTrend(
+                exerciseId = "back-squat",
+                exerciseName = "Back Squat",
+                previous = StrengthPerformance(weight = 220.0, reps = 5),
+                current = StrengthPerformance(weight = 209.0, reps = 5),
+                percentageChange = 5,
+                isPositive = false
+            )
+        )
+        render(success(overview = overview().copy(strengthTrends = trends)), Locale.ENGLISH, ThemePreference.LIGHT)
+        val trendsLabel = english.getString(R.string.guided_progress_trends)
+        scrollTo(trendsLabel)
+        composeRule.onNodeWithText(trendsLabel).performClick()
+
+        listOf(
+            english.getString(R.string.progress_strength_heading),
+            "10%",
+            "5%"
+        ).forEach { label ->
+            scrollTo(label)
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNodeWithText(label, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertThat(layouts).isNotEmpty()
+            val contrast = ColorUtils.calculateContrast(
+                layouts.first().layoutInput.style.color.toArgb(), LightSurfaceCard.toArgb()
+            )
+            assertThat(contrast).isAtLeast(4.5)
+        }
+    }
+
+    @Test
+    fun primaryCopyUsesFriendlyTimeZoneAndDetailsRevealIanaId() {
+        val pacificZone = ZoneId.of("America/Los_Angeles")
+        val pacificWeek = TrainingWeek.containing(Instant.parse("2026-09-02T12:00:00Z"), pacificZone)
+        val state = success().copy(week = pacificWeek)
+        render(state, Locale.ENGLISH, ThemePreference.LIGHT)
+
+        composeRule.onNode(hasText("America/Los_Angeles", substring = true)).assertDoesNotExist()
+        val friendly = formatFriendlyTimeZone(pacificZone, Locale.ENGLISH)
+        composeRule.onNode(hasText(friendly, substring = true)).assertIsDisplayed()
+
+        val howCalculated = english.getString(R.string.progress_how_calculated)
+        scrollTo(howCalculated)
+        composeRule.onNodeWithText(howCalculated).performClick()
+        composeRule.onNode(hasScrollAction()).performScrollToNode(hasText("America/Los_Angeles", substring = true))
+        composeRule.onNode(hasText("America/Los_Angeles", substring = true)).assertIsDisplayed()
+    }
+
+    @Test
+    fun loadingStateShowsLayoutMatchedSkeleton() {
+        render(ProgressUiState.Loading, Locale.ENGLISH, ThemePreference.DARK)
+        composeRule.onNodeWithTag(PROGRESS_LOADING_SKELETON_TAG).assertIsDisplayed()
     }
 
     @Test

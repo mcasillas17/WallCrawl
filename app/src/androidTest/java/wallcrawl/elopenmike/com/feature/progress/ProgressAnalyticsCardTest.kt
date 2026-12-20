@@ -23,11 +23,13 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -202,17 +204,17 @@ class ProgressAnalyticsCardTest {
         composeRule.onNode(popup and hasText(english.getString(R.string.analytics_exercise_options_too_many))).assertExists()
     }
 
-    @Test fun aLongExerciseChooserIsPagedLikeTheRowLists() {
+    @Test fun aLongExerciseChooserIsSearchableInBottomSheet() {
         val ids = (1..30).map { "exercise-%02d".format(it) }
         render(loaded().copy(exerciseOptions = ids, catalogNames = ids.associateWith { "Option ${it.takeLast(2)}" }))
         scrollTo(english.getString(R.string.analytics_scope_exercise))
         composeRule.onNodeWithText(english.getString(R.string.analytics_scope_exercise)).performClick()
         val popup = androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())
-        composeRule.onNode(popup and hasText("Option 20")).assertExists()
-        composeRule.onNode(popup and hasText("Option 21")).assertDoesNotExist()
-        // The menu scrolls; the control sits below the first page, as it would for a reader.
-        composeRule.onNode(popup and hasText("Show more (10 not shown yet)")).performScrollTo().performClick()
-        composeRule.onNode(popup and hasText("Option 30")).assertExists()
+        composeRule.onNodeWithTag(PROGRESS_SELECTION_SEARCH_TAG).performTextInput("25")
+        composeRule.onNode(popup and hasText("Option 25")).assertExists()
+        composeRule.onNode(popup and hasText("Option 01")).assertDoesNotExist()
+        composeRule.onNode(popup and hasText("Option 25")).performClick()
+        assertThat(calls).containsExactly("scope")
     }
 
     @Test fun theExerciseChooserExplainsTheCardStateInsteadOfLoadingForever() {
@@ -309,15 +311,22 @@ class ProgressAnalyticsCardTest {
         }
     }
 
-    @Test fun errorRetryAndFilterChipsCallTheirActionsWithSelectedState() {
+    @Test fun errorRetryAndFilterPickersCallTheirActionsWithSelectedState() {
         render(ProgressAnalyticsUiState.Error)
         scrollTo(english.getString(R.string.action_try_again))
         composeRule.onNode(hasText(english.getString(R.string.action_try_again))).performClick()
-        scrollTo("Last 12 weeks")
-        composeRule.onNodeWithText("Last 4 weeks").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
-        composeRule.onNodeWithText("Last 12 weeks").assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
+        scrollTo("Last 4 weeks")
+        composeRule.onNodeWithText("Last 4 weeks").performClick()
+        val popup = androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.isPopup())
+        composeRule.onNode(popup and hasText("Last 4 weeks"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, true))
+        composeRule.onNode(popup and hasText("Last 12 weeks"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Selected, false))
             .performClick()
-        assertThat(calls).containsExactly("retry", "range:WEEKS_12").inOrder()
+        scrollTo(english.getString(R.string.analytics_metric_sets))
+        composeRule.onNodeWithText(english.getString(R.string.analytics_metric_sets)).performClick()
+        composeRule.onNode(popup and hasText(english.getString(R.string.analytics_metric_reps))).performClick()
+        assertThat(calls).containsExactly("retry", "range:WEEKS_12", "metric:REPS").inOrder()
     }
 
     @Test fun spanishLargeTextAt320DpWrapsUnitsWithoutClippingInDarkTheme() =

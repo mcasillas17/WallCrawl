@@ -9,16 +9,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isPopup
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.geometry.Offset
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.google.common.truth.Truth.assertThat
 import java.time.LocalDate
 import java.time.ZoneOffset
 import org.junit.Rule
@@ -101,5 +109,72 @@ class ExerciseHistoryContentTest {
         assertSelectedReps(3)
         compose.runOnIdle { screen.value = screen.value.copy(today = day.plusDays(1), end = day.plusDays(1)) }
         assertSelectedReps(3)
+    }
+
+    @Test fun emptyStateShowsWelcomingCardAndOpensTrain() {
+        var openedTrain = false
+        val emptyState = ExerciseHistoryUiState.Loaded(
+            exerciseOptions = emptyList(), catalogNames = emptyMap(), exerciseId = null,
+            preferredUnit = WeightUnit.LBS, performance = emptyList(),
+            period = ProgressPeriod.MONTH, start = day.withDayOfMonth(1), end = day,
+            today = day, zoneId = ZoneOffset.UTC
+        )
+        compose.setContent {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ExerciseHistoryContent(emptyState, {}, {}, { _, _ -> }, { openedTrain = true })
+            }
+        }
+        compose.onNodeWithText(resources.getString(R.string.history_chart_empty_title)).assertIsDisplayed()
+        compose.onNodeWithText(resources.getString(R.string.history_chart_no_sets)).assertIsDisplayed()
+        compose.onNodeWithText(resources.getString(R.string.guided_progress_train)).performClick()
+        assertThat(openedTrain).isTrue()
+    }
+
+    @Test fun customPeriodUsesComposeMaterialDatePickerDialog() {
+        val customState = ExerciseHistoryUiState.Loaded(
+            exerciseOptions = listOf("press"), catalogNames = mapOf("press" to "Test press"),
+            exerciseId = "press", preferredUnit = WeightUnit.LBS, performance = emptyList(),
+            period = ProgressPeriod.CUSTOM, start = day.withDayOfMonth(1), end = day,
+            today = day, zoneId = ZoneOffset.UTC
+        )
+        compose.setContent {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ExerciseHistoryContent(customState, {}, {}, { _, _ -> }, {})
+            }
+        }
+        compose.onNodeWithText(resources.getString(R.string.history_chart_from)).performClick()
+        compose.onNode(
+            hasAnyAncestor(isDialog()) and hasText(resources.getString(R.string.history_chart_pick_from))
+        ).assertIsDisplayed()
+        compose.onNodeWithText(resources.getString(R.string.action_cancel)).performClick()
+    }
+
+    @Test fun exercisePickerOpensSearchableBottomSheetAndFiltersOptions() {
+        var selectedExercise: String? = null
+        val multiState = ExerciseHistoryUiState.Loaded(
+            exerciseOptions = listOf("bench-press", "pull-up", "back-squat"),
+            catalogNames = mapOf(
+                "bench-press" to "Barbell Bench Press",
+                "pull-up" to "Pull-Up",
+                "back-squat" to "Back Squat"
+            ),
+            exerciseId = "bench-press",
+            preferredUnit = WeightUnit.LBS,
+            performance = emptyList(),
+            period = ProgressPeriod.MONTH,
+            start = day.withDayOfMonth(1),
+            end = day,
+            today = day,
+            zoneId = ZoneOffset.UTC
+        )
+        compose.setContent {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                ExerciseHistoryContent(multiState, { selectedExercise = it }, {}, { _, _ -> }, {})
+            }
+        }
+        compose.onNodeWithText("Barbell Bench Press").performClick()
+        compose.onNodeWithTag(PROGRESS_SELECTION_SEARCH_TAG).performTextInput("squat")
+        compose.onNode(hasAnyAncestor(isPopup()) and hasText("Back Squat")).performClick()
+        assertThat(selectedExercise).isEqualTo("back-squat")
     }
 }
