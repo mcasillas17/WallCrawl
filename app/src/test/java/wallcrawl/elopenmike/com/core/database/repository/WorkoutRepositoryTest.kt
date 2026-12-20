@@ -633,6 +633,8 @@ private class EmptyWorkoutSessionDao(
     override suspend fun shiftSetNumbersFrom(workoutExerciseId: String, fromSetNumber: Int) = Unit
     override suspend fun selectLatestWorkingSets(exerciseIds: List<String>, asOf: Long):
         List<wallcrawl.elopenmike.com.core.database.dao.WorkingSetRow> = emptyList()
+    override suspend fun updateSessionNotesIfActive(sessionId: String, notes: String, requiredStatus: SessionStatus): Int = 0
+    override suspend fun updateExerciseNotesIfActive(workoutExerciseId: String, notes: String, requiredStatus: SessionStatus): Int = 0
     override suspend fun conditionOutcomeProbe(exerciseIds: List<String>, start: Long, limit: Int): List<wallcrawl.elopenmike.com.core.database.dao.ConditionOutcomeRow> = error("Not used")
     override fun observeConditionPendingProbe(profileId: String, limit: Int) = kotlinx.coroutines.flow.flow {
         emit(conditionPendingProbe(profileId, limit))

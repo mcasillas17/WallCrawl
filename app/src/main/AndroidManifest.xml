@@ -39,6 +39,16 @@
                 android:value="Active workout rest timer countdown and completion alert while the screen is locked or the app is backgrounded" />
         </service>
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <!--
             Stores the chosen app language on Android 12 and lower, where the platform has
             no per-app language store of its own. Android 13+ ignores this and keeps the

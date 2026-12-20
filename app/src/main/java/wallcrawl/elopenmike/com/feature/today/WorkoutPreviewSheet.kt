@@ -37,9 +37,11 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,12 +52,14 @@ import wallcrawl.elopenmike.com.core.model.PlannedExercise
 import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
 import wallcrawl.elopenmike.com.core.model.WeightUnit
 import wallcrawl.elopenmike.com.core.ui.components.ExerciseStill
+import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.generatedWorkoutTitle
 import wallcrawl.elopenmike.com.core.ui.localization.progressionNotice
 import wallcrawl.elopenmike.com.core.ui.theme.GraphiteSurfaceElevated
+import wallcrawl.elopenmike.com.feature.workout.SaveRoutineState
 
 private data class PreviewRow(val exercise: PlannedExercise, val effort: String?, val notice: String?)
 
@@ -72,7 +76,10 @@ internal fun WorkoutPreviewSheet(
     startLabel: String,
     startEnabled: Boolean,
     onStart: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    saveRoutineState: SaveRoutineState = SaveRoutineState.Idle,
+    onSaveAsRoutine: (() -> Unit)? = null,
+    onOpenSavedRoutine: ((String) -> Unit)? = null
 ) {
     val workout = state.suggestedWorkout
     val locale = LocalConfiguration.current.locales[0]
@@ -160,8 +167,49 @@ internal fun WorkoutPreviewSheet(
                 }
             }
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Box(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+            Column(
+                Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 WallCrawlPrimaryButton(startLabel, onStart, enabled = startEnabled, showForwardArrow = true)
+                if (onSaveAsRoutine != null) {
+                    when (saveRoutineState) {
+                        is SaveRoutineState.Saved -> {
+                            Text(
+                                stringResource(R.string.routine_saved),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                            )
+                            if (onOpenSavedRoutine != null) {
+                                WallCrawlOutlinedButton(
+                                    text = stringResource(R.string.routine_open_saved),
+                                    onClick = { onOpenSavedRoutine(saveRoutineState.templateId) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                        else -> {
+                            WallCrawlOutlinedButton(
+                                text = stringResource(
+                                    if (saveRoutineState is SaveRoutineState.Saving) R.string.routine_saving
+                                    else R.string.routine_save_action
+                                ),
+                                onClick = onSaveAsRoutine,
+                                enabled = startEnabled && saveRoutineState !is SaveRoutineState.Saving,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            if (saveRoutineState is SaveRoutineState.Failed) {
+                                Text(
+                                    stringResource(saveRoutineState.messageRes),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

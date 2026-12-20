@@ -11,6 +11,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
@@ -20,11 +22,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.database.repository.WorkoutHistoryDetail
 import wallcrawl.elopenmike.com.core.database.repository.WorkoutHistoryRepository
+import wallcrawl.elopenmike.com.core.database.repository.WorkoutTemplateRepository
+import wallcrawl.elopenmike.com.core.model.RoutineBuilder
 import wallcrawl.elopenmike.com.core.model.SessionStatus
 import wallcrawl.elopenmike.com.core.model.WorkoutSession
 import wallcrawl.elopenmike.com.core.model.WorkoutHistoryEntry
+import wallcrawl.elopenmike.com.feature.workout.SaveRoutineState
 
 sealed interface WorkoutHistoryDetailUiState {
     data object Loading : WorkoutHistoryDetailUiState
@@ -41,8 +48,16 @@ sealed interface WorkoutHistoryListUiState {
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class WorkoutHistoryDetailViewModel(sessionId: String, repository: WorkoutHistoryRepository) : ViewModel() {
+class WorkoutHistoryDetailViewModel(
+    sessionId: String,
+    repository: WorkoutHistoryRepository,
+    private val templateRepository: WorkoutTemplateRepository? = null,
+    private val nowTimestamp: () -> Long = System::currentTimeMillis
+) : ViewModel() {
     private val retries = MutableStateFlow(0L)
+    private val saveRoutineFlow = MutableStateFlow<SaveRoutineState>(SaveRoutineState.Idle)
+    val saveRoutineState: StateFlow<SaveRoutineState> = saveRoutineFlow.asStateFlow()
+
     val uiState = retries.flatMapLatest {
         flow { emitAll(repository.observeDetail(sessionId)) }
             .map<WorkoutHistoryDetail?, WorkoutHistoryDetailUiState> { detail ->
@@ -65,9 +80,47 @@ class WorkoutHistoryDetailViewModel(sessionId: String, repository: WorkoutHistor
 
     fun retry() { retries.update { it + 1 } }
 
+    /** Saves a new template from this immutable completed workout without modifying history. */
+    fun saveAsRoutine(fallbackName: String) {
+        val repository = templateRepository ?: return
+        if (saveRoutineFlow.value is SaveRoutineState.Saving || saveRoutineFlow.value is SaveRoutineState.Saved) return
+        val session = (uiState.value as? WorkoutHistoryDetailUiState.Loaded)?.detail?.session ?: return
+        saveRoutineFlow.value = SaveRoutineState.Saving
+        viewModelScope.launch {
+            try {
+                val template = try {
+                    RoutineBuilder.fromWorkoutSession(
+                        session = session,
+                        fallbackName = fallbackName,
+                        nowTimestamp = nowTimestamp()
+                    )
+                } catch (_: IllegalArgumentException) {
+                    saveRoutineFlow.value = SaveRoutineState.Failed(R.string.routine_save_error_no_exercises)
+                    return@launch
+                }
+                repository.saveTemplate(template, mustExist = false)
+                saveRoutineFlow.value = SaveRoutineState.Saved(template.id)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: IllegalArgumentException) {
+                saveRoutineFlow.value = SaveRoutineState.Failed(R.string.routine_save_error_catalog)
+            } catch (_: Exception) {
+                saveRoutineFlow.value = SaveRoutineState.Failed(R.string.routine_save_error)
+            }
+        }
+    }
+
     companion object {
-        fun provideFactory(sessionId: String, repository: WorkoutHistoryRepository): ViewModelProvider.Factory =
-            viewModelFactory { initializer { WorkoutHistoryDetailViewModel(sessionId, repository) } }
+        fun provideFactory(
+            sessionId: String,
+            repository: WorkoutHistoryRepository,
+            templateRepository: WorkoutTemplateRepository? = null
+        ): ViewModelProvider.Factory =
+            viewModelFactory {
+                initializer {
+                    WorkoutHistoryDetailViewModel(sessionId, repository, templateRepository)
+                }
+            }
     }
 }
 

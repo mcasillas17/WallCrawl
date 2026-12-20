@@ -35,8 +35,10 @@ import wallcrawl.elopenmike.com.core.model.DeloadAction
 import wallcrawl.elopenmike.com.core.model.WeightUnit
 import wallcrawl.elopenmike.com.core.ai.DeloadOfferPolicy
 import wallcrawl.elopenmike.com.core.database.repository.WorkoutRepository
+import wallcrawl.elopenmike.com.core.database.repository.WorkoutTemplateRepository
 import wallcrawl.elopenmike.com.core.model.GeneratedWorkout
 import wallcrawl.elopenmike.com.core.model.AutomaticEligibilityFailure
+import wallcrawl.elopenmike.com.core.model.RoutineBuilder
 import wallcrawl.elopenmike.com.core.model.UserProfile
 import wallcrawl.elopenmike.com.core.model.WorkoutSession
 import wallcrawl.elopenmike.com.core.model.TrainingWeek
@@ -44,6 +46,7 @@ import wallcrawl.elopenmike.com.core.model.TrainingFrequencyRecencyEvidence
 import wallcrawl.elopenmike.com.core.model.TodaySessionOverrides
 import wallcrawl.elopenmike.com.core.model.WorkoutSplit
 import wallcrawl.elopenmike.com.feature.personalize.shouldShowTodayCard
+import wallcrawl.elopenmike.com.feature.workout.SaveRoutineState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -52,6 +55,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -81,8 +85,12 @@ class TodayViewModel(
     /** Disk copy of the Today keys, so a relaunch shows the same plan instead of a new one. */
     private val prefs: SharedPreferences? = null,
     /** Device setting: when the personalize card was dismissed. Not profile data, never exported. */
-    private val personalizePrefs: SharedPreferences? = null
+    private val personalizePrefs: SharedPreferences? = null,
+    private val templateRepository: WorkoutTemplateRepository? = null
 ) : ViewModel() {
+
+    private val saveRoutineFlow = MutableStateFlow<SaveRoutineState>(SaveRoutineState.Idle)
+    val saveRoutineState: StateFlow<SaveRoutineState> = saveRoutineFlow.asStateFlow()
 
     val pendingConditions = workoutRepository.observePendingConditionReassessments(UserProfile.DEFAULT_PROFILE_ID)
         .map { wallcrawl.elopenmike.com.core.ui.ConditionUiState(pending = it) }
@@ -599,6 +607,7 @@ class TodayViewModel(
                 recommendationFlow.value = PublishedRecommendation(
                     result.workout, result.snapshot, context.userProfile.preferredUnit, intent, context.sessionOverrides
                 )
+                saveRoutineFlow.value = SaveRoutineState.Idle
                 if (intent != WorkoutPlanningIntent.PROGRAM) result.workout.generationIndex?.let { remember("today.generation", it) }
                 conditionRefusalFlow.value = null
                 errorFlow.value = null
@@ -787,6 +796,40 @@ class TodayViewModel(
         }
     }
 
+    fun saveSuggestedAsRoutine(
+        displayName: String,
+        displayedWorkout: GeneratedWorkout? = recommendationFlow.value?.workout
+    ) {
+        val repository = templateRepository ?: return
+        if (saveRoutineFlow.value is SaveRoutineState.Saving || saveRoutineFlow.value is SaveRoutineState.Saved) return
+        val published = recommendationFlow.value ?: return
+        if (displayedWorkout != null && published.workout !== displayedWorkout) return
+        saveRoutineFlow.value = SaveRoutineState.Saving
+        viewModelScope.launch {
+            try {
+                val template = try {
+                    RoutineBuilder.fromGeneratedWorkout(
+                        workout = published.workout,
+                        displayName = displayName,
+                        prescriptionUnit = published.prescriptionUnit,
+                        nowTimestamp = nowTimestamp()
+                    )
+                } catch (_: IllegalArgumentException) {
+                    saveRoutineFlow.value = SaveRoutineState.Failed(wallcrawl.elopenmike.com.R.string.routine_save_error_no_exercises)
+                    return@launch
+                }
+                repository.saveTemplate(template, mustExist = false)
+                saveRoutineFlow.value = SaveRoutineState.Saved(template.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IllegalArgumentException) {
+                saveRoutineFlow.value = SaveRoutineState.Failed(wallcrawl.elopenmike.com.R.string.routine_save_error_catalog)
+            } catch (_: Exception) {
+                saveRoutineFlow.value = SaveRoutineState.Failed(wallcrawl.elopenmike.com.R.string.routine_save_error)
+            }
+        }
+    }
+
     companion object {
         fun provideFactory(
             userProfileRepository: UserProfileRepository,
@@ -797,7 +840,8 @@ class TodayViewModel(
             deloadRepository: DeloadRepository? = null,
             programRepository: wallcrawl.elopenmike.com.core.database.repository.ProgramRepository? = null,
             prefs: SharedPreferences? = null,
-            personalizePrefs: SharedPreferences? = null
+            personalizePrefs: SharedPreferences? = null,
+            templateRepository: WorkoutTemplateRepository? = null
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 TodayViewModel(
@@ -810,7 +854,8 @@ class TodayViewModel(
                     programRepository = programRepository,
                     savedStateHandle = createSavedStateHandle(),
                     prefs = prefs,
-                    personalizePrefs = personalizePrefs
+                    personalizePrefs = personalizePrefs,
+                    templateRepository = templateRepository
                 )
             }
         }

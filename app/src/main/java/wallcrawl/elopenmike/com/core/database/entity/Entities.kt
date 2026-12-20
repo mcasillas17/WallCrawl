@@ -125,7 +125,8 @@ data class WorkoutExerciseEntity(
     val targetHoldSeconds: Int? = null,
     @ColumnInfo(name = "role", defaultValue = "'MAIN'")
     val legacyRole: String = "MAIN",
-    val substitutionJson: String? = null
+    val substitutionJson: String? = null,
+    val supersetGroupId: String? = null
 )
 
 @Entity(
@@ -218,5 +219,6 @@ data class WorkoutTemplateExerciseEntity(
     val restClass: RestClass? = null,
     val restTargetSource: RestTargetSource? = null,
     @ColumnInfo(defaultValue = "'ORDINARY'")
-    val purpose: String = "ORDINARY"
+    val purpose: String = "ORDINARY",
+    val supersetGroupId: String? = null
 )

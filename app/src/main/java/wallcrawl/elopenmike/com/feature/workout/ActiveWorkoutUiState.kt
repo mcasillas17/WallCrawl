@@ -10,6 +10,7 @@ import wallcrawl.elopenmike.com.core.model.SubstitutionCandidate
 import wallcrawl.elopenmike.com.core.model.SubstitutionConflictReason
 import wallcrawl.elopenmike.com.core.model.SubstitutionEmptyReason
 import wallcrawl.elopenmike.com.core.model.SubstitutionStaleReason
+import wallcrawl.elopenmike.com.core.model.SupersetLabel
 import wallcrawl.elopenmike.com.core.model.WeightUnit
 import wallcrawl.elopenmike.com.core.model.WorkoutExercise
 import wallcrawl.elopenmike.com.core.model.WorkoutOrigin
@@ -17,6 +18,13 @@ import wallcrawl.elopenmike.com.core.model.WorkoutSession
 import wallcrawl.elopenmike.com.core.model.WorkoutSet
 import wallcrawl.elopenmike.com.core.model.WorkoutSummary
 import wallcrawl.elopenmike.com.core.preferences.WorkoutTimerPreferences
+
+sealed interface SaveRoutineState {
+    data object Idle : SaveRoutineState
+    data object Saving : SaveRoutineState
+    data class Saved(val templateId: String) : SaveRoutineState
+    data class Failed(@StringRes val messageRes: Int) : SaveRoutineState
+}
 
 data class PainExclusionOffer(val exerciseId: String, val saving: Boolean, val saveFailed: Boolean)
 
@@ -118,6 +126,11 @@ sealed interface ActiveWorkoutUiState {
         val previousSets: List<WorkoutSet> = emptyList(),
         val previousSessionTimestamp: Long? = null,
         val previousWeightUnit: WeightUnit = WeightUnit.LBS,
+        val previousExerciseNote: String? = null,
+        val previousExerciseNoteTimestamp: Long? = null,
+        val isSavingNote: Boolean = false,
+        val supersetLabel: SupersetLabel? = null,
+        val supersetMemberIndices: List<Int> = emptyList(),
         // A rejected set update (e.g. a transient invalid edit slipping through, or an
         // explicit but invalid completion attempt) is recoverable: it never replaces the
         // active workout, only surfaces here to be dismissed or cleared by the next
@@ -179,7 +192,8 @@ sealed interface ActiveWorkoutUiState {
     data class Completed(
         val summary: WorkoutSummary,
         val advancedPartialProgram: Boolean = false,
-        val showPersonalize: Boolean = false
+        val showPersonalize: Boolean = false,
+        val saveRoutineState: SaveRoutineState = SaveRoutineState.Idle
     ) : ActiveWorkoutUiState
 
     data class Error(@StringRes val messageRes: Int) : ActiveWorkoutUiState

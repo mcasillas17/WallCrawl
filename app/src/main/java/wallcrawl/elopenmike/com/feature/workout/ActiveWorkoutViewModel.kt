@@ -16,6 +16,7 @@ import wallcrawl.elopenmike.com.core.ai.WarmupRampGenerator
 import wallcrawl.elopenmike.com.core.ai.WorkoutHistoryAnalyzer
 import wallcrawl.elopenmike.com.core.database.repository.UserProfileRepository
 import wallcrawl.elopenmike.com.core.database.repository.WorkoutRepository
+import wallcrawl.elopenmike.com.core.database.repository.WorkoutTemplateRepository
 import wallcrawl.elopenmike.com.core.exercise.ExerciseCatalog
 import wallcrawl.elopenmike.com.core.exercise.ExerciseSearchIndex
 import wallcrawl.elopenmike.com.core.exercise.localization.ExerciseLocalization
@@ -27,6 +28,7 @@ import wallcrawl.elopenmike.com.core.model.ExerciseType
 import wallcrawl.elopenmike.com.core.model.LiveWorkoutEditException
 import wallcrawl.elopenmike.com.core.model.LiveWorkoutEditFailure
 import wallcrawl.elopenmike.com.core.model.PrescriptionPurpose
+import wallcrawl.elopenmike.com.core.model.RoutineBuilder
 import wallcrawl.elopenmike.com.core.model.SessionStatus
 import wallcrawl.elopenmike.com.core.model.SetPerformanceInput
 import wallcrawl.elopenmike.com.core.model.SetStopReason
@@ -36,6 +38,7 @@ import wallcrawl.elopenmike.com.core.model.SubstitutionCandidate
 import wallcrawl.elopenmike.com.core.model.SubstitutionCandidatesResult
 import wallcrawl.elopenmike.com.core.model.SubstitutionConflictReason
 import wallcrawl.elopenmike.com.core.model.SubstitutionStaleReason
+import wallcrawl.elopenmike.com.core.model.SupersetGrouping
 import wallcrawl.elopenmike.com.core.model.WorkoutExercise
 import wallcrawl.elopenmike.com.core.model.WorkoutOrigin
 import wallcrawl.elopenmike.com.core.model.WorkoutSession
@@ -83,7 +86,8 @@ class ActiveWorkoutViewModel(
     private val timerPreferencesRepository: WorkoutTimerPreferencesRepository = InMemoryWorkoutTimerPreferencesRepository(),
     private val timerAlertFeedback: TimerAlertFeedback = NoOpTimerAlertFeedback,
     private val restTimerCoordinator: RestTimerCoordinator = RestTimerCoordinator(elapsedRealtimeClock),
-    private val restNotificationBridge: RestTimerNotificationBridge = NoOpRestTimerNotificationBridge
+    private val restNotificationBridge: RestTimerNotificationBridge = NoOpRestTimerNotificationBridge,
+    private val templateRepository: WorkoutTemplateRepository? = null
 ) : ViewModel() {
 
     private val currentExerciseIndexFlow = savedStateHandle.getStateFlow("exerciseIndex", 0)
@@ -99,6 +103,9 @@ class ActiveWorkoutViewModel(
     // the Active state, cleared automatically the next time a set update succeeds.
     private val setUpdateErrorFlow = MutableStateFlow<Int?>(null)
     private val programFinishUnsupportedFlow = MutableStateFlow(false)
+    private val isSavingNoteFlow = MutableStateFlow(false)
+    private val noteWritesInFlight = mutableSetOf<String>()
+    private val saveRoutineFlow = MutableStateFlow<SaveRoutineState>(SaveRoutineState.Idle)
     private val refreshRequests = MutableStateFlow(0L)
 
     // Hold timer state lives here so it survives recomposition and configuration changes.
@@ -272,9 +279,11 @@ class ActiveWorkoutViewModel(
     private val auxiliaryUiFlow = combine(
         quickFeedbackSetIdFlow,
         profileDumbbellRack,
+        isSavingNoteFlow,
+        saveRoutineFlow,
         offerPersonalize
-    ) { quickFeedbackSetId, rack, showPersonalize ->
-        AuxiliaryUiState(quickFeedbackSetId, rack, showPersonalize)
+    ) { quickFeedbackSetId, rack, savingNote, saveRoutine, showPersonalize ->
+        AuxiliaryUiState(quickFeedbackSetId, rack, savingNote, saveRoutine, showPersonalize)
     }
 
     val uiState: StateFlow<ActiveWorkoutUiState> = combine(
@@ -293,9 +302,13 @@ class ActiveWorkoutViewModel(
             ActiveWorkoutUiState.Error(R.string.workout_no_longer_active)
         } else if (session.status == SessionStatus.COMPLETED) {
             sessionHistory.summary?.let {
-                ActiveWorkoutUiState.Completed(it, associationState.association?.supportedSnapshot != null &&
-                    session.exercises.any { exercise -> exercise.sets.any { set -> !set.isCompleted } },
-                    auxiliary.showPersonalize)
+                ActiveWorkoutUiState.Completed(
+                    summary = it,
+                    advancedPartialProgram = associationState.association?.supportedSnapshot != null &&
+                        session.exercises.any { exercise -> exercise.sets.any { set -> !set.isCompleted } },
+                    showPersonalize = auxiliary.showPersonalize,
+                    saveRoutineState = auxiliary.saveRoutineState
+                )
             }
                 ?: ActiveWorkoutUiState.Error(R.string.workout_no_longer_active)
         } else if (error != null) {
@@ -320,6 +333,14 @@ class ActiveWorkoutViewModel(
                 currentEx.prescription.purpose == PrescriptionPurpose.ORDINARY && !currentEx.isLegacyMobility &&
                     currentEx.prescription.exerciseType == ExerciseType.WEIGHT_REPS
             }
+            val previousNote = workoutHistoryAnalyzer.latestExerciseNote(
+                sessions = completedSessions,
+                exerciseId = currentEx.exerciseId,
+                catalogCoachingSummary = catalogEx?.programming?.coachingSummary
+            )
+            val groupIds = session.exercises.map { it.supersetGroupId }
+            val supersetLabels = SupersetGrouping.labelsFor(groupIds)
+            val supersetBlock = SupersetGrouping.blockContaining(groupIds, safeExerciseIndex)
 
             val visibleQuickFeedbackSetId = auxiliary.quickFeedbackSetId?.takeIf { candidateId ->
                 currentEx.sets.any { it.id == candidateId && it.isCompleted && it.type != SetType.WARMUP }
@@ -338,6 +359,11 @@ class ActiveWorkoutViewModel(
                 previousSets = previousPerformance?.sets.orEmpty(),
                 previousSessionTimestamp = previousPerformance?.sessionCompletedAtTimestamp,
                 previousWeightUnit = previousPerformance?.weightUnit ?: session.weightUnit,
+                previousExerciseNote = previousNote?.note,
+                previousExerciseNoteTimestamp = previousNote?.sessionCompletedAtTimestamp,
+                isSavingNote = auxiliary.isSavingNote,
+                supersetLabel = supersetLabels.getOrNull(safeExerciseIndex),
+                supersetMemberIndices = supersetBlock?.indices.orEmpty(),
                 setUpdateError = screenState.setUpdateError,
                 restTimer = screenState.restTimer,
                 holdTimer = screenState.holdTimer,
@@ -474,7 +500,25 @@ class ActiveWorkoutViewModel(
                 }
                 if (startsRest) {
                     val isWarmup = targetSetType == SetType.WARMUP
-                    startRestFor(setId, exerciseDisplayName, isWarmup = isWarmup)
+                    val sessionSnapshot = currentSession()
+                    val completedIndex = sessionSnapshot?.exercises?.indexOfFirst { ex ->
+                        ex.sets.any { it.id == setId }
+                    } ?: -1
+                    val supersetStep = if (!isWarmup && sessionSnapshot != null && completedIndex >= 0) {
+                        SupersetGrouping.nextStepAfterCompletion(
+                            exercises = sessionSnapshot.exercises,
+                            completedExerciseIndex = completedIndex,
+                            justResolvedSetId = setId
+                        )
+                    } else null
+                    if (supersetStep != null) {
+                        if (supersetStep.shouldStartRest) startRestFor(setId, exerciseDisplayName, isWarmup = false)
+                        if (supersetStep.nextExerciseIndex != completedIndex && stoppedExerciseId == null) {
+                            savedStateHandle["exerciseIndex"] = supersetStep.nextExerciseIndex
+                        }
+                    } else {
+                        startRestFor(setId, exerciseDisplayName, isWarmup = isWarmup)
+                    }
                     if (!isWarmup) {
                         quickFeedbackSetIdFlow.value = setId
                     }
@@ -639,6 +683,78 @@ class ActiveWorkoutViewModel(
     /** Dismisses a recoverable set-update error without requiring another edit. */
     fun dismissSetUpdateError() {
         setUpdateErrorFlow.value = null
+    }
+
+    /** Persists an exercise note edit while the workout session is in progress. */
+    fun updateExerciseNotes(workoutExerciseId: String, notes: String) {
+        if (uiState.value !is ActiveWorkoutUiState.Active || confirmationFlow.value.ending) return
+        val key = "exercise:$workoutExerciseId"
+        if (!noteWritesInFlight.add(key)) return
+        isSavingNoteFlow.value = true
+        setUpdateErrorFlow.value = null
+        viewModelScope.launch {
+            try {
+                workoutRepository.updateExerciseNotes(workoutExerciseId, notes)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                setUpdateErrorFlow.value = R.string.workout_notes_save_error
+            } finally {
+                noteWritesInFlight.remove(key)
+                isSavingNoteFlow.value = noteWritesInFlight.isNotEmpty()
+            }
+        }
+    }
+
+    /** Persists a session-level workout note edit while the workout session is in progress. */
+    fun updateSessionNotes(notes: String) {
+        if (uiState.value !is ActiveWorkoutUiState.Active || confirmationFlow.value.ending) return
+        val key = "session:$sessionId"
+        if (!noteWritesInFlight.add(key)) return
+        isSavingNoteFlow.value = true
+        setUpdateErrorFlow.value = null
+        viewModelScope.launch {
+            try {
+                workoutRepository.updateSessionNotes(sessionId, notes)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                setUpdateErrorFlow.value = R.string.workout_notes_save_error
+            } finally {
+                noteWritesInFlight.remove(key)
+                isSavingNoteFlow.value = noteWritesInFlight.isNotEmpty()
+            }
+        }
+    }
+
+    /** Saves the finished workout snapshot as a reusable template without altering history. */
+    fun saveCompletedAsRoutine(fallbackName: String) {
+        val repository = templateRepository ?: return
+        if (saveRoutineFlow.value is SaveRoutineState.Saving || saveRoutineFlow.value is SaveRoutineState.Saved) return
+        val completed = latestSession?.takeIf { it.status == SessionStatus.COMPLETED } ?: return
+        saveRoutineFlow.value = SaveRoutineState.Saving
+        viewModelScope.launch {
+            try {
+                val template = try {
+                    RoutineBuilder.fromWorkoutSession(
+                        session = completed,
+                        fallbackName = fallbackName,
+                        nowTimestamp = nowMillis()
+                    )
+                } catch (_: IllegalArgumentException) {
+                    saveRoutineFlow.value = SaveRoutineState.Failed(R.string.routine_save_error_no_exercises)
+                    return@launch
+                }
+                repository.saveTemplate(template, mustExist = false)
+                saveRoutineFlow.value = SaveRoutineState.Saved(template.id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: IllegalArgumentException) {
+                saveRoutineFlow.value = SaveRoutineState.Failed(R.string.routine_save_error_catalog)
+            } catch (_: Exception) {
+                saveRoutineFlow.value = SaveRoutineState.Failed(R.string.routine_save_error)
+            }
+        }
     }
 
     /** Re-evaluates the rest countdown against the monotonic clock; the UI calls this while resting. */
@@ -1346,7 +1462,8 @@ class ActiveWorkoutViewModel(
             timerPreferencesRepository: WorkoutTimerPreferencesRepository = InMemoryWorkoutTimerPreferencesRepository(),
             timerAlertFeedback: TimerAlertFeedback = NoOpTimerAlertFeedback,
             restTimerCoordinator: RestTimerCoordinator = RestTimerCoordinator(ElapsedRealtimeClock.System),
-            restNotificationBridge: RestTimerNotificationBridge = NoOpRestTimerNotificationBridge
+            restNotificationBridge: RestTimerNotificationBridge = NoOpRestTimerNotificationBridge,
+            templateRepository: WorkoutTemplateRepository? = null
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ActiveWorkoutViewModel(
@@ -1361,7 +1478,8 @@ class ActiveWorkoutViewModel(
                     timerPreferencesRepository = timerPreferencesRepository,
                     timerAlertFeedback = timerAlertFeedback,
                     restTimerCoordinator = restTimerCoordinator,
-                    restNotificationBridge = restNotificationBridge
+                    restNotificationBridge = restNotificationBridge,
+                    templateRepository = templateRepository
                 )
             }
         }
@@ -1432,6 +1550,8 @@ class ActiveWorkoutViewModel(
     private data class AuxiliaryUiState(
         val quickFeedbackSetId: String?,
         val dumbbellRack: DumbbellRack?,
+        val isSavingNote: Boolean,
+        val saveRoutineState: SaveRoutineState,
         val showPersonalize: Boolean
     )
 

@@ -4,6 +4,7 @@ import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import wallcrawl.elopenmike.com.core.backup.CsvExportResult
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchive
 import wallcrawl.elopenmike.com.core.backup.archivedProgramValue
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveException
@@ -12,6 +13,7 @@ import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveCodec
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveFormat
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveMetadata
 import wallcrawl.elopenmike.com.core.backup.LocalDataSnapshot
+import wallcrawl.elopenmike.com.core.backup.WorkoutCsvExporter
 import wallcrawl.elopenmike.com.core.database.dao.LocalDataBackupDao
 import wallcrawl.elopenmike.com.core.database.dao.LocalDataRows
 import wallcrawl.elopenmike.com.core.database.PERSISTED_LIST_SEPARATOR
@@ -93,6 +95,14 @@ interface LocalDataBackupRepository {
      */
     suspend fun exportTo(openOutput: () -> OutputStream): LocalDataExportResult
 
+    /** Exports completed workouts to UTF-8 CSV without mutating local state. */
+    suspend fun exportWorkoutsCsvTo(
+        openOutput: () -> OutputStream,
+        exerciseNameResolver: (String) -> String = { it }
+    ): CsvExportResult {
+        throw UnsupportedOperationException("CSV export is unavailable.")
+    }
+
     /**
      * Validates [input] completely, then restores it in one transaction, or changes nothing.
      *
@@ -147,6 +157,18 @@ class OfflineLocalDataBackupRepository(
         return LocalDataExportResult(
             sessionCount = snapshot.sessions.size,
             templateCount = snapshot.templates.size
+        )
+    }
+
+    override suspend fun exportWorkoutsCsvTo(
+        openOutput: () -> OutputStream,
+        exerciseNameResolver: (String) -> String
+    ): CsvExportResult {
+        val snapshot = readSnapshot()
+        return WorkoutCsvExporter.write(
+            sessions = snapshot.sessions,
+            openOutput = openOutput,
+            exerciseNameResolver = exerciseNameResolver
         )
     }
 
@@ -265,7 +287,8 @@ class OfflineLocalDataBackupRepository(
                 effortMaxRir = prescription.effortTarget?.maxRir,
                 restClass = prescription.restClass,
                 restTargetSource = prescription.restTargetSource,
-                purpose = prescription.purpose.name
+                purpose = prescription.purpose.name,
+                supersetGroupId = exercise.supersetGroupId
             )
         }
 
@@ -310,7 +333,8 @@ class OfflineLocalDataBackupRepository(
             purpose = prescription.purpose.name,
             legacyRole = if (isLegacyMobility) "MOBILITY" else "MAIN",
             targetHoldSeconds = prescription.holdSeconds,
-            substitutionJson = substitution?.let(ExerciseSubstitutionCodec::encode)
+            substitutionJson = substitution?.let(ExerciseSubstitutionCodec::encode),
+            supersetGroupId = supersetGroupId
         )
 
     private fun WorkoutSet.toSetEntity() = WorkoutSetEntity(

@@ -18,9 +18,13 @@ Room persistence, history, and progress pipeline as a planner-generated workout.
 8. Reopen it from **Progress** by tapping its completed-workout card. **View all
    workouts** exposes older entries in fixed pages with older/newer controls.
 
-Saved templates can be reopened, edited, started again, or deleted after
-confirmation. A template must have a name and between 1 and 50 exercises; at 50 the
-add control is disabled and says so beside itself.
+Saved templates can be reopened, edited, duplicated, started again, exported/shared as standalone validated JSON files, or deleted after confirmation. Users can also import standalone routine JSON files into My Workouts without affecting existing local data, or save a new routine in one tap from the generated workout preview, the post-workout summary, or immutable completed history detail. A template must have a name and between 1 and 50 exercises; at 50 the add control is disabled and says so beside itself.
+
+## Supersets and live notes
+
+Adjacent exercises in a template can be linked into an alternating superset (`Pair with next` / `Unlink superset`), earning sequential labels (`A1`, `A2`, `B1`, `B2`). Starting a template copies those superset group identifiers into the active session. During active logging, completing a set on the first exercise of a paired round advances directly to its partner (`A1 → B1`), and completing the partner starts the inter-round rest timer and returns to the start of the next round (`B1 → rest → A2`). A superset quick-switch chip row keeps paired exercises one tap apart at any time.
+
+While a session is `IN_PROGRESS`, users can edit per-exercise notes and the workout-level note directly from collapsible inputs in `ActiveWorkoutScreen`; updates are enforced by `IN_PROGRESS`-guarded SQL queries so completed history remains immutable. When returning to an exercise in a later workout, the most recent user-authored note from completed history appears as a reminder.
 
 ## Templates alongside an optional program
 
@@ -312,8 +316,9 @@ everything else. See [Privacy and backup](privacy.md#export-restore-and-deletion
 
 The current feature does not include:
 
-- exercise supersets or circuits;
 - cloud backup or synchronization.
+
+Standalone single-routine JSON files (`WorkoutTemplateTransferCodec`) and offline UTF-8 CSV workout-log exports (`WorkoutCsvExporter`) are supported via Storage Access Framework and the Android share sheet (`FileProvider`) without any account or network requirement.
 
 Model-based template analysis and suggestions are not planned features.
 The former AI-assistance proposal is retired with

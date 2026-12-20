@@ -169,7 +169,8 @@ data class WorkoutExercise(
     /** Mobility from the earlier routine block is visible in history but excluded from training totals. */
     val isLegacyMobility: Boolean = false,
     /** Planned-versus-performed provenance when this slot was created or replaced by a swap. */
-    val substitution: ExerciseSubstitutionProvenance? = null
+    val substitution: ExerciseSubstitutionProvenance? = null,
+    val supersetGroupId: String? = null
 ) {
     init {
         require(!isLegacyMobility || prescription.purpose == PrescriptionPurpose.SUPPORTIVE)
@@ -179,6 +180,7 @@ data class WorkoutExercise(
         require(substitution == null || substitution.replacedWorkoutExerciseId != id) {
             "A substitution record cannot reference its own workout exercise instance as replaced."
         }
+        SupersetGrouping.requireValidGroupId(supersetGroupId)
     }
 
     /** Compatibility constructor for persisted repetition-only sessions before schema 4. */

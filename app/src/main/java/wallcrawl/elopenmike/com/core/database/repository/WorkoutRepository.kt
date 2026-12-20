@@ -119,6 +119,14 @@ interface WorkoutRepository {
     suspend fun addWarmupSets(workoutExerciseId: String, warmupSets: List<WarmupSetSpec>): Boolean = false
     /** Removes unresolved `SetType.WARMUP` sets from an ordinary active exercise. */
     suspend fun removeUnloggedWarmupSets(workoutExerciseId: String): Boolean = false
+    /** Updates notes on an in-progress session; refuses completed or cancelled history. */
+    suspend fun updateSessionNotes(sessionId: String, notes: String) {
+        throw UnsupportedOperationException("Live session note updates are unavailable.")
+    }
+    /** Updates notes on an exercise belonging to an in-progress session; refuses completed history. */
+    suspend fun updateExerciseNotes(workoutExerciseId: String, notes: String) {
+        throw UnsupportedOperationException("Live exercise note updates are unavailable.")
+    }
     suspend fun completeWorkout(sessionId: String, actualDurationMinutes: Int): WorkoutSummary
 
     /**
@@ -419,7 +427,8 @@ class OfflineWorkoutRepository(
                     restClass = genEx.prescription.restClass,
                     restTargetSource = genEx.prescription.restTargetSource,
                     purpose = genEx.prescription.purpose.name,
-                    targetHoldSeconds = genEx.prescription.holdSeconds
+                    targetHoldSeconds = genEx.prescription.holdSeconds,
+                    supersetGroupId = genEx.supersetGroupId
                 )
             )
 
@@ -587,6 +596,34 @@ class OfflineWorkoutRepository(
         require(workoutExerciseId.isNotBlank()) { "workoutExerciseId must not be blank." }
         return localDataWriteGate.withLock {
             setDao.deleteUnloggedWarmupSetsForExercise(workoutExerciseId)
+        }
+    }
+
+    override suspend fun updateSessionNotes(sessionId: String, notes: String) {
+        require(sessionId.isNotBlank()) { "sessionId must not be blank." }
+        val normalized = notes.trim()
+        require(normalized.length <= LocalDataArchiveLimits.MAX_NOTES_LENGTH) {
+            "Session notes must not exceed ${LocalDataArchiveLimits.MAX_NOTES_LENGTH} characters."
+        }
+        val affectedRows = localDataWriteGate.withLock {
+            sessionDao.updateSessionNotesIfActive(sessionId, normalized)
+        }
+        check(affectedRows == 1) {
+            "Workout session '$sessionId' was not found or is not in progress."
+        }
+    }
+
+    override suspend fun updateExerciseNotes(workoutExerciseId: String, notes: String) {
+        require(workoutExerciseId.isNotBlank()) { "workoutExerciseId must not be blank." }
+        val normalized = notes.trim()
+        require(normalized.length <= LocalDataArchiveLimits.MAX_NOTES_LENGTH) {
+            "Exercise notes must not exceed ${LocalDataArchiveLimits.MAX_NOTES_LENGTH} characters."
+        }
+        val affectedRows = localDataWriteGate.withLock {
+            sessionDao.updateExerciseNotesIfActive(workoutExerciseId, normalized)
+        }
+        check(affectedRows == 1) {
+            "Workout exercise '$workoutExerciseId' was not found or its session is not in progress."
         }
     }
 

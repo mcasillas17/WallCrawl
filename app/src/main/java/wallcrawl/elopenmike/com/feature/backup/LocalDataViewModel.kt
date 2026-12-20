@@ -1,6 +1,8 @@
 package wallcrawl.elopenmike.com.feature.backup
 
 import android.content.ContentResolver
+import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.lifecycle.ViewModel
@@ -25,6 +27,8 @@ import wallcrawl.elopenmike.com.core.backup.ArchiveRejection
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveException
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveFormat
 import wallcrawl.elopenmike.com.core.backup.LocalDataRestoreRefusedException
+import wallcrawl.elopenmike.com.core.backup.ShareExportFiles
+import wallcrawl.elopenmike.com.core.backup.WorkoutCsvExporter
 import wallcrawl.elopenmike.com.core.database.repository.LocalDataBackupRepository
 
 /**
@@ -65,6 +69,12 @@ class LocalDataViewModel(
     fun suggestedFileName(): String {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date(currentTimeMillis()))
         return "wallcrawl-$stamp${LocalDataArchiveFormat.FILE_EXTENSION}"
+    }
+
+    /** Filename offered to the CSV document picker or share sheet. */
+    fun suggestedCsvFileName(): String {
+        val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date(currentTimeMillis()))
+        return "wallcrawl-workouts-$stamp${WorkoutCsvExporter.FILE_EXTENSION}"
     }
 
     fun refreshRestoreEligibility() {
@@ -163,6 +173,105 @@ class LocalDataViewModel(
         error !is LocalDataArchiveException -> LocalDataMessage.exportFailed
         error.rejection == ArchiveRejection.TOO_LARGE -> LocalDataMessage.exportTooLarge
         else -> LocalDataMessage.exportRefused
+    }
+
+    fun exportWorkoutsCsvTo(
+        destination: Uri,
+        exerciseNameResolver: (String) -> String = { it }
+    ) {
+        if (state.value.isBusy) return
+        state.update { it.copy(operation = LocalDataOperation.EXPORTING_CSV, message = null) }
+
+        viewModelScope.launch {
+            var truncatedDocument = false
+            try {
+                val result = withContext(ioDispatcher) {
+                    repository.exportWorkoutsCsvTo(
+                        openOutput = {
+                            val output = contentResolver.openOutputStream(destination, "wt")
+                                ?: throw IOException("The chosen document could not be opened for writing.")
+                            truncatedDocument = true
+                            output.buffered()
+                        },
+                        exerciseNameResolver = exerciseNameResolver
+                    )
+                }
+                state.update {
+                    it.copy(
+                        operation = LocalDataOperation.IDLE,
+                        message = LocalDataMessage.CsvExportSucceeded(
+                            sessionCount = result.sessionCount,
+                            rowCount = result.rowCount
+                        )
+                    )
+                }
+            } catch (error: CancellationException) {
+                if (truncatedDocument) {
+                    withContext(NonCancellable + ioDispatcher) {
+                        discardIncompleteDocument(destination)
+                    }
+                }
+                state.update { it.copy(operation = LocalDataOperation.IDLE) }
+                throw error
+            } catch (_: Exception) {
+                if (truncatedDocument) {
+                    withContext(ioDispatcher) { discardIncompleteDocument(destination) }
+                }
+                state.update {
+                    it.copy(
+                        operation = LocalDataOperation.IDLE,
+                        message = LocalDataMessage.csvExportFailed
+                    )
+                }
+            }
+        }
+    }
+
+    fun prepareShareWorkoutsCsv(
+        context: Context,
+        chooserTitle: String,
+        exerciseNameResolver: (String) -> String = { it },
+        onShareReady: (Intent) -> Unit
+    ) {
+        if (state.value.isBusy) return
+        state.update { it.copy(operation = LocalDataOperation.EXPORTING_CSV, message = null) }
+
+        viewModelScope.launch {
+            try {
+                var resultCount: Pair<Int, Int>? = null
+                val intent = withContext(ioDispatcher) {
+                    ShareExportFiles.prepareShareIntent(
+                        context = context.applicationContext,
+                        fileName = suggestedCsvFileName(),
+                        mimeType = WorkoutCsvExporter.MIME_TYPE,
+                        chooserTitle = chooserTitle,
+                        subject = suggestedCsvFileName()
+                    ) { openOutput ->
+                        val res = repository.exportWorkoutsCsvTo(openOutput, exerciseNameResolver)
+                        resultCount = res.sessionCount to res.rowCount
+                    }
+                }
+                state.update {
+                    it.copy(
+                        operation = LocalDataOperation.IDLE,
+                        message = resultCount?.let { (sessions, rows) ->
+                            LocalDataMessage.CsvExportSucceeded(sessions, rows)
+                        }
+                    )
+                }
+                onShareReady(intent)
+            } catch (error: CancellationException) {
+                state.update { it.copy(operation = LocalDataOperation.IDLE) }
+                throw error
+            } catch (_: Exception) {
+                state.update {
+                    it.copy(
+                        operation = LocalDataOperation.IDLE,
+                        message = LocalDataMessage.csvExportFailed
+                    )
+                }
+            }
+        }
     }
 
     fun restoreFrom(source: Uri) {

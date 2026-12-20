@@ -24,6 +24,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -355,6 +356,15 @@ class WorkoutHistoryNavigationTest {
         val second = CompletableDeferred<Unit>()
         startGate = second
         compose.mainClock.autoAdvance = false
+        // Flush the recomposition that unlocks the Start button after onStartHandled(), while
+        // the list is still composed in its exit transition.
+        repeat(5) {
+            if (compose.onAllNodes(hasText(context.getString(R.string.template_action_start)) and isEnabled())
+                    .fetchSemanticsNodes().isEmpty()
+            ) {
+                compose.mainClock.advanceTimeByFrame()
+            }
+        }
         start.assertIsEnabled()
         start.performClick()
         compose.mainClock.autoAdvance = true

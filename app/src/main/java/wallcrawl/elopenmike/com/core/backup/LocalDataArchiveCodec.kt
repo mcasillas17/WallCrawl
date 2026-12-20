@@ -76,6 +76,7 @@ import wallcrawl.elopenmike.com.core.model.SetOutcomeRules
 import wallcrawl.elopenmike.com.core.model.SetPerformanceInput
 import wallcrawl.elopenmike.com.core.model.SetStopReason
 import wallcrawl.elopenmike.com.core.model.SetType
+import wallcrawl.elopenmike.com.core.model.SupersetGrouping
 import wallcrawl.elopenmike.com.core.model.ThemePreference
 import wallcrawl.elopenmike.com.core.model.ProfileGender
 import wallcrawl.elopenmike.com.core.model.IllustrationPreference
@@ -161,6 +162,10 @@ object LocalDataArchiveCodec {
             snapshot.profile?.activeEquipmentProfileId == null)) {
             "Equipment profiles require archive version 13."
         }
+        require(format.supportsSupersets || (
+            snapshot.templates.all { template -> template.exercises.all { it.supersetGroupId == null } } &&
+                snapshot.sessions.all { session -> session.exercises.all { it.supersetGroupId == null } }
+            )) { "Superset grouping requires archive version 14." }
         require(format.supportsWorkoutPhases || snapshot.sessions.none { session ->
             session.exercises.any { it.prescription.purpose.isWorkoutPhase }
         }) { "Workout phases require archive version 10." }
@@ -386,6 +391,7 @@ object LocalDataArchiveCodec {
         val supportsPersonalization get() = version >= 11
         val supportsExerciseSubstitutions get() = version >= 12
         val supportsEquipmentProfiles get() = version >= 13
+        val supportsSupersets get() = version >= 14
         val supportsContext get() =
             version >= 8 || (version == 7 && version7Layout != ArchiveV7Layout.REPORTED_CONDITIONS)
         val supportsReportsAndHolds get() =
@@ -792,6 +798,9 @@ object LocalDataArchiveCodec {
             beginObject()
             name("exerciseId").value(exercise.exerciseId)
             name("notes").value(exercise.notes)
+            if (format.supportsSupersets) {
+                exercise.supersetGroupId?.let { name("supersetGroupId").value(it) }
+            }
             name("prescription")
             writePrescription(exercise.prescription, format)
             endObject()
@@ -837,6 +846,9 @@ object LocalDataArchiveCodec {
                 name("substitution")
                 writeExerciseSubstitution(substitution, format)
             }
+        }
+        if (format.supportsSupersets) {
+            exercise.supersetGroupId?.let { name("supersetGroupId").value(it) }
         }
         name("prescription")
         writePrescription(exercise.prescription, format)
@@ -1638,11 +1650,18 @@ object LocalDataArchiveCodec {
         var exerciseId: String? = null
         var notes: String? = null
         var prescription: ExercisePrescription? = null
+        var supersetGroupId: String? = null
 
         readObject(label) { field ->
             when (field) {
                 "exerciseId" -> exerciseId = nextBoundedString("$label.exerciseId", MAX_ID_LENGTH)
                 "notes" -> notes = nextBoundedString("$label.notes", MAX_NOTES_LENGTH)
+                "supersetGroupId" -> {
+                    if (!format.supportsSupersets) {
+                        malformed("Superset grouping requires archive version 14.")
+                    }
+                    supersetGroupId = nextBoundedString("$label.supersetGroupId", SupersetGrouping.MAX_GROUP_ID_LENGTH)
+                }
                 "prescription" -> prescription = readPrescription("$label.prescription", format)
                 else -> malformed("An archived template exercise has an unsupported field.")
             }
@@ -1652,7 +1671,8 @@ object LocalDataArchiveCodec {
             exerciseId = exerciseId ?: malformed("An archived template exercise is missing 'exerciseId'."),
             prescription = prescription
                 ?: malformed("An archived template exercise is missing 'prescription'."),
-            notes = notes ?: malformed("An archived template exercise is missing 'notes'.")
+            notes = notes ?: malformed("An archived template exercise is missing 'notes'."),
+            supersetGroupId = supersetGroupId
         )
     }
 
@@ -1747,6 +1767,7 @@ object LocalDataArchiveCodec {
         var sets: List<WorkoutSet>? = null
         var legacyMobility = false
         var substitution: ExerciseSubstitutionProvenance? = null
+        var supersetGroupId: String? = null
 
         readObject("session exercise") { field ->
             when (field) {
@@ -1761,6 +1782,12 @@ object LocalDataArchiveCodec {
                     orderIndex = nextBoundedInt("session exercise.orderIndex", 0, MAX_ORDER_INDEX)
 
                 "notes" -> notes = nextBoundedString("session exercise.notes", MAX_NOTES_LENGTH)
+                "supersetGroupId" -> {
+                    if (!format.supportsSupersets) {
+                        malformed("Superset grouping requires archive version 14.")
+                    }
+                    supersetGroupId = nextBoundedString("session exercise.supersetGroupId", SupersetGrouping.MAX_GROUP_ID_LENGTH)
+                }
                 "role" -> {
                     if (format.version != 7) malformed("An exercise role belongs only to the reported-conditions version 7 format.")
                     format.observe(ArchiveV7Layout.REPORTED_CONDITIONS)
@@ -1802,7 +1829,8 @@ object LocalDataArchiveCodec {
             isLegacyMobility = legacyMobility,
             notes = notes ?: malformed("An archived session exercise is missing 'notes'."),
             sets = sets ?: malformed("An archived session exercise is missing 'sets'."),
-            substitution = substitution
+            substitution = substitution,
+            supersetGroupId = supersetGroupId
         )
     }
 

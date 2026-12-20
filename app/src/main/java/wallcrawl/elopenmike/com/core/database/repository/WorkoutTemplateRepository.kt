@@ -110,7 +110,8 @@ class OfflineWorkoutTemplateRepository(
                     effortMaxRir = prescription.effortTarget?.maxRir,
                     restClass = prescription.restClass,
                     restTargetSource = prescription.restTargetSource,
-                    purpose = prescription.purpose.name
+                    purpose = prescription.purpose.name,
+                    supersetGroupId = exercise.supersetGroupId
                 )
             }
         )

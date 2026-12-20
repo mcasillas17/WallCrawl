@@ -35,6 +35,7 @@ import wallcrawl.elopenmike.com.core.exercise.localization.ExerciseLocalizationS
 import wallcrawl.elopenmike.com.core.model.Exercise
 import wallcrawl.elopenmike.com.core.model.ExercisePrescription
 import wallcrawl.elopenmike.com.core.model.PlannedExercise
+import wallcrawl.elopenmike.com.core.model.SupersetGrouping
 import wallcrawl.elopenmike.com.core.model.UserProfile
 import wallcrawl.elopenmike.com.core.model.WeightUnit
 import wallcrawl.elopenmike.com.core.model.WorkoutGenerationContext
@@ -424,7 +425,7 @@ class TemplateEditorViewModel(
                     settle { it.copy(errorMessage = R.string.editor_support_precision) }
                     return@launch
                 }
-                edit { it.copy(selectedExercises = retained + rows, errorMessage = null) }
+                edit { it.copy(selectedExercises = normalizeSupersets(retained + rows), errorMessage = null) }
             } finally {
                 settle { it.copy(isCheckingSupport = false) }
             }
@@ -468,7 +469,7 @@ class TemplateEditorViewModel(
     }
 
     fun removeExercise(rowId: String) = edit { state ->
-        val remaining = state.selectedExercises.filterNot { it.rowId == rowId }
+        val remaining = normalizeSupersets(state.selectedExercises.filterNot { it.rowId == rowId })
         state.copy(
             selectedExercises = remaining,
             editorDraft = state.editorDraft?.takeIf { it.rowId != rowId },
@@ -484,12 +485,54 @@ class TemplateEditorViewModel(
         if (index < 0 || destination !in state.selectedExercises.indices) {
             return@edit state
         }
+        val moved = state.selectedExercises.toMutableList().apply {
+            add(destination, removeAt(index))
+        }
         state.copy(
-            selectedExercises = state.selectedExercises.toMutableList().apply {
-                add(destination, removeAt(index))
-            },
+            selectedExercises = normalizeSupersets(moved),
             errorMessage = null
         )
+    }
+
+    /** Links [rowId] with the immediately following exercise into a contiguous superset group. */
+    fun pairWithNext(rowId: String) = edit { state ->
+        val index = state.selectedExercises.indexOfFirst { it.rowId == rowId }
+        if (index < 0 || index >= state.selectedExercises.lastIndex) return@edit state
+        val current = state.selectedExercises[index]
+        val next = state.selectedExercises[index + 1]
+        if (current.supersetGroupId != null && current.supersetGroupId == next.supersetGroupId) {
+            return@edit state
+        }
+        val groupId = current.supersetGroupId
+            ?: next.supersetGroupId
+            ?: "ss-${UUID.randomUUID().toString().take(8)}"
+        val updated = state.selectedExercises.mapIndexed { i, row ->
+            if (i == index || i == index + 1) row.copy(supersetGroupId = groupId) else row
+        }
+        state.copy(
+            selectedExercises = normalizeSupersets(updated),
+            errorMessage = null
+        )
+    }
+
+    /** Removes [rowId] from its superset group and clears any orphaned singleton partner. */
+    fun unlinkSuperset(rowId: String) = edit { state ->
+        val index = state.selectedExercises.indexOfFirst { it.rowId == rowId }
+        if (index < 0 || state.selectedExercises[index].supersetGroupId == null) return@edit state
+        val updated = state.selectedExercises.map { row ->
+            if (row.rowId == rowId) row.copy(supersetGroupId = null) else row
+        }
+        state.copy(
+            selectedExercises = normalizeSupersets(updated),
+            errorMessage = null
+        )
+    }
+
+    private fun normalizeSupersets(rows: List<TemplateExerciseDraft>): List<TemplateExerciseDraft> {
+        val cleaned = SupersetGrouping.cleanupSingletonGroupIds(rows.map { it.supersetGroupId })
+        return rows.mapIndexed { index, row ->
+            if (row.supersetGroupId == cleaned[index]) row else row.copy(supersetGroupId = cleaned[index])
+        }
     }
 
     fun changeSetCount(rowId: String, delta: Int) = edit { state ->

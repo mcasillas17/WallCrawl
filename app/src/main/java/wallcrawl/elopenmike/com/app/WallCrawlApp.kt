@@ -248,10 +248,15 @@ private fun WallCrawlAppContent(
 
     val rootScreen = Screen.bottomNavItems.find { it.route == currentRoute }
     val libraryOwner = navBackStackEntry?.takeIf { currentRoute == AppRoutes.EXERCISES }
+    val appVersionName = remember(appContext) {
+        runCatching {
+            appContext.packageManager.getPackageInfo(appContext.packageName, 0).versionName
+        }.getOrNull() ?: "unknown"
+    }
     val libraryTemplates = libraryOwner?.let { entry ->
         viewModel<WorkoutTemplatesViewModel>(
             viewModelStoreOwner = entry,
-            factory = templatesFactory(container)
+            factory = templatesFactory(container, contentResolver, appVersionName)
         )
     }
     val libraryLocked = libraryTemplates?.navigationLocked?.collectAsState()?.value == true
@@ -369,7 +374,8 @@ private fun WallCrawlAppContent(
                         deloadRepository = container.deloadRepository,
                         programRepository = container.programRepository,
                         prefs = todayPrefs,
-                        personalizePrefs = personalizePrefs
+                        personalizePrefs = personalizePrefs,
+                        templateRepository = container.workoutTemplateRepository
                     )
                 )
                 val programViewModel: ProgramViewModel = viewModel(factory = ProgramViewModel.provideFactory(
@@ -385,7 +391,8 @@ private fun WallCrawlAppContent(
                     onOpenTemplates = { navController.navigate(AppRoutes.WORKOUT_TEMPLATES) },
                     programState = programState,
                     onManageProgram = { navController.navigate(AppRoutes.PROGRAM) },
-                    onRetryProgram = programViewModel::retry
+                    onRetryProgram = programViewModel::retry,
+                    onEditTemplate = { navController.navigate(AppRoutes.editTemplate(it)) }
                 )
             }
 
@@ -457,12 +464,13 @@ private fun WallCrawlAppContent(
                 val historyViewModel: WorkoutHistoryDetailViewModel = viewModel(
                     key = sessionId,
                     factory = WorkoutHistoryDetailViewModel.provideFactory(
-                        sessionId, container.workoutHistoryRepository
+                        sessionId, container.workoutHistoryRepository, container.workoutTemplateRepository
                     )
                 )
                 WorkoutHistoryDetailScreen(
                     viewModel = historyViewModel,
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    onEditTemplate = { navController.navigate(AppRoutes.editTemplate(it)) }
                 )
             }
 
@@ -473,7 +481,9 @@ private fun WallCrawlAppContent(
                         profile = container.userProfileRepository.getUserProfile()
                     )
                 )
-                val templates: WorkoutTemplatesViewModel = viewModel(factory = templatesFactory(container))
+                val templates: WorkoutTemplatesViewModel = viewModel(
+                    factory = templatesFactory(container, contentResolver, appVersionName)
+                )
                 BackHandler {
                     if (!templates.navigationLocked.value) navController.popBackStack()
                 }
@@ -541,7 +551,8 @@ private fun WallCrawlAppContent(
                         timerPreferencesRepository = container.workoutTimerPreferencesRepository,
                         timerAlertFeedback = container.timerAlertFeedback,
                         restTimerCoordinator = container.restTimerCoordinator,
-                        restNotificationBridge = container.restTimerNotificationBridge
+                        restNotificationBridge = container.restTimerNotificationBridge,
+                        templateRepository = container.workoutTemplateRepository
                     )
                 )
                 ActiveWorkoutScreen(
@@ -554,6 +565,7 @@ private fun WallCrawlAppContent(
                         }
                     },
                     onOpenHistory = { navController.navigate(AppRoutes.historyDetail(it)) },
+                    onEditTemplate = { navController.navigate(AppRoutes.editTemplate(it)) },
                     onPersonalize = ::openPersonalize,
                     onWorkoutFinished = {
                         navController.popBackStack()
@@ -564,7 +576,7 @@ private fun WallCrawlAppContent(
 
             composable(AppRoutes.WORKOUT_TEMPLATES) {
                 val templatesViewModel: WorkoutTemplatesViewModel = viewModel(
-                    factory = templatesFactory(container)
+                    factory = templatesFactory(container, contentResolver, appVersionName)
                 )
                 WorkoutTemplatesScreen(
                     viewModel = templatesViewModel,
@@ -624,11 +636,18 @@ private fun WallCrawlAppContent(
     }
 }
 
-private fun templatesFactory(container: AppContainer) = WorkoutTemplatesViewModel.provideFactory(
+private fun templatesFactory(
+    container: AppContainer,
+    contentResolver: android.content.ContentResolver,
+    appVersionName: String
+) = WorkoutTemplatesViewModel.provideFactory(
     templateRepository = container.workoutTemplateRepository,
     workoutRepository = container.workoutRepository,
     userProfileRepository = container.userProfileRepository,
-    exerciseCatalog = container.exerciseCatalog
+    exerciseCatalog = container.exerciseCatalog,
+    contentResolver = contentResolver,
+    appVersionName = appVersionName,
+    catalogCommit = { container.workoutGuideCatalogSource.currentSnapshot()?.catalogVersion }
 )
 
 internal const val WALL_CRAWL_BOTTOM_BAR_TEST_TAG = "wall_crawl_bottom_bar"

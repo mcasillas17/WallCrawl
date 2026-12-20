@@ -53,6 +53,7 @@ import wallcrawl.elopenmike.com.feature.program.ProgramPlanningChoice
 import wallcrawl.elopenmike.com.feature.program.ProgramUiState
 import wallcrawl.elopenmike.com.feature.program.positionText
 import wallcrawl.elopenmike.com.feature.program.programFailureRes
+import wallcrawl.elopenmike.com.feature.workout.SaveRoutineState
 
 @Composable
 fun TodayScreen(
@@ -66,10 +67,12 @@ fun TodayScreen(
     onRetryProgram: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenProfile: () -> Unit = {},
-    onPersonalize: () -> Unit = {}
+    onPersonalize: () -> Unit = {},
+    onEditTemplate: ((String) -> Unit)? = null
 ) {
     val pending by viewModel.pendingConditions.collectAsState()
     val selected by viewModel.planningIntent.collectAsState()
+    val saveRoutineState by viewModel.saveRoutineState.collectAsState()
     val owner = LocalLifecycleOwner.current
     val state by produceState<TodayUiState>(TodayUiState.Loading, viewModel, owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -103,6 +106,9 @@ fun TodayScreen(
         onApplyOverrides = viewModel::applySessionOverrides,
         onResetOverrides = viewModel::resetSessionOverrides,
         onSelectEquipmentProfile = viewModel::selectEquipmentProfile,
+        saveRoutineState = saveRoutineState,
+        onSaveAsRoutine = { viewModel.saveSuggestedAsRoutine(name, workout) },
+        onOpenSavedRoutine = onEditTemplate,
         conditionContent = {
             if (pending.pendingFailed) StatusText(stringResource(R.string.condition_pending_read_error))
             if (!pending.pending.isNullOrEmpty()) {
@@ -136,7 +142,10 @@ internal fun TodayContent(
     onDismissPersonalize: () -> Unit = {},
     onApplyOverrides: (TodaySessionOverrides) -> Unit = {},
     onResetOverrides: () -> Unit = {},
-    onSelectEquipmentProfile: (String) -> Unit = {}
+    onSelectEquipmentProfile: (String) -> Unit = {},
+    saveRoutineState: SaveRoutineState = SaveRoutineState.Idle,
+    onSaveAsRoutine: (() -> Unit)? = null,
+    onOpenSavedRoutine: ((String) -> Unit)? = null
 ) {
     var dialog by rememberSaveable { mutableStateOf<TrainDialog?>(null) }
     val locale = LocalConfiguration.current.locales[0]
@@ -245,8 +254,14 @@ internal fun TodayContent(
                     if (ready.showStarterSafetyLine) Text(stringResource(R.string.personalize_starter_safety),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 8.dp))
-                    WorkoutHero(ready, visualProvider, selected, busy, onStartWorkout, chooseSource,
-                        onDialog = { dialog = it }, onResetOverrides = onResetOverrides)
+                    WorkoutHero(
+                        ready, visualProvider, selected, busy, onStartWorkout, chooseSource,
+                        onDialog = { dialog = it },
+                        onResetOverrides = onResetOverrides,
+                        saveRoutineState = saveRoutineState,
+                        onSaveAsRoutine = onSaveAsRoutine,
+                        onOpenSavedRoutine = onOpenSavedRoutine
+                    )
                 }
                 error != null -> item(key = "error") {
                     WallCrawlCard(Modifier.fillMaxWidth()) {
@@ -313,10 +328,18 @@ internal fun TodayContent(
             TrainLink(manageLabel, programSummary, onClick = { close(); onManageProgram() })
         }
         TrainDialog.PREVIEW -> ready?.let {
-            WorkoutPreviewSheet(it, visualProvider,
-                stringResource(if (selected == WorkoutPlanningIntent.PROGRAM) R.string.program_start_session
+            WorkoutPreviewSheet(
+                state = it,
+                visualProvider = visualProvider,
+                startLabel = stringResource(if (selected == WorkoutPlanningIntent.PROGRAM) R.string.program_start_session
                     else R.string.today_action_start),
-                startEnabled = !busy, onStart = { close(); onStartWorkout() }, onDismiss = close)
+                startEnabled = !busy,
+                onStart = { close(); onStartWorkout() },
+                onDismiss = close,
+                saveRoutineState = saveRoutineState,
+                onSaveAsRoutine = onSaveAsRoutine,
+                onOpenSavedRoutine = onOpenSavedRoutine?.let { open -> { id -> close(); open(id) } }
+            )
         }
         TrainDialog.REASONS -> ready?.let {
             TrainDetail(R.string.guided_train_why, close) {
@@ -364,7 +387,11 @@ internal fun TodayContent(
 @Composable
 private fun WorkoutHero(
     state: TodayUiState.Success, visualProvider: ExerciseVisualProvider?, selected: WorkoutPlanningIntent, busy: Boolean, onStart: () -> Unit,
-    onChange: () -> Unit, onDialog: (TrainDialog) -> Unit, onResetOverrides: () -> Unit = {}
+    onChange: () -> Unit, onDialog: (TrainDialog) -> Unit,
+    onResetOverrides: () -> Unit = {},
+    saveRoutineState: SaveRoutineState = SaveRoutineState.Idle,
+    onSaveAsRoutine: (() -> Unit)? = null,
+    onOpenSavedRoutine: ((String) -> Unit)? = null
 ) {
     val workout = state.suggestedWorkout
     val locale = LocalConfiguration.current.locales[0]
@@ -436,6 +463,29 @@ private fun WorkoutHero(
             WallCrawlPrimaryButton(startLabel, onStart, enabled = !busy, showForwardArrow = true)
             if (state.conditionContext == null) TextButton(onClick = { onDialog(TrainDialog.PREVIEW) }, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(R.string.today_view_exercises))
+            } else if (onSaveAsRoutine != null) {
+                when (saveRoutineState) {
+                    is SaveRoutineState.Saved -> {
+                        StatusText(stringResource(R.string.routine_saved))
+                        if (onOpenSavedRoutine != null) {
+                            TextButton(onClick = { onOpenSavedRoutine(saveRoutineState.templateId) }, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.routine_open_saved))
+                            }
+                        }
+                    }
+                    else -> {
+                        TextButton(
+                            onClick = onSaveAsRoutine,
+                            enabled = !busy && saveRoutineState !is SaveRoutineState.Saving,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(stringResource(if (saveRoutineState is SaveRoutineState.Saving) R.string.routine_saving else R.string.routine_save_action))
+                        }
+                        if (saveRoutineState is SaveRoutineState.Failed) {
+                            StatusText(stringResource(saveRoutineState.messageRes))
+                        }
+                    }
+                }
             }
             if (workout.unavailableFocusMuscles.isNotEmpty() || workout.rankingReasons.isNotEmpty()) {
                 TextButton(onClick = { onDialog(TrainDialog.REASONS) }) { Text(stringResource(R.string.guided_train_why)) }
