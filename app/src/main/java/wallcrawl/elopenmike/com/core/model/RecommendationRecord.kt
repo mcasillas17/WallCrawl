@@ -117,6 +117,7 @@ data class RecommendationRecord(
         WorkoutRankingReasonCode.decode(reasonCodes)
         val progression = ProgressionReasonCode.decode(reasonCodes)
         val deload = DeloadReasonCode.decode(reasonCodes)
+        SessionOverrideReasonCode.decode(reasonCodes)
         require(deload?.acceptedOfferId == null || progression.none { it.reason == ProgressionReason.ADVANCED }) {
             "An accepted deload cannot also advance a prescription."
         }
@@ -150,9 +151,11 @@ data class RecommendationRecord(
         // source-target inversions. Each structured ranking reason uses four tokens, and a
         // persisted repaired recommendation adds one deduplicated repair reason.
         // Scheduling adds six six-token witnesses plus policy/replay tokens.
-        // Progression adds six seven-token groups; a deload adds revision, offer and source.
+        // Progression adds six seven-token groups; a deload adds revision, offer and source;
+        // ephemeral Today session overrides add up to three tokens.
         const val MAX_REASON_CODES: Int = 6 * 6 * 4 + 6 * 6 + 1 + 2 +
-            ProgressionReasonCode.MAX_EXERCISES * ProgressionReasonCode.MAX_TOKENS_PER_EXERCISE + DeloadReasonCode.MAX_TOKENS
+            ProgressionReasonCode.MAX_EXERCISES * ProgressionReasonCode.MAX_TOKENS_PER_EXERCISE +
+            DeloadReasonCode.MAX_TOKENS + SessionOverrideReasonCode.MAX_TOKENS
         const val MAX_DOSE_ENTRIES: Int = 64
     }
 }

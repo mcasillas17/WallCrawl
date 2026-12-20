@@ -39,7 +39,7 @@ import wallcrawl.elopenmike.com.core.database.entity.WorkoutTemplateExerciseEnti
  * Exposed as a constant so provenance recorded in an export names the same number the
  * database is actually built with, rather than a copy that can drift after a migration.
  */
-const val WALLCRAWL_SCHEMA_VERSION = 21
+const val WALLCRAWL_SCHEMA_VERSION = 22
 
 @Database(
     entities = [
@@ -507,6 +507,13 @@ abstract class WallCrawlDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_21_22 = object : Migration(21, 22) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profiles ADD COLUMN equipmentProfilesJson TEXT NOT NULL DEFAULT '[]'")
+                db.execSQL("ALTER TABLE user_profiles ADD COLUMN activeEquipmentProfileId TEXT")
+            }
+        }
+
         val MIGRATION_17_18 = object : Migration(17, 18) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 // The released v17 and the condition-evidence preview used the same version number.
@@ -572,7 +579,8 @@ abstract class WallCrawlDatabase : RoomDatabase() {
                 MIGRATION_17_18,
                 MIGRATION_18_19,
                 MIGRATION_19_20,
-                MIGRATION_20_21
+                MIGRATION_20_21,
+                MIGRATION_21_22
             )
     }
 }

@@ -7,6 +7,7 @@ import wallcrawl.elopenmike.com.core.model.BreakGuidance
 import wallcrawl.elopenmike.com.core.model.BreakRange
 import wallcrawl.elopenmike.com.core.model.CapabilityLevel
 import wallcrawl.elopenmike.com.core.model.Difficulty
+import wallcrawl.elopenmike.com.core.model.EquipmentProfilePreset
 import wallcrawl.elopenmike.com.core.model.ExperienceLevel
 import wallcrawl.elopenmike.com.core.model.FitnessGoal
 import wallcrawl.elopenmike.com.core.model.MechanicsType
@@ -298,4 +299,12 @@ val CapabilityLevel.labelRes: Int
         CapabilityLevel.COMFORTABLE -> R.string.capability_level_comfortable
         CapabilityLevel.LIMITED -> R.string.capability_level_limited
         CapabilityLevel.AVOID -> R.string.capability_level_avoid
+    }
+
+@get:StringRes
+val EquipmentProfilePreset.labelRes: Int
+    get() = when (this) {
+        EquipmentProfilePreset.HOME_GYM -> R.string.equipment_profile_preset_home
+        EquipmentProfilePreset.COMMERCIAL_GYM -> R.string.equipment_profile_preset_commercial
+        EquipmentProfilePreset.TRAVEL_BODYWEIGHT -> R.string.equipment_profile_preset_travel
     }

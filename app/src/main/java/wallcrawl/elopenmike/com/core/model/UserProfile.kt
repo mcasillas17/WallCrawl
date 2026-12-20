@@ -47,9 +47,13 @@ data class UserProfile(
     val unresolvedTrainingConstraintsRaw: String? = null,
     /** Self-reported conditions use stable IDs and carry no reviewed answers. Keep unrecognized IDs. */
     val reportedConditions: Set<String> = emptySet(),
-    val dumbbellRack: DumbbellRack? = null
+    val dumbbellRack: DumbbellRack? = null,
+    val equipmentProfiles: List<EquipmentProfile> = emptyList(),
+    val activeEquipmentProfileId: String? = null
 ) {
     internal val demandRestrictions = ExerciseDemandRestrictions.forProfile(this)
+    val activeEquipmentProfile: EquipmentProfile?
+        get() = activeEquipmentProfileId?.let { activeId -> equipmentProfiles.firstOrNull { it.id == activeId } }
     val planningExclusions: List<String> get() = when {
         WallStretchIdentity.previous in excludedExerciseIds && WallStretchIdentity.catalog !in excludedExerciseIds ->
             excludedExerciseIds + WallStretchIdentity.catalog

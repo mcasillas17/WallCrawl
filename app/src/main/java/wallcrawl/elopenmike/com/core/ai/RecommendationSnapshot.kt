@@ -12,6 +12,8 @@ import wallcrawl.elopenmike.com.core.model.ProgressionReasonCode
 import wallcrawl.elopenmike.com.core.model.DeloadSource
 import wallcrawl.elopenmike.com.core.model.DeloadReasonCode
 import wallcrawl.elopenmike.com.core.model.DeloadRecommendationProvenance
+import wallcrawl.elopenmike.com.core.model.SessionOverrideReasonCode
+import wallcrawl.elopenmike.com.core.model.TodaySessionOverrides
 
 /** The versioned whole-program validation contract a recommendation was checked under. */
 enum class ProgramValidatorVersion {
@@ -92,7 +94,8 @@ data class RecommendationSnapshot(
     val progression: List<ProgressionProvenance> = emptyList(),
     val expectedProgramHeader: wallcrawl.elopenmike.com.core.model.ProgramHeader? = null,
     val programSession: wallcrawl.elopenmike.com.core.model.ProgramSessionSnapshot? = null,
-    val conditionContext: wallcrawl.elopenmike.com.core.model.SessionConditionContext? = null
+    val conditionContext: wallcrawl.elopenmike.com.core.model.SessionConditionContext? = null,
+    val sessionOverrides: TodaySessionOverrides = TodaySessionOverrides.NONE
 ) {
     init {
         require(generationIndex == null || generationIndex >= 0)
@@ -142,7 +145,8 @@ fun RecommendationSnapshot.asRecord(
         ProgressionReasonCode.encode(progression) +
         DeloadReasonCode.encode(deloadDecisionRevision?.let {
             DeloadRecommendationProvenance(it, acceptedDeloadOfferId, acceptedDeloadSource)
-        }),
+        }) +
+        SessionOverrideReasonCode.encode(sessionOverrides),
     doseAccounting = doseAccounting,
     recordedAtEpochMillis = recordedAtEpochMillis,
     conditionContextDigest = conditionContext?.canonicalDigest,

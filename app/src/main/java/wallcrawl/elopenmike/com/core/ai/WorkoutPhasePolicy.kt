@@ -84,7 +84,10 @@ internal object WorkoutPhasePolicy {
     }
 
     fun select(context: WorkoutGenerationContext, work: List<Exercise>, seconds: Long): List<PlannedExercise> {
-        if (context.conditionPlanning !is ConditionPlanningResult.NotApplicable || seconds <= 0) return emptyList()
+        if (!context.sessionOverrides.effectiveIncludePhases ||
+            context.conditionPlanning !is ConditionPlanningResult.NotApplicable ||
+            seconds <= 0
+        ) return emptyList()
         val usedIds = work.mapTo(hashSetOf(), Exercise::id)
         val primary = work.flatMap { it.primaryMuscles }.toSet()
         val secondary = work.flatMap { it.secondaryMuscles }.toSet() - primary

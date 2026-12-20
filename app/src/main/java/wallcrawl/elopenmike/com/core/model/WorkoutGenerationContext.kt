@@ -83,8 +83,13 @@ data class WorkoutGenerationContext(
     /** Completed working weights in preferred units for weighted exercises outside the recent sample. */
     val rememberedWorkingWeights: Map<String, Double> = emptyMap(),
     /** Bundled movements available for warm-up and cooldown selection. */
-    val phaseExercises: List<Exercise> = emptyList()
-)
+    val phaseExercises: List<Exercise> = emptyList(),
+    /** Ephemeral one-session adjustments from the Train screen; never mutates [userProfile]. */
+    val sessionOverrides: TodaySessionOverrides = TodaySessionOverrides.NONE
+) {
+    val effectiveWorkoutDurationMinutes: Int
+        get() = sessionOverrides.durationMinutes ?: preferredWorkoutDurationMinutes
+}
 
 enum class WorkoutPlanningIntent { ORDINARY, PROGRAM }
 

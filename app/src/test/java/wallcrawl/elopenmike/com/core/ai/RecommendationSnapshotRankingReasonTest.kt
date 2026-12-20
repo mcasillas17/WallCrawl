@@ -69,7 +69,12 @@ class RecommendationSnapshotRankingReasonTest {
                     null,
                     listOf("source-a", "source-b"), "a".repeat(64)
                 )
-            }
+            },
+            sessionOverrides = wallcrawl.elopenmike.com.core.model.TodaySessionOverrides(
+                durationMinutes = 30,
+                targetSplit = wallcrawl.elopenmike.com.core.model.WorkoutSplit.PUSH,
+                includePhases = false
+            )
         ).asRecord("maximum", 1)
         assertThat(full.reasonCodes.size).isEqualTo(RecommendationRecord.MAX_REASON_CODES)
         assertThat(wallcrawl.elopenmike.com.core.model.WorkoutRankingReasonCode.decode(mixed.reasonCodes))

@@ -1,8 +1,10 @@
 package wallcrawl.elopenmike.com.core.ai
 
+import wallcrawl.elopenmike.com.core.model.ConditionPlanningResult
 import wallcrawl.elopenmike.com.core.model.Exercise
 import wallcrawl.elopenmike.com.core.model.ExerciseType
 import wallcrawl.elopenmike.com.core.model.StandardMuscles
+import wallcrawl.elopenmike.com.core.model.WorkoutGenerationContext
 import wallcrawl.elopenmike.com.core.model.WorkoutSplit
 
 /**
@@ -75,6 +77,38 @@ internal fun WorkoutSplit.trainsAsFocus(exercise: Exercise): Boolean =
 internal fun WorkoutSplit.canFill(exercise: Exercise): Boolean =
     trainsAsFocus(exercise) ||
         (exercise.isStrengthWork() && exercise.involvedMuscles().any { it in targetMuscles })
+
+/**
+ * Splits that [candidates] can genuinely fill as advertised focus.
+ *
+ * Shared by split selection, the Train "Adjust today" split selector, and whole-program
+ * validation so all three agree on which splits are currently fillable.
+ */
+fun fillableWorkoutSplits(candidates: List<Exercise>): List<WorkoutSplit> {
+    if (candidates.none { it.isStrengthWork() }) return emptyList()
+    return WorkoutSplit.DEFAULT_ROTATION.filter { split ->
+        candidates.any { split.trainsAsFocus(it) }
+    }
+}
+
+/** Currently fillable [WorkoutSplit]s for a complete [WorkoutGenerationContext]. */
+fun fillableWorkoutSplits(context: WorkoutGenerationContext): List<WorkoutSplit> {
+    val planning = context.conditionPlanning
+    if (planning is ConditionPlanningResult.Blocked) return emptyList()
+    if (!context.userProfile.demandRestrictions.recognizesReports) return emptyList()
+    val ready = planning as? ConditionPlanningResult.Ready
+    val reservedIds = ready?.supportive.orEmpty().map { it.exerciseId }.toSet()
+    val eligible = if (context.userProfile.demandRestrictions.active) {
+        val policy = ConditionPlanningPolicy()
+        context.allowedExercises.filter {
+            policy.ordinaryEligible(it, context.userProfile, context.automaticEligibilityResult != null)
+        }
+    } else context.allowedExercises
+    val candidates = if (ready == null) eligible else eligible.filter {
+        it.id in ready.ordinaryRules && it.id !in reservedIds
+    }
+    return fillableWorkoutSplits(candidates)
+}
 
 /**
  * Whether this belongs in a prescribed strength slot with sets and reps.

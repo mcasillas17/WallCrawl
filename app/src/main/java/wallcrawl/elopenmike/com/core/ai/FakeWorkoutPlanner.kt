@@ -58,7 +58,7 @@ class FakeWorkoutPlanner(
         if (!context.userProfile.demandRestrictions.recognizesReports) refuse("legacy-condition-report")
         val supportive = ready?.let { supportiveExercises(context, it) }.orEmpty()
         val reservedIds = supportive.map { it.exerciseId }.toSet()
-        val budgetSeconds = context.preferredWorkoutDurationMinutes.toLong() * 60L
+        val budgetSeconds = context.effectiveWorkoutDurationMinutes.toLong() * 60L
         val supportiveSeconds = WorkoutDurationEstimator.estimateSeconds(supportive)
         if (ready != null && supportiveSeconds >= budgetSeconds) refuse("insufficient-duration")
         val eligible = if (context.userProfile.demandRestrictions.active) {
@@ -92,7 +92,9 @@ class FakeWorkoutPlanner(
         }
 
         val selectionContext = if (ready == null) context else context.copy(
-            preferredWorkoutDurationMinutes = ((budgetSeconds - supportiveSeconds) / 60L).toInt())
+            preferredWorkoutDurationMinutes = ((budgetSeconds - supportiveSeconds) / 60L).toInt(),
+            sessionOverrides = context.sessionOverrides.copy(durationMinutes = null)
+        )
         val selection = selectExercisesForSplit(splitType, candidates, selectionContext)
         val selectedExercises = selection.exercises.toMutableList()
         if (ready != null) {
@@ -106,7 +108,7 @@ class FakeWorkoutPlanner(
         }
         val prescriptionDecisions = selectedExercises.map { prescriptionFactory.createDecision(it, context) }.toMutableList()
         val conditionDecisions = mutableListOf<ConditionPrescriptionDecision>()
-        val phases = if (ready == null && context.phaseExercises.isNotEmpty()) {
+        val phases = if (ready == null && context.phaseExercises.isNotEmpty() && context.sessionOverrides.effectiveIncludePhases) {
             val minimumWorkSeconds = WorkoutDurationEstimator.estimateSeconds(prescriptionDecisions.map {
                 GeneratedExercise(it.exerciseId, it.prescription.copy(targetSets = 1))
             })
@@ -114,7 +116,12 @@ class FakeWorkoutPlanner(
             fitOrdinaryBudget(selectedExercises, prescriptionDecisions, null,
                 budgetSeconds - WorkoutDurationEstimator.estimateSeconds(selectedPhases), splitType, context)
             selectedPhases
-        } else emptyList()
+        } else {
+            if (ready == null && context.sessionOverrides.durationMinutes != null) {
+                fitOrdinaryBudget(selectedExercises, prescriptionDecisions, null, budgetSeconds, splitType, context)
+            }
+            emptyList()
+        }
         if (ready != null) {
             fitOrdinaryBudget(selectedExercises, prescriptionDecisions, ready, budgetSeconds - supportiveSeconds, splitType, context)
             selectedExercises.zip(prescriptionDecisions).forEach { (exercise, decision) ->
@@ -315,6 +322,16 @@ class FakeWorkoutPlanner(
             )
         }
 
+        context.sessionOverrides.targetSplit?.let { requestedSplit ->
+            if (candidates.any { requestedSplit.trainsAsFocus(it) }) {
+                return requestedSplit
+            }
+            throw WorkoutValidationException(
+                message = "Requested split ${requestedSplit.name} has no fillable candidates for this profile.",
+                failure = WorkoutPlanningFailure.NO_CANDIDATES_FOR_ANY_SPLIT
+            )
+        }
+
         // Fillable means genuinely trainable, not merely mentioned. A split whose only
         // matches are descriptive secondary muscles cannot be filled with the work its name
         // promises, so it never enters the rotation — see [trainsAsFocus].
@@ -355,8 +372,8 @@ class FakeWorkoutPlanner(
         val matchingCandidates = candidates.filter { split.canFill(it) }
 
         val exerciseCountTarget = when {
-            context.preferredWorkoutDurationMinutes <= 35 -> 3
-            context.preferredWorkoutDurationMinutes <= 55 -> 5
+            context.effectiveWorkoutDurationMinutes <= 35 -> 3
+            context.effectiveWorkoutDurationMinutes <= 55 -> 5
             else -> 6
         }
         val compoundSlots = minOf(3, exerciseCountTarget - 1)

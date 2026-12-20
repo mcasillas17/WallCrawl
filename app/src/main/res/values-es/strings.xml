@@ -1301,4 +1301,50 @@
     <string name="warmup_ramp_preview_row">C%1$s · %2$s %3$s × %4$s</string>
     <string name="warmup_set_short">C%1$s</string>
     <string name="warmup_set_accessibility">Calentamiento %1$s</string>
+
+    <!-- Multi-gym equipment profiles & Today session overrides -->
+    <string name="equipment_profiles_title">Perfiles de equipo</string>
+    <string name="equipment_profiles_hint">Guarda configuraciones con nombre y su propio juego de mancuernas para cambiar de lugar sin editar tu perfil cada vez.</string>
+    <string name="equipment_profiles_add">Agregar perfil</string>
+    <string name="equipment_profiles_save_current">Guardar equipo actual</string>
+    <string name="equipment_profiles_new_title">Nuevo perfil de equipo</string>
+    <string name="equipment_profiles_edit_title">Editar perfil de equipo</string>
+    <string name="equipment_profiles_name_label">Nombre del perfil</string>
+    <string name="equipment_profiles_name_placeholder">p. ej. Gimnasio en casa</string>
+    <string name="equipment_profiles_active">Activo</string>
+    <string name="equipment_profiles_use">Usar</string>
+    <string name="equipment_profiles_edit">Editar</string>
+    <string name="equipment_profiles_delete">Eliminar</string>
+    <string name="equipment_profiles_delete_confirm_title">¿Eliminar %1$s?</string>
+    <string name="equipment_profiles_delete_confirm_body">Esto elimina el perfil guardado. Tu selección actual de equipo se conserva tal como está.</string>
+    <string name="equipment_profiles_editing_active">Editando perfil activo: %1$s</string>
+    <string name="equipment_profiles_quick_presets">Preajustes rápidos</string>
+    <string name="equipment_profile_preset_home">Gimnasio en casa</string>
+    <string name="equipment_profile_preset_commercial">Gimnasio comercial</string>
+    <string name="equipment_profile_preset_travel">Viaje (peso corporal)</string>
+    <string name="equipment_profiles_error_name_required">Escribe un nombre para este perfil de equipo.</string>
+    <string name="equipment_profiles_error_equipment_required">Selecciona al menos un tipo de equipo.</string>
+    <string name="equipment_profiles_error_limit">Puedes guardar hasta %1$s perfiles de equipo.</string>
+    <string name="equipment_profiles_error_save">No se pudo guardar el perfil de equipo. Inténtalo de nuevo.</string>
+    <string name="equipment_profiles_error_switch">No se pudo cambiar de perfil de equipo. Inténtalo de nuevo.</string>
+    <string name="equipment_profiles_error_delete">No se pudo eliminar el perfil de equipo. Inténtalo de nuevo.</string>
+
+    <string name="today_adjust_title">Ajustar hoy</string>
+    <string name="today_adjust_subtitle">Los cambios aplican solo a esta sesión. Tu perfil guardado no cambia.</string>
+    <string name="today_adjust_equipment_profile">Perfil de equipo</string>
+    <string name="today_adjust_equipment_profile_hint">Cambiar de perfil actualiza tu equipo activo y las divisiones disponibles.</string>
+    <string name="today_adjust_duration">Duración de la sesión</string>
+    <string name="today_adjust_duration_default">Predeterminada (%1$s min)</string>
+    <string name="today_adjust_split">División objetivo</string>
+    <string name="today_adjust_split_auto">Automática</string>
+    <string name="today_adjust_split_hint">Solo se muestran las divisiones disponibles con tu equipo y ajustes actuales.</string>
+    <string name="today_adjust_phases">Incluir calentamiento y vuelta a la calma</string>
+    <string name="today_adjust_phases_hint">Movimientos breves de calentamiento y vuelta a la calma alrededor de tus series de trabajo.</string>
+    <string name="today_adjust_phases_condition_note">Los movimientos generales de calentamiento y vuelta a la calma no se usan mientras la orientación por afección está activa.</string>
+    <string name="today_adjust_no_phases">Sin calentamiento ni vuelta a la calma</string>
+    <string name="today_adjust_apply">Aplicar para hoy</string>
+    <string name="today_adjust_reset">Restablecer valores</string>
+    <string name="today_adjust_reset_short">Restablecer</string>
+    <string name="today_adjust_active_banner">Ajustado para hoy: %1$s</string>
+    <string name="today_error_equipment_profile_switch_failed">No se pudo cambiar de perfil de equipo. Inténtalo de nuevo.</string>
 </resources>

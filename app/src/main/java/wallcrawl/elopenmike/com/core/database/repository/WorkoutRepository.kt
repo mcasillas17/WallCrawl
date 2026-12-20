@@ -188,7 +188,21 @@ class OfflineWorkoutRepository(
     private val nowTimestamp: () -> Long = System::currentTimeMillis,
     private val currentZone: () -> ZoneId = ZoneId::systemDefault,
     // Trusted composition only: must rebuild all inputs without reacquiring localDataWriteGate.
-    private val generationContextInTransaction: (suspend (WorkoutPlanningIntent, Int?, ConditionContextRead, ConditionSupportCatalog) -> WorkoutGenerationContext)? = null
+    private val generationContextInTransaction: (suspend (WorkoutPlanningIntent, Int?, ConditionContextRead, ConditionSupportCatalog) -> WorkoutGenerationContext)? = null,
+    private val generationContextWithOverrides: (suspend (WorkoutPlanningIntent, Int?, TodaySessionOverrides) -> WorkoutGenerationContext)? =
+        generationContext?.let { legacy ->
+            { intent, index, overrides ->
+                if (!overrides.isDefault) throw ConditionStartRefused("condition-validation-unavailable")
+                legacy(intent, index)
+            }
+        },
+    private val generationContextInTransactionWithOverrides: (suspend (WorkoutPlanningIntent, Int?, TodaySessionOverrides, ConditionContextRead, ConditionSupportCatalog) -> WorkoutGenerationContext)? =
+        generationContextInTransaction?.let { legacy ->
+            { intent, index, overrides, read, support ->
+                if (!overrides.isDefault) throw ConditionStartRefused("condition-validation-unavailable")
+                legacy(intent, index, read, support)
+            }
+        }
 ) : WorkoutRepository {
     override fun observePendingConditionReassessments(profileId: String): Flow<List<PendingConditionReassessment>> =
         sessionDao.observeConditionPendingProbe(profileId, ConditionHistoryDao.MAX_CONDITION_MARKERS + 1).map { rows ->
@@ -352,10 +366,10 @@ class OfflineWorkoutRepository(
             exercises.any { it.prescription.purpose == PrescriptionPurpose.SUPPORTIVE }
         if (generated != null && needsConditions) {
             if (recommendation == null) throw ConditionStartRefused("missing-condition-context")
-            val build = generationContext ?: throw ConditionStartRefused("condition-validation-unavailable")
+            val build = generationContextWithOverrides ?: throw ConditionStartRefused("condition-validation-unavailable")
             val rebuilt = try {
                 build(if (recommendation.programSession == null) WorkoutPlanningIntent.ORDINARY else WorkoutPlanningIntent.PROGRAM,
-                    generated.generationIndex)
+                    generated.generationIndex, recommendation.sessionOverrides)
             } catch (error: CancellationException) { throw error
             } catch (error: ConditionStartRefused) { throw error
             } catch (error: Exception) {
@@ -475,16 +489,16 @@ class OfflineWorkoutRepository(
                     val planning = policy.resolve(profile, catalog, catalogById, support, read.history)
                     if (planning is ConditionPlanningResult.Blocked) throw ConditionStartRefused(planning.reasons)
                     if (generated != null) {
-                        val rebuild = generationContextInTransaction ?: throw ConditionStartRefused("condition-validation-unavailable")
+                        val rebuild = generationContextInTransactionWithOverrides ?: throw ConditionStartRefused("condition-validation-unavailable")
+                        val receipt = recommendation ?: throw ConditionStartRefused("missing-condition-context")
                         val checked = try {
-                            rebuild(if (recommendation?.programSession == null) WorkoutPlanningIntent.ORDINARY else WorkoutPlanningIntent.PROGRAM,
-                                generated.generationIndex, read, support)
+                            rebuild(if (receipt.programSession == null) WorkoutPlanningIntent.ORDINARY else WorkoutPlanningIntent.PROGRAM,
+                                generated.generationIndex, receipt.sessionOverrides, read, support)
                         } catch (error: CancellationException) { throw error
                         } catch (error: ConditionStartRefused) { throw error
                         } catch (error: Exception) {
                             throw ConditionStartRefused("condition-context-unavailable").also { it.initCause(error) }
                         }
-                        val receipt = recommendation ?: throw ConditionStartRefused("missing-condition-context")
                         validateCurrentGenerated(generated, receipt, checked)
                         // Only the original receipt's exact checked times may be frozen on this session.
                         receipt.conditionContext

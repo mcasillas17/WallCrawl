@@ -148,15 +148,24 @@ class ProgramValidator(
         for ((index, phase) in phases) {
             val exercise = structuralValidator.catalogExercise(phase.exerciseId)
             val expectedIndex = if (phase.prescription.purpose == PrescriptionPurpose.WARMUP) 0 else workout.exercises.lastIndex
-            if (index != expectedIndex || exercise == null || exercise != phasesById[phase.exerciseId] ||
+            if (index != expectedIndex || !context.sessionOverrides.effectiveIncludePhases ||
+                exercise == null || exercise != phasesById[phase.exerciseId] ||
                 !WorkoutPhasePolicy.eligible(exercise, context.userProfile) ||
                 phase.prescription != WorkoutPhasePolicy.prescription(exercise)
             ) violations += ProgramViolation(ProgramViolationCode.EXPLICIT_CONSTRAINT_VIOLATED,
                 phase.exerciseId, index, "WORKOUT_PHASE")
         }
-        if (phases.isNotEmpty() &&
-            WorkoutDurationEstimator.estimateSeconds(workout.exercises) > context.preferredWorkoutDurationMinutes.toLong() * 60L
+        if ((phases.isNotEmpty() || context.sessionOverrides.durationMinutes != null) &&
+            WorkoutDurationEstimator.estimateSeconds(workout.exercises) > context.effectiveWorkoutDurationMinutes.toLong() * 60L
         ) violations += ProgramViolation(ProgramViolationCode.DURATION_OUT_OF_BOUNDS)
+        context.sessionOverrides.targetSplit?.let { requestedSplit ->
+            if (workout.title.split != requestedSplit) {
+                violations += ProgramViolation(
+                    code = ProgramViolationCode.EXPLICIT_CONSTRAINT_VIOLATED,
+                    detail = "SESSION_OVERRIDE_SPLIT:${requestedSplit.name}"
+                )
+            }
+        }
         violations += conditionViolations(workout, context)
         if (violations.any { it.code == ProgramViolationCode.EMPTY_RECOMMENDATION }) {
             return Evaluation(violations.sorted(), emptyList())
@@ -231,7 +240,7 @@ class ProgramValidator(
             }
         }
         if (planning.weightUnit != context.preferredUnits) violations += violation("weight-unit-mismatch")
-        if (WorkoutDurationEstimator.estimateSeconds(workout.exercises) > context.preferredWorkoutDurationMinutes.toLong() * 60L) {
+        if (WorkoutDurationEstimator.estimateSeconds(workout.exercises) > context.effectiveWorkoutDurationMinutes.toLong() * 60L) {
             violations += violation("insufficient-duration")
         }
         planning.supportive.forEach { required ->
@@ -853,7 +862,8 @@ class ProgramValidator(
             doseAccounting = evaluation.doseAccounting,
             expectedProgramHeader = context.programHeader,
             programSession = context.validatedProgramSession(),
-            conditionContext = (context.conditionPlanning as? ConditionPlanningResult.Ready)?.context
+            conditionContext = (context.conditionPlanning as? ConditionPlanningResult.Ready)?.context,
+            sessionOverrides = context.sessionOverrides
         )
     }
 

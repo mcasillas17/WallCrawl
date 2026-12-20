@@ -19,6 +19,7 @@ import org.junit.runner.RunWith
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveCodec
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveException
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveFixtures
+import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveFormat
 import wallcrawl.elopenmike.com.core.backup.LocalDataRestoreRefusedException
 import wallcrawl.elopenmike.com.core.database.entity.WeeklyDoseLedgerStateEntity
 import wallcrawl.elopenmike.com.core.database.repository.LocalDataBackupRepository
@@ -77,7 +78,7 @@ class LocalDataBackupRepositoryTest {
         assertThat(database.completedWorkoutHistoryDao().getCompletedTimestamps()).isEmpty()
         val output = ByteArrayOutputStream().also { repository.exportTo { it } }
         val exported = LocalDataArchiveCodec.read(output.toByteArray().inputStream())
-        assertThat(exported.metadata.archiveVersion).isEqualTo(12)
+        assertThat(exported.metadata.archiveVersion).isEqualTo(LocalDataArchiveFormat.ARCHIVE_VERSION)
         assertThat(exported.snapshot).isEqualTo(expected)
 
         // Version 8 also permits the old Room separator inside an opaque ID.
