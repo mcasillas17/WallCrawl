@@ -23,7 +23,7 @@ Side-Lying Leg Raise illustrates the supported-head, straight-knee lateral raise
 
 ### PHOENIX bilateral floor bridge
 
-Glute Bridge matches the bilateral exercise identity. PHOENIX starts on a firm surface with bent knees, feet flat and hip-width apart. Participants lift, pause for two to three seconds and lower slowly. The upstream and female sequences reach a low supported position. The male pelvis stays raised at its lowest frame. None of the drawings measures stance width or pause duration. An all-variant demonstration of the complete repetition needs a corrected lowered male endpoint.
+Glute Bridge matches the bilateral exercise identity. PHOENIX starts on a firm surface with bent knees, feet flat and hip-width apart. Participants lift, pause for two to three seconds and lower slowly. Both current demonstrators lower the pelvis to the floor with the shoulders and feet supported. The animation illustrates the motion only. Stance width and the protocol-specific pause are not measured.
 
 [Hall et al., PHOENIX protocol](https://link.springer.com/article/10.1186/s12891-022-05282-0) · [PHOENIX Additional file 5, p. 1, Hip Extensors, Bridging, Bridge row](https://static-content.springer.com/esm/art%3A10.1186%2Fs12891-022-05282-0/MediaObjects/12891_2022_5282_MOESM5_ESM.pdf)
 

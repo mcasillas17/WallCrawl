@@ -65,6 +65,37 @@ class WorkoutGuideVisualProviderTest {
         assertThat(provider.framesFor(" ")).isEmpty()
     }
 
+    @Test fun motionRequiresACatalogEntryAndReplacesBothVariantAndFallbackSequences() = runTest {
+        val ids = listOf("ab-wheel", "hack-squat", "seal-jack", "walking-lunge", "glute-bridge")
+        assertThat(provider.framesFor("ab-wheel")).isEmpty()
+        val motionProvider = WorkoutGuideVisualProvider(FixedSource(snapshot.copy(
+            framesByExerciseId = ids.associateWith { inclineFrames }
+        )))
+        for (id in ids) {
+            val originals = motionProvider.framesFor(" $id ")
+            assertThat(originals).isEqualTo(motionProvider.framesFor(id, IllustrationVariant.MALE))
+            for (variant in IllustrationVariant.entries) {
+                val frames = motionProvider.framesFor(id, variant)
+                assertThat(frames.size).isGreaterThan(3)
+                assertThat(frames.first().motion?.poses).isEqualTo(frames.size)
+                assertThat(frames.map { it.assetPath }).containsExactlyElementsIn(
+                    (1..frames.size).map { "exercise-motion/${variant.assetDirectory}/$id/frame-$it.svg" }
+                ).inOrder()
+            }
+        }
+    }
+
+    @Test fun motionReturnsSmoothlyOrAlternatesLegsThroughTheSeam() {
+        val outAndBack = ExerciseMotion(5, 3000)
+        assertThat(outAndBack.position(1500)).isEqualTo(4f)
+        assertThat(outAndBack.position(750)).isEqualTo(outAndBack.position(2250))
+        assertThat(outAndBack.position(2999)).isWithin(0.001f).of(0f)
+        val walk = ExerciseMotion(16, 4400, continuous = true)
+        assertThat(walk.position(2200)).isEqualTo(8f)
+        assertThat(walk.position(4263)).isWithin(0.01f).of(15.5f)
+        assertThat(walk.position(4400)).isEqualTo(0f)
+    }
+
     private class FixedSource(
         private val snapshot: WorkoutGuideCatalogSnapshot
     ) : WorkoutGuideCatalogSource {

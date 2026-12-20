@@ -1,0 +1,30 @@
+{
+  "tool": "wallcrawl-vector",
+  "exerciseId": "seated-anchored-band-ankle-dorsiflexion",
+  "variant": "female",
+  "authoring": "tools/workout-guide/motion/band.mjs",
+  "sources": [
+    {
+      "path": "exercise-motion/female/seated-anchored-band-ankle-dorsiflexion/frame-1.svg",
+      "sha256": "585ad8b1f0f6ce541e5427b7fd527098b5d07e621681547a2176bdd32ea123e2"
+    },
+    {
+      "path": "exercise-motion/female/seated-anchored-band-ankle-dorsiflexion/frame-3.svg",
+      "sha256": "997f1efbc615af2cc19a64d7d1defa33ecf2aaae5f88d9604a3f90836dfb5f5c"
+    },
+    {
+      "path": "exercise-motion/female/seated-anchored-band-ankle-dorsiflexion/frame-5.svg",
+      "sha256": "e31b39fe5b867d7c95672e93435fb3f1d8db768dbd354c41a324d478fc943bdb"
+    }
+  ],
+  "nativeStrip": {
+    "path": "masters/seated-anchored-band-ankle-dorsiflexion/female/native-strip.png",
+    "sha256": "d6dc7951efbfa7eb023d5d105bb00d538999e6102a991d4f4a434bdf6b99de93"
+  },
+  "outputSha256": "d6dc7951efbfa7eb023d5d105bb00d538999e6102a991d4f4a434bdf6b99de93",
+  "render": {
+    "sharp": "0.35.5",
+    "cell": 768,
+    "mask": "white strokes over black occlusion fills, luminance to alpha"
+  }
+}

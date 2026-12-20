@@ -34,6 +34,23 @@ class PngValidationTest(unittest.TestCase):
                 p.validate_png(master)
                 self.assertEqual(p.digest(master), frame['masterSha256'])
 
+    def test_vector_strip_sources_match_the_bundled_motion_and_retained_generation_record(self):
+        assets = p.ROOT / 'app/src/main/assets'
+        public = p.ROOT / 'art/condition-exercises/masters'
+        provenance = json.loads((assets / 'wallcrawl/illustration-provenance.json').read_text())
+        for frame in provenance['frames']:
+            directory = f"{frame['exerciseId']}/{frame['variant']}"
+            raw = (public / directory / 'generation.json').read_bytes()
+            record = json.loads(raw)
+            if record.get('tool') != 'wallcrawl-vector':
+                continue
+            with self.subTest(directory=directory, number=frame['frameNumber']):
+                self.assertEqual(p.digest(raw), frame['generationRecordSha256'])
+                source = record['sources'][frame['frameNumber'] - 1]
+                self.assertEqual(source['sha256'], frame['sourceSha256'])
+                p.verified_file(assets, source)
+                p.verified_file(public.parent, record['nativeStrip'])
+
     def test_rgba8_rows_accept_each_defined_filter(self):
         for filter_number in range(5):
             p.validate_png(png((bytes([filter_number]) + b'\xff' * 8) * 2))

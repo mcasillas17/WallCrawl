@@ -32,7 +32,7 @@ It uses the profile's illustration variant, then tries the original artwork if t
 variant is unavailable. If both are unavailable, the title uses the available width.
 
 The active workout uses `ExerciseIllustration` for the inline and full-screen
-demonstrations. The player waits for the complete sequence to decode and blends
+demonstrations. For conventional sequences, the player waits for the complete sequence to decode and blends
 between poses over 180 ms of each 850 ms step. Three poses play 1–2–3–2 and two
 poses play out and back. A single pose keeps a fixed 1-of-1 label in detail views and has no timer.
 Reduced motion shows the first playback pose. Changing the profile's illustration variant resets
@@ -55,8 +55,8 @@ translate in fractions of the fitted square, and `opacity` tones down unusually
 heavy strokes. Missing entries use the source sequence unmodified. Thumbnails,
 posters, provenance and the pinned SVG bytes stay independent of playback.
 
-The review covered the 327 exercises in each profile set and 302 distinct original
-sequences. The other 25 exercises reuse male artwork as their fallback. For new
+The audit covers 331 exercises in each profile set and 302 upstream sequences.
+The other 29 exercises use the male artwork as their fallback. For new
 art, compare adjacent poses and the return leg. Match stationary contacts such
 as shoes, bench feet or a pull-up bar. Keep the same camera framing through
 the repetition, including intentional travel. Avoid centering the moving silhouette
@@ -66,6 +66,7 @@ Run the offline check from the repository root with the pinned authoring depende
 
 ```sh
 npm ci --prefix tools/workout-guide/authoring --ignore-scripts
+node tools/workout-guide/motion/generate.mjs --check
 node tools/workout-guide/audit_exercise_playback.mjs > /tmp/wallcrawl-playback.csv
 ```
 
@@ -75,16 +76,28 @@ and horizontal spread for a subset with a planted stance. Blank measurements
 mean that the landmark check does not apply. A passing bounds check cannot
 establish that the drawing depicts the exercise correctly.
 
-### Artwork that needs another pass
+### Continuous motion
 
-- The female and original ab-wheel sequences switch between different equipment
-  and positions. The original hack squat changes machines. These three sequences
-  show the consistent middle pose until matching drawings are available.
-- Two-pose loops skip a duplicate or an incompatible drawing, including the
-  reversed male leg curl and the nearly transparent original Pallof press.
-  The CSV lists the source frame numbers in playback order.
-- Seal Jack shows parallel bars in all three sets. The female Walking Lunge
-  barely changes stance. Both need replacement drawings for clearer demonstrations.
+[Authored outlines](../tools/workout-guide/motion/) share one 512-unit drawing
+space. Running the generator without `--check` writes the [motion SVGs](../app/src/main/assets/exercise-motion/).
+The Android player reads this path-only subset off the main thread and interpolates
+matching control points on each display frame. Thumbnails and reduced motion
+use the first pose. The frame counter tracks the nearest authored pose.
+
+- Ab Wheel keeps the knees down and the hands on a single rolling wheel.
+  Hack Squat moves the carriage along the same rails with the feet on the plate.
+  These sequences replace the previous three single-pose workarounds.
+- Seal Jack opens the arms and legs together and returns to a clap. Walking
+  Lunge alternates the leading leg over a full stride, including the transition
+  from the last pose back to the first. The camera follows the athlete.
+- Glute Bridge keeps the shoulders and shoes anchored through the lowered pose.
+- Seated band dorsiflexion includes a closer view of the ankle. Inversion and
+  eversion place the anchor on opposite sides. The standing external rotation
+  keeps the upper arm beside the trunk.
+
+The pinned catalog and its historical SVGs remain available for provenance.
+Other two-pose loops still skip a duplicate or incompatible drawing, including
+the reversed male leg curl and the nearly transparent original Pallof press.
 
 ## Packaging
 
@@ -155,4 +168,4 @@ unspecified gender. Newer unknown archive versions are rejected.
 
 ## Neutral research catalog additions
 
-The 25 WallCrawl exercises add 150 SVG slots across the two variants, bringing the app to 327 illustrated exercises and 1,962 variant SVG files. Moving exercises use three positions. Holds use one pose across all three slots. The tendon-glide sequence displays its complete numbered chart in every slot. The PNG masters, prompts and execution references are in the [artwork index](art/condition-exercises.md).
+The 29 WallCrawl exercises add 174 slots across the two variants, yielding 331 illustrated exercises and 1,986 variant SVGs. The nine continuous demonstrations use 124 additional key poses. Holds use one pose across all three slots. The tendon-glide sequence displays its complete numbered chart in every slot. The PNG masters, prompts and execution references are in the [artwork index](art/condition-exercises.md).

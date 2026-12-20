@@ -1,0 +1,30 @@
+{
+  "tool": "wallcrawl-vector",
+  "exerciseId": "seated-anchored-band-ankle-eversion",
+  "variant": "female",
+  "authoring": "tools/workout-guide/motion/band.mjs",
+  "sources": [
+    {
+      "path": "exercise-motion/female/seated-anchored-band-ankle-eversion/frame-1.svg",
+      "sha256": "164359955e496dd11e024b2e310ba722517e333b5a540692c836025ff750c63a"
+    },
+    {
+      "path": "exercise-motion/female/seated-anchored-band-ankle-eversion/frame-3.svg",
+      "sha256": "f62787a35114ee23791a2874f2e336a9860fadfde68a876722583b39b50b7957"
+    },
+    {
+      "path": "exercise-motion/female/seated-anchored-band-ankle-eversion/frame-5.svg",
+      "sha256": "1eebed72adc61d36d5b1b8f5c09033868b44e137e7bf7a4678bbeb0927fd5ce7"
+    }
+  ],
+  "nativeStrip": {
+    "path": "masters/seated-anchored-band-ankle-eversion/female/native-strip.png",
+    "sha256": "4d32054bf0f2bd10e0c4eb986cce7d1174a2fc902e5e41115dace5b7d7930d01"
+  },
+  "outputSha256": "4d32054bf0f2bd10e0c4eb986cce7d1174a2fc902e5e41115dace5b7d7930d01",
+  "render": {
+    "sharp": "0.35.5",
+    "cell": 768,
+    "mask": "white strokes over black occlusion fills, luminance to alpha"
+  }
+}

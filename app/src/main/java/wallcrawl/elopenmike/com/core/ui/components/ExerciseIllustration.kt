@@ -66,7 +66,7 @@ import wallcrawl.elopenmike.com.core.ui.theme.TextSecondary
 
 /**
  * Renders provider-owned exercise visuals without exposing upstream asset paths to feature UI.
- * Multi-frame illustrations use a lightweight 1 → 2 → 3 → 2 loop.
+ * Authored motion interpolates outlines. Other sequences blend between registered poses.
  */
 @Composable
 fun ExerciseIllustration(
@@ -170,6 +170,12 @@ private fun ExerciseSequence(
     val modifier = Modifier.fillMaxSize().padding(8.dp)
     if (frames.size == 1) {
         ExerciseFrame(frames.single().visual, exerciseName, modifier, onError = onError)
+        return
+    }
+
+    val motion = frames.first().visual.motion
+    if (motion != null) {
+        MotionIllustration(frames, motion, exerciseName, modifier, onFrame, onError)
         return
     }
 

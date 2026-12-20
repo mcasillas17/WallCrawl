@@ -2868,6 +2868,42 @@
         "exercise-illustrations/male/seal-jack/frame-3.svg"
       ]
     },
+    "seated-anchored-band-ankle-dorsiflexion": {
+      "female": [
+        "exercise-illustrations/female/seated-anchored-band-ankle-dorsiflexion/frame-1.svg",
+        "exercise-illustrations/female/seated-anchored-band-ankle-dorsiflexion/frame-2.svg",
+        "exercise-illustrations/female/seated-anchored-band-ankle-dorsiflexion/frame-3.svg"
+      ],
+      "male": [
+        "exercise-illustrations/male/seated-anchored-band-ankle-dorsiflexion/frame-1.svg",
+        "exercise-illustrations/male/seated-anchored-band-ankle-dorsiflexion/frame-2.svg",
+        "exercise-illustrations/male/seated-anchored-band-ankle-dorsiflexion/frame-3.svg"
+      ]
+    },
+    "seated-anchored-band-ankle-eversion": {
+      "female": [
+        "exercise-illustrations/female/seated-anchored-band-ankle-eversion/frame-1.svg",
+        "exercise-illustrations/female/seated-anchored-band-ankle-eversion/frame-2.svg",
+        "exercise-illustrations/female/seated-anchored-band-ankle-eversion/frame-3.svg"
+      ],
+      "male": [
+        "exercise-illustrations/male/seated-anchored-band-ankle-eversion/frame-1.svg",
+        "exercise-illustrations/male/seated-anchored-band-ankle-eversion/frame-2.svg",
+        "exercise-illustrations/male/seated-anchored-band-ankle-eversion/frame-3.svg"
+      ]
+    },
+    "seated-anchored-band-ankle-inversion": {
+      "female": [
+        "exercise-illustrations/female/seated-anchored-band-ankle-inversion/frame-1.svg",
+        "exercise-illustrations/female/seated-anchored-band-ankle-inversion/frame-2.svg",
+        "exercise-illustrations/female/seated-anchored-band-ankle-inversion/frame-3.svg"
+      ],
+      "male": [
+        "exercise-illustrations/male/seated-anchored-band-ankle-inversion/frame-1.svg",
+        "exercise-illustrations/male/seated-anchored-band-ankle-inversion/frame-2.svg",
+        "exercise-illustrations/male/seated-anchored-band-ankle-inversion/frame-3.svg"
+      ]
+    },
     "seated-calf-raise": {
       "female": [
         "exercise-illustrations/female/seated-calf-raise/frame-1.svg",
@@ -3346,6 +3382,18 @@
         "exercise-illustrations/male/stair-climber/frame-1.svg",
         "exercise-illustrations/male/stair-climber/frame-2.svg",
         "exercise-illustrations/male/stair-climber/frame-3.svg"
+      ]
+    },
+    "standing-band-external-rotation-at-side-zero-to-forty-five": {
+      "female": [
+        "exercise-illustrations/female/standing-band-external-rotation-at-side-zero-to-forty-five/frame-1.svg",
+        "exercise-illustrations/female/standing-band-external-rotation-at-side-zero-to-forty-five/frame-2.svg",
+        "exercise-illustrations/female/standing-band-external-rotation-at-side-zero-to-forty-five/frame-3.svg"
+      ],
+      "male": [
+        "exercise-illustrations/male/standing-band-external-rotation-at-side-zero-to-forty-five/frame-1.svg",
+        "exercise-illustrations/male/standing-band-external-rotation-at-side-zero-to-forty-five/frame-2.svg",
+        "exercise-illustrations/male/standing-band-external-rotation-at-side-zero-to-forty-five/frame-3.svg"
       ]
     },
     "standing-calf-raise": {

@@ -37,8 +37,8 @@ After setup, **Train** shows your weekly workout count above today's workout pos
 </p>
 
 - **My Workouts & Templates**: Manage and launch saved custom routines with total sets, exercise counts, and quick-start actions.
-- **Custom Workout Builder**: Interactive routine editor with full 327-exercise bottom sheet picker, move controls for ordering, type-aware editing of every prescription target, unit-safe loads, and unsaved drafts recovered after configuration change or background process death.
-- **Exercise Library**: Searchable catalog of 327 exercises across all muscle groups and equipment types.
+- **Custom Workout Builder**: Interactive routine editor with full 331-exercise bottom sheet picker, move controls for ordering, type-aware editing of every prescription target, unit-safe loads, and unsaved drafts recovered after configuration change or background process death.
+- **Exercise Library**: Searchable catalog of 331 exercises across all muscle groups and equipment types.
 - **Active workout.** Swipe between exercises and tap the artwork for a full-screen demonstration. Select a numbered set to review or edit it. Tap − or + once, or hold to adjust continuously. **Log set** saves the result and starts rest. [View the fine adjustment during rest](art/screenshots/active-workout-fine.png).
 - **Workout Summary**: The existing Finish flow shows recorded duration, external-load volume, completed sets, and records against genuinely earlier performance. View workout details opens the read-only record; Done returns to Progress.
 - **Progress and history.** Choose a lift and tap a point to see the reps and, for weighted lifts, the weight you recorded. The menu opens workout history, weekly activity, performance trends and muscle details.
@@ -316,7 +316,7 @@ Bundled catalog ─────────┤  profile + bounded history
                          │  hard filter → WorkoutPlanner → validator
                          │
                          └─ manual template
-                            all 327 exercises → local template
+                            all 331 exercises → local template
                                           │
                                           ▼
                               transactional active session
@@ -345,7 +345,7 @@ gym never adds them**. A band, wall, doorway or chair does not establish an
 anchor. The seated band pulldown additionally requires Chair. The source row's
 off-image anchor remains unresolved and is excluded from automatic workouts.
 
-Unanchored band work remains available. All 327 exercises remain browseable and
+Unanchored band work remains available. All 331 exercises remain browseable and
 manually selectable, with accurate missing-equipment or unresolved-setup warnings.
 Existing profiles and archives acquire no new selections; new confirmations use
 the existing canonical equipment list and export/restore format. Older clients
@@ -957,9 +957,9 @@ name and gender together in one card; the menu marks the current choice and
 closes after selection. Exercise artwork follows that
 single profile setting: female artwork for Woman, male artwork for the other
 options. Exercise screens have no separate gender or illustration selector.
-Both current artwork sets contain 327 three-frame sequences: the historical
-302-exercise upstream set and 25 neutral additions. Some historical drafts
-still have continuity corrections reserved for a later iteration.
+Both artwork sets cover 331 exercises, including 29 WallCrawl additions.
+Nine exercises use continuously interpolated drawings for both demonstrators.
+The other exercises use registered poses or a single illustration for holds.
 
 <p align="center">
   <img src="art/screenshots/onboarding-gender-dropdown.png" width="32%" alt="Onboarding with codename and the optional gender dropdown grouped in one card" />
@@ -972,4 +972,4 @@ See [artwork packaging, provenance, and known limitations](docs/exercise-illustr
 
 Open **Library → Condition reference** to browse 50 conditions, 196 citation records and their 187 distinct sources. Eight pages also offer related reading from the merged search. The reference supports English and Spanish search. Each source links to the illustrated movements that match its study description.
 
-The exercise catalog includes 25 neutral WallCrawl additions with both illustration variants. Eight reported conditions, including piriformis syndrome, can guide exercise selection in **Profile and settings → Movement and restrictions**. All 50 reference conditions await qualified clinical review for therapeutic prescriptions. [Artwork and PNG masters](docs/art/condition-exercises.md) · [Workout generation and verification](docs/condition-aware-workouts.md)
+The exercise catalog includes 29 neutral WallCrawl additions with both illustration variants. Eight reported conditions, including piriformis syndrome, can guide exercise selection in **Profile and settings → Movement and restrictions**. All 50 reference conditions await qualified clinical review for therapeutic prescriptions. [Artwork and PNG masters](docs/art/condition-exercises.md) · [Workout generation and verification](docs/condition-aware-workouts.md)

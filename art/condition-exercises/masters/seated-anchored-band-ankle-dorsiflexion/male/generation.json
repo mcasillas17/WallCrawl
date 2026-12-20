@@ -1,0 +1,30 @@
+{
+  "tool": "wallcrawl-vector",
+  "exerciseId": "seated-anchored-band-ankle-dorsiflexion",
+  "variant": "male",
+  "authoring": "tools/workout-guide/motion/band.mjs",
+  "sources": [
+    {
+      "path": "exercise-motion/male/seated-anchored-band-ankle-dorsiflexion/frame-1.svg",
+      "sha256": "eac753397eaf226d8fece72bfae4b26b05a80d7fad1ad3fb25b1ff2c509dd15d"
+    },
+    {
+      "path": "exercise-motion/male/seated-anchored-band-ankle-dorsiflexion/frame-3.svg",
+      "sha256": "fef39d92fb49c879fcd985bfdf63b0ecfdf8862190dd641024e756e3fe4d4024"
+    },
+    {
+      "path": "exercise-motion/male/seated-anchored-band-ankle-dorsiflexion/frame-5.svg",
+      "sha256": "528c70b7010dc9cf3969350d5b59827461d07f3114c65c162412c46a87c695b3"
+    }
+  ],
+  "nativeStrip": {
+    "path": "masters/seated-anchored-band-ankle-dorsiflexion/male/native-strip.png",
+    "sha256": "4b2905a587e83f5507d759374966b5e50b5293dded479b50f0e0e31a76ed06c4"
+  },
+  "outputSha256": "4b2905a587e83f5507d759374966b5e50b5293dded479b50f0e0e31a76ed06c4",
+  "render": {
+    "sharp": "0.35.5",
+    "cell": 768,
+    "mask": "white strokes over black occlusion fills, luminance to alpha"
+  }
+}
