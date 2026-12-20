@@ -183,7 +183,7 @@ class ProgressCalculator {
         )
     }
 
-    private fun calculateStreakWeeks(
+    internal fun calculateStreakWeeks(
         completedTimestamps: List<Long>,
         currentWeek: TrainingWeek,
         zoneId: ZoneId

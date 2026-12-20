@@ -30,6 +30,9 @@ import wallcrawl.elopenmike.com.core.backup.LocalDataRestoreRefusedException
 import wallcrawl.elopenmike.com.core.backup.ShareExportFiles
 import wallcrawl.elopenmike.com.core.backup.WorkoutCsvExporter
 import wallcrawl.elopenmike.com.core.database.repository.LocalDataBackupRepository
+import wallcrawl.elopenmike.com.core.health.HealthConnectDeleteResult
+import wallcrawl.elopenmike.com.core.health.HealthConnectExportError
+import wallcrawl.elopenmike.com.core.health.HealthConnectSyncCoordinator
 
 /**
  * Drives the export, restore, and delete-all controls.
@@ -55,7 +58,8 @@ class LocalDataViewModel(
      */
     private val deleteIncompleteDocument: (Uri) -> Unit = { uri ->
         DocumentsContract.deleteDocument(contentResolver, uri)
-    }
+    },
+    private val healthConnectCoordinator: HealthConnectSyncCoordinator? = null
 ) : ViewModel() {
 
     private val state = MutableStateFlow(LocalDataUiState())
@@ -324,26 +328,85 @@ class LocalDataViewModel(
 
     fun requestDeleteConfirmation() {
         if (state.value.isBusy) return
-        state.update { it.copy(isConfirmingDelete = true, message = null) }
+        state.update {
+            it.copy(
+                isConfirmingDelete = true,
+                deleteHealthConnectFirst = false,
+                trackedHealthConnectExports = 0,
+                message = null
+            )
+        }
+        val coordinator = healthConnectCoordinator ?: return
+        viewModelScope.launch {
+            val tracked = runCatching { coordinator.countTrackedExternalRecords() }.getOrDefault(0)
+            state.update { current ->
+                if (!current.isConfirmingDelete) current
+                else current.copy(trackedHealthConnectExports = tracked)
+            }
+        }
+    }
+
+    fun setDeleteHealthConnectFirst(enabled: Boolean) {
+        state.update { it.copy(deleteHealthConnectFirst = enabled) }
     }
 
     fun cancelDeleteConfirmation() {
-        state.update { it.copy(isConfirmingDelete = false) }
+        state.update {
+            it.copy(
+                isConfirmingDelete = false,
+                deleteHealthConnectFirst = false,
+                trackedHealthConnectExports = 0
+            )
+        }
     }
 
     fun confirmDeleteAllLocalData() {
         if (state.value.isBusy) return
+        val shouldDeleteExternalFirst =
+            state.value.deleteHealthConnectFirst && state.value.trackedHealthConnectExports > 0
         state.update {
-            it.copy(operation = LocalDataOperation.DELETING, isConfirmingDelete = false)
+            it.copy(
+                operation = LocalDataOperation.DELETING,
+                isConfirmingDelete = false,
+                deleteHealthConnectFirst = false
+            )
         }
 
         viewModelScope.launch {
             try {
+                if (shouldDeleteExternalFirst && healthConnectCoordinator != null) {
+                    when (val result = healthConnectCoordinator.deleteAllExportedRecords()) {
+                        is HealthConnectDeleteResult.Failure -> {
+                            // Keep local data and local export IDs intact so the user can
+                            // re-grant permission and retry cleanup without losing IDs.
+                            val failureMessage = when (result.error) {
+                                HealthConnectExportError.PERMISSION_DENIED ->
+                                    LocalDataMessage.deleteHealthConnectPermissionRevoked
+
+                                HealthConnectExportError.PROVIDER_UNAVAILABLE ->
+                                    LocalDataMessage.deleteHealthConnectUnavailable
+
+                                else -> LocalDataMessage.deleteHealthConnectFailed
+                            }
+                            state.update {
+                                it.copy(
+                                    operation = LocalDataOperation.IDLE,
+                                    message = failureMessage
+                                )
+                            }
+                            return@launch
+                        }
+
+                        is HealthConnectDeleteResult.Success,
+                        HealthConnectDeleteResult.NothingToDelete -> Unit
+                    }
+                }
                 repository.deleteAllLocalData()
                 state.update {
                     it.copy(
                         operation = LocalDataOperation.IDLE,
                         restoreAllowed = true,
+                        trackedHealthConnectExports = 0,
                         deletionCompleted = true
                     )
                 }
@@ -384,11 +447,16 @@ class LocalDataViewModel(
     companion object {
         fun provideFactory(
             contentResolver: ContentResolver,
-            repository: LocalDataBackupRepository
+            repository: LocalDataBackupRepository,
+            healthConnectCoordinator: HealthConnectSyncCoordinator? = null
         ): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
             @Suppress("UNCHECKED_CAST")
             override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return LocalDataViewModel(contentResolver, repository) as T
+                return LocalDataViewModel(
+                    contentResolver = contentResolver,
+                    repository = repository,
+                    healthConnectCoordinator = healthConnectCoordinator
+                ) as T
             }
         }
     }

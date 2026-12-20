@@ -6,6 +6,7 @@ import android.animation.AnimatorSet
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.app.UiModeManager
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.View
@@ -21,6 +22,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.splashscreen.SplashScreenViewProvider
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import wallcrawl.elopenmike.com.app.WallCrawlApp
@@ -28,6 +30,8 @@ import wallcrawl.elopenmike.com.app.shouldShowIntro
 import wallcrawl.elopenmike.com.core.model.ThemePreference
 import wallcrawl.elopenmike.com.core.model.UserProfile
 import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
+import wallcrawl.elopenmike.com.core.widget.AppLaunchRequest
+import wallcrawl.elopenmike.com.core.widget.WallCrawlLaunchAction
 import wallcrawl.elopenmike.com.feature.welcome.SplashHandoff
 import wallcrawl.elopenmike.com.feature.welcome.isReducedMotion
 import wallcrawl.elopenmike.com.feature.welcome.isTouchExploration
@@ -38,11 +42,17 @@ import wallcrawl.elopenmike.com.feature.welcome.isTouchExploration
  * rendering in the device language whatever the selector said.
  */
 class MainActivity : AppCompatActivity() {
+
+    private val launchRequestFlow = MutableStateFlow<AppLaunchRequest>(AppLaunchRequest.None)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before super.onCreate: swaps the starting theme for Theme.WallCrawl.
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) {
+            launchRequestFlow.value = WallCrawlLaunchAction.parse(intent)
+        }
 
         val appContainer = (application as WallCrawlApplication).container
         // Hoisted so the splash can stay up until the profile is known: no spinner flash, and
@@ -64,14 +74,30 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             val profile by profileFlow.collectAsState()
+            val launchRequest by launchRequestFlow.collectAsState()
             val themePreference = profile?.themePreference ?: ThemePreference.SYSTEM
             LaunchedEffect(profile?.themePreference) {
                 profile?.themePreference?.let(::matchSplashToTheme)
             }
 
             WallCrawlTheme(themePreference = themePreference) {
-                WallCrawlApp(container = appContainer, profile = profile, splashHandoff = handoff)
+                WallCrawlApp(
+                    container = appContainer,
+                    profile = profile,
+                    splashHandoff = handoff,
+                    launchRequest = launchRequest,
+                    onConsumeLaunchRequest = { launchRequestFlow.value = AppLaunchRequest.None }
+                )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val parsed = WallCrawlLaunchAction.parse(intent)
+        if (parsed != AppLaunchRequest.None) {
+            launchRequestFlow.value = parsed
         }
     }
 

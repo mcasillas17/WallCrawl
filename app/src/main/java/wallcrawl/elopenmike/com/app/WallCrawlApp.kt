@@ -64,10 +64,14 @@ import wallcrawl.elopenmike.com.feature.exercises.CustomExerciseEditorScreen
 import wallcrawl.elopenmike.com.feature.exercises.CustomExerciseEditorViewModel
 import wallcrawl.elopenmike.com.feature.exercises.ExercisesScreen
 import wallcrawl.elopenmike.com.feature.exercises.ExercisesViewModel
+import wallcrawl.elopenmike.com.feature.health.HealthConnectSection
+import wallcrawl.elopenmike.com.feature.health.HealthConnectViewModel
 import wallcrawl.elopenmike.com.feature.onboarding.OnboardingScreen
 import wallcrawl.elopenmike.com.feature.onboarding.OnboardingViewModel
 import wallcrawl.elopenmike.com.feature.personalize.PersonalizeScreen
 import wallcrawl.elopenmike.com.feature.personalize.PersonalizeViewModel
+import wallcrawl.elopenmike.com.feature.reminders.WorkoutRemindersSection
+import wallcrawl.elopenmike.com.feature.reminders.WorkoutRemindersViewModel
 import wallcrawl.elopenmike.com.feature.welcome.SplashHandoff
 import wallcrawl.elopenmike.com.feature.welcome.WelcomeScreen
 import wallcrawl.elopenmike.com.feature.profile.ProfileScreen
@@ -95,13 +99,16 @@ import wallcrawl.elopenmike.com.core.model.IllustrationVariant
 import wallcrawl.elopenmike.com.core.ui.components.LocalIllustrationVariant
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.rememberExerciseVocabulary
+import wallcrawl.elopenmike.com.core.widget.AppLaunchRequest
 
 @Composable
 fun WallCrawlApp(
     container: AppContainer,
     navController: NavHostController = rememberNavController(),
     profile: UserProfile? = null,
-    splashHandoff: SplashHandoff? = null
+    splashHandoff: SplashHandoff? = null,
+    launchRequest: AppLaunchRequest = AppLaunchRequest.None,
+    onConsumeLaunchRequest: () -> Unit = {}
 ) {
     // The profile's onboarding status decides the start destination, so Today is never
     // reachable - and TodayViewModel is never constructed - until onboarding is confirmed
@@ -148,7 +155,9 @@ fun WallCrawlApp(
                         else -> AppRoutes.ONBOARDING
                     },
                     onIntroFinished = { introPending = false },
-                    splashHandoff = splashHandoff
+                    splashHandoff = splashHandoff,
+                    launchRequest = launchRequest,
+                    onConsumeLaunchRequest = onConsumeLaunchRequest
                 )
             }
         }
@@ -161,7 +170,9 @@ private fun WallCrawlAppContent(
     navController: NavHostController,
     startDestination: String,
     onIntroFinished: () -> Unit,
-    splashHandoff: SplashHandoff?
+    splashHandoff: SplashHandoff?,
+    launchRequest: AppLaunchRequest,
+    onConsumeLaunchRequest: () -> Unit
 ) {
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route
@@ -177,6 +188,7 @@ private fun WallCrawlAppContent(
     fun openPersonalize() { navController.navigate(AppRoutes.PERSONALIZE) { launchSingleTop = true } }
 
     var savedWorkoutId by rememberSaveable { mutableStateOf<String?>(null) }
+    var autoStartTodayWorkout by rememberSaveable { mutableStateOf(false) }
 
     fun openWorkout(sessionId: String) {
         val resume = savedWorkoutId == sessionId
@@ -235,9 +247,40 @@ private fun WallCrawlAppContent(
         }
     }
 
+    LaunchedEffect(launchRequest, startDestination) {
+        if (launchRequest == AppLaunchRequest.None) return@LaunchedEffect
+        onConsumeLaunchRequest()
+        if (startDestination != AppRoutes.TODAY) return@LaunchedEffect
+        val activeSession = runCatching { container.workoutRepository.getActiveSessionOnce() }.getOrNull()
+        when (launchRequest) {
+            is AppLaunchRequest.ResumeWorkout -> {
+                if (activeSession != null) {
+                    openWorkout(activeSession.id)
+                } else {
+                    openRoot(Screen.Today)
+                }
+            }
+
+            AppLaunchRequest.StartTodayWorkout -> {
+                if (activeSession != null) {
+                    openWorkout(activeSession.id)
+                } else {
+                    autoStartTodayWorkout = true
+                    openRoot(Screen.Today)
+                }
+            }
+
+            AppLaunchRequest.None -> Unit
+        }
+    }
+
     val localDataViewModel: LocalDataViewModel = viewModel(
         key = "wallcrawl-local-data",
-        factory = LocalDataViewModel.provideFactory(contentResolver, container.localDataBackupRepository)
+        factory = LocalDataViewModel.provideFactory(
+            contentResolver = contentResolver,
+            repository = container.localDataBackupRepository,
+            healthConnectCoordinator = container.healthConnectCoordinator
+        )
     )
     LocalDataOutcomeEffect(
         viewModel = localDataViewModel,
@@ -394,7 +437,9 @@ private fun WallCrawlAppContent(
                     programState = programState,
                     onManageProgram = { navController.navigate(AppRoutes.PROGRAM) },
                     onRetryProgram = programViewModel::retry,
-                    onEditTemplate = { navController.navigate(AppRoutes.editTemplate(it)) }
+                    onEditTemplate = { navController.navigate(AppRoutes.editTemplate(it)) },
+                    autoStartRequested = autoStartTodayWorkout,
+                    onAutoStartHandled = { autoStartTodayWorkout = false }
                 )
             }
 
@@ -549,11 +594,27 @@ private fun WallCrawlAppContent(
                         userProfileRepository = container.userProfileRepository
                     )
                 )
+                val healthConnectViewModel: HealthConnectViewModel = viewModel(
+                    factory = HealthConnectViewModel.provideFactory(
+                        coordinator = container.healthConnectCoordinator
+                    )
+                )
+                val remindersViewModel: WorkoutRemindersViewModel = viewModel(
+                    factory = WorkoutRemindersViewModel.provideFactory(
+                        coordinator = container.workoutReminderCoordinator
+                    )
+                )
+                val healthConnectState by healthConnectViewModel.uiState.collectAsState()
+                val remindersState by remindersViewModel.uiState.collectAsState()
                 ProfileScreen(
                     viewModel = profileViewModel,
                     onBack = { navController.popBackStack() },
                     onOpenCredits = { navController.navigate(AppRoutes.CREDITS) },
                     onPersonalize = ::openPersonalize,
+                    healthConnectSummary = healthConnectState.status,
+                    reminderSchedule = remindersState.schedule,
+                    healthConnectSection = { HealthConnectSection(viewModel = healthConnectViewModel) },
+                    remindersSection = { WorkoutRemindersSection(viewModel = remindersViewModel) },
                     localDataSection = { LocalDataSection(viewModel = localDataViewModel) },
                     timerPreferencesRepository = container.workoutTimerPreferencesRepository
                 )

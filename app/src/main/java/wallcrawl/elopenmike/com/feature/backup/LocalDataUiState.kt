@@ -49,6 +49,9 @@ sealed interface LocalDataMessage {
         val restoreNeedsEmptyApp = Failure(R.string.local_data_restore_needs_empty_app)
         val restoreFailed = Failure(R.string.local_data_restore_failed)
         val deleteFailed = Failure(R.string.local_data_delete_failed)
+        val deleteHealthConnectPermissionRevoked = Failure(R.string.local_data_delete_hc_permission_revoked)
+        val deleteHealthConnectUnavailable = Failure(R.string.local_data_delete_hc_unavailable)
+        val deleteHealthConnectFailed = Failure(R.string.local_data_delete_hc_failed)
     }
 }
 
@@ -86,6 +89,8 @@ data class LocalDataUiState(
     val restoreEligibilityUnknown: Boolean = false,
     val message: LocalDataMessage? = null,
     val isConfirmingDelete: Boolean = false,
+    val trackedHealthConnectExports: Int = 0,
+    val deleteHealthConnectFirst: Boolean = false,
     /** Set once after a restore, so the host screen can move to the right destination. */
     val restoredOnboardingCompleted: Boolean? = null,
     /** Set once after a successful deletion, so the host screen can return to onboarding. */

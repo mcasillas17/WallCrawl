@@ -68,7 +68,9 @@ fun TodayScreen(
     modifier: Modifier = Modifier,
     onOpenProfile: () -> Unit = {},
     onPersonalize: () -> Unit = {},
-    onEditTemplate: ((String) -> Unit)? = null
+    onEditTemplate: ((String) -> Unit)? = null,
+    autoStartRequested: Boolean = false,
+    onAutoStartHandled: () -> Unit = {}
 ) {
     val pending by viewModel.pendingConditions.collectAsState()
     val selected by viewModel.planningIntent.collectAsState()
@@ -89,6 +91,29 @@ fun TodayScreen(
     val workout = ready?.suggestedWorkout
     val name = workout?.let { generatedWorkoutTitle(it.title) }.orEmpty()
     val rationale = workout?.let { generatedWorkoutRationale(it.rationale, it.unavailableFocusMuscles, it.rankingReasons) }.orEmpty()
+
+    LaunchedEffect(autoStartRequested, state, pending) {
+        if (!autoStartRequested) return@LaunchedEffect
+        if (active != null) {
+            onAutoStartHandled()
+            onResumeWorkout(active.id)
+            return@LaunchedEffect
+        }
+        when (state) {
+            TodayUiState.Loading, is TodayUiState.Preparing -> Unit
+            is TodayUiState.Error -> onAutoStartHandled()
+            is TodayUiState.Success -> {
+                onAutoStartHandled()
+                if (!pending.pendingFailed && pending.pending.isNullOrEmpty() && workout != null) {
+                    viewModel.startWorkout(name, rationale, workout) { id ->
+                        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                            onStartWorkout(id)
+                        }
+                    }
+                }
+            }
+        }
+    }
     TodayContent(
         state = state, visualProvider = visualProvider, modifier = modifier,
         onStartWorkout = {

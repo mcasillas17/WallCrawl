@@ -6,8 +6,11 @@ import android.content.Context
 import android.os.Bundle
 import androidx.core.content.pm.PackageInfoCompat
 import java.util.concurrent.atomic.AtomicInteger
-import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import wallcrawl.elopenmike.com.core.preferences.SharedPreferencesWorkoutTimerPreferencesRepository
 import wallcrawl.elopenmike.com.core.preferences.WorkoutTimerPreferencesRepository
@@ -18,6 +21,23 @@ import wallcrawl.elopenmike.com.feature.workout.RestTimerCoordinator
 import wallcrawl.elopenmike.com.feature.workout.RestTimerNotificationBridge
 import wallcrawl.elopenmike.com.feature.workout.TimerAlertFeedback
 import wallcrawl.elopenmike.com.core.exercise.visual.ExercisePlayback
+import wallcrawl.elopenmike.com.core.health.AndroidHealthConnectGateway
+import wallcrawl.elopenmike.com.core.health.HealthConnectExportStore
+import wallcrawl.elopenmike.com.core.health.HealthConnectGateway
+import wallcrawl.elopenmike.com.core.health.HealthConnectPreferencesStore
+import wallcrawl.elopenmike.com.core.health.HealthConnectSyncCoordinator
+import wallcrawl.elopenmike.com.core.health.RoomHealthConnectExportStore
+import wallcrawl.elopenmike.com.core.health.SharedPrefsHealthConnectPreferencesStore
+import wallcrawl.elopenmike.com.core.reminders.AndroidWorkoutReminderNotifier
+import wallcrawl.elopenmike.com.core.reminders.SharedPrefsWorkoutReminderPreferencesStore
+import wallcrawl.elopenmike.com.core.reminders.WorkManagerWorkoutReminderScheduler
+import wallcrawl.elopenmike.com.core.reminders.WorkoutReminderCoordinator
+import wallcrawl.elopenmike.com.core.reminders.WorkoutReminderNotifier
+import wallcrawl.elopenmike.com.core.reminders.WorkoutReminderPreferencesStore
+import wallcrawl.elopenmike.com.core.reminders.WorkoutReminderScheduler
+import wallcrawl.elopenmike.com.core.widget.GlanceWidgetUpdater
+import wallcrawl.elopenmike.com.core.widget.WidgetSnapshotReader
+import wallcrawl.elopenmike.com.core.widget.WidgetUpdater
 import wallcrawl.elopenmike.com.core.exercise.visual.IllustrationCatalog
 import wallcrawl.elopenmike.com.core.ai.FakeWorkoutPlanner
 import wallcrawl.elopenmike.com.core.ai.GeneratedWorkoutValidator
@@ -94,6 +114,16 @@ interface AppContainer {
     val restTimerCoordinator: RestTimerCoordinator
     val timerAlertFeedback: TimerAlertFeedback
     val restTimerNotificationBridge: RestTimerNotificationBridge
+    val healthConnectGateway: HealthConnectGateway
+    val healthConnectPreferencesStore: HealthConnectPreferencesStore
+    val healthConnectExportStore: HealthConnectExportStore
+    val healthConnectCoordinator: HealthConnectSyncCoordinator
+    val widgetSnapshotReader: WidgetSnapshotReader
+    val widgetUpdater: WidgetUpdater
+    val workoutReminderPreferencesStore: WorkoutReminderPreferencesStore
+    val workoutReminderScheduler: WorkoutReminderScheduler
+    val workoutReminderNotifier: WorkoutReminderNotifier
+    val workoutReminderCoordinator: WorkoutReminderCoordinator
 }
 
 class DefaultAppContainer(private val context: Context) : AppContainer {
@@ -105,6 +135,12 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
      * than each guarding only itself.
      */
     private val localDataWriteGate = Mutex()
+
+    /**
+     * Isolated scope for best-effort, non-blocking side effects after local Room commits
+     * (opt-in Health Connect export, Glance widget refresh, reminder dismissal).
+     */
+    private val integrationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private val workoutGuideCatalogStore: WorkoutGuideCatalogStore by lazy {
         WorkoutGuideCatalogStore(context.assets)
@@ -139,7 +175,10 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             localDataWriteGate = localDataWriteGate,
             conditionReassessmentDao = database.conditionReassessmentDao(),
             conditionSupport = { conditionSupportStore.load() },
-            exerciseCatalog = bundledExerciseCatalog
+            exerciseCatalog = bundledExerciseCatalog,
+            onProfileChanged = {
+                integrationScope.launch { runCatching { widgetUpdater.refresh() } }
+            }
         )
     }
 
@@ -161,7 +200,19 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
                 workoutGenerationContextBuilder.buildInTransaction(intent, index, read, support, overrides)
             },
             validateGenerated = { workout, generation -> programValidator.validate(workout, generation, allowRepair = false) },
-            programValidator = programValidator
+            programValidator = programValidator,
+            onWorkoutCompleted = { sessionId ->
+                integrationScope.launch {
+                    runCatching { healthConnectCoordinator.exportCompletedSessionIfEnabled(sessionId) }
+                    runCatching { workoutReminderCoordinator.cancelActiveReminderNotification() }
+                }
+            },
+            onWorkoutStateChanged = {
+                integrationScope.launch {
+                    runCatching { workoutReminderCoordinator.cancelActiveReminderNotification() }
+                    runCatching { widgetUpdater.refresh() }
+                }
+            }
         )
     }
 
@@ -236,7 +287,15 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             catalogCommit = {
                 workoutGuideCatalogStore.currentSnapshot()?.catalogVersion
             },
-            localDataWriteGate = localDataWriteGate
+            localDataWriteGate = localDataWriteGate,
+            onLocalDataDeleted = {
+                runCatching { healthConnectCoordinator.clearLocalPreference() }
+                runCatching { workoutReminderCoordinator.clearAll() }
+                integrationScope.launch { runCatching { widgetUpdater.refresh() } }
+            },
+            onLocalDataRestored = {
+                integrationScope.launch { runCatching { widgetUpdater.refresh() } }
+            }
         )
     }
 
@@ -335,6 +394,58 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 
     override val restTimerNotificationBridge: RestTimerNotificationBridge by lazy {
         AndroidRestTimerNotificationBridge(context)
+    }
+
+    override val healthConnectGateway: HealthConnectGateway by lazy {
+        AndroidHealthConnectGateway(context.applicationContext)
+    }
+
+    override val healthConnectPreferencesStore: HealthConnectPreferencesStore by lazy {
+        SharedPrefsHealthConnectPreferencesStore(context.applicationContext)
+    }
+
+    override val healthConnectExportStore: HealthConnectExportStore by lazy {
+        RoomHealthConnectExportStore(database.healthConnectExportDao())
+    }
+
+    override val healthConnectCoordinator: HealthConnectSyncCoordinator by lazy {
+        HealthConnectSyncCoordinator(
+            gateway = healthConnectGateway,
+            exportStore = healthConnectExportStore,
+            preferencesStore = healthConnectPreferencesStore,
+            loadSession = { sessionId -> workoutRepository.getSessionById(sessionId) }
+        )
+    }
+
+    override val widgetSnapshotReader: WidgetSnapshotReader by lazy {
+        WidgetSnapshotReader(
+            database = database,
+            progressCalculator = progressCalculator
+        )
+    }
+
+    override val widgetUpdater: WidgetUpdater by lazy {
+        GlanceWidgetUpdater(context.applicationContext)
+    }
+
+    override val workoutReminderPreferencesStore: WorkoutReminderPreferencesStore by lazy {
+        SharedPrefsWorkoutReminderPreferencesStore(context.applicationContext)
+    }
+
+    override val workoutReminderScheduler: WorkoutReminderScheduler by lazy {
+        WorkManagerWorkoutReminderScheduler(context.applicationContext)
+    }
+
+    override val workoutReminderNotifier: WorkoutReminderNotifier by lazy {
+        AndroidWorkoutReminderNotifier(context.applicationContext)
+    }
+
+    override val workoutReminderCoordinator: WorkoutReminderCoordinator by lazy {
+        WorkoutReminderCoordinator(
+            preferencesStore = workoutReminderPreferencesStore,
+            scheduler = workoutReminderScheduler,
+            notifier = workoutReminderNotifier
+        )
     }
 
     private companion object {

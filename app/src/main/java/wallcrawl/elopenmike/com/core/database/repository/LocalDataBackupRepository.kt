@@ -135,7 +135,9 @@ class OfflineLocalDataBackupRepository(
     private val appVersionCode: Long,
     private val catalogCommit: () -> String?,
     private val localDataWriteGate: Mutex = Mutex(),
-    private val currentTimeMillis: () -> Long = System::currentTimeMillis
+    private val currentTimeMillis: () -> Long = System::currentTimeMillis,
+    private val onLocalDataDeleted: suspend () -> Unit = {},
+    private val onLocalDataRestored: suspend () -> Unit = {}
 ) : LocalDataBackupRepository {
 
     override suspend fun isRestoreAllowed(): Boolean = backupDao.isEmptyDestination()
@@ -183,6 +185,7 @@ class OfflineLocalDataBackupRepository(
         // itself, so a second restore that got this far while the first was committing is
         // refused rather than merged.
         localDataWriteGate.withLock { backupDao.restoreIntoEmptyDestination(rows) }
+        onLocalDataRestored()
         return LocalDataRestoreResult(
             onboardingCompleted = archive.snapshot.profile?.onboardingCompleted == true,
             sessionCount = archive.snapshot.sessions.size,
@@ -190,8 +193,11 @@ class OfflineLocalDataBackupRepository(
         )
     }
 
-    override suspend fun deleteAllLocalData() = localDataWriteGate.withLock {
-        backupDao.deleteAll()
+    override suspend fun deleteAllLocalData() {
+        localDataWriteGate.withLock {
+            backupDao.deleteAll()
+        }
+        onLocalDataDeleted()
     }
 
     private suspend fun readSnapshot(): LocalDataSnapshot {

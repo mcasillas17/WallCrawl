@@ -98,7 +98,8 @@ class OfflineUserProfileRepository(
     private val localDataWriteGate: Mutex = Mutex(),
     private val conditionReassessmentDao: ConditionReassessmentDao? = null,
     private val conditionSupport: (suspend () -> ConditionSupportCatalog)? = null,
-    private val exerciseCatalog: ExerciseCatalog? = null
+    private val exerciseCatalog: ExerciseCatalog? = null,
+    private val onProfileChanged: () -> Unit = {}
 ) : UserProfileRepository {
 
     override fun getUserProfile(): Flow<UserProfile> {
@@ -112,6 +113,7 @@ class OfflineUserProfileRepository(
 
     override suspend fun saveUserProfile(profile: UserProfile) {
         localDataWriteGate.withLock { writeProfile(profile) }
+        onProfileChanged()
     }
 
     override suspend fun saveProfile(profile: UserProfile) {
@@ -447,9 +449,16 @@ class OfflineUserProfileRepository(
      * is written — which also means nothing is written after a deletion in that case.
      */
     private suspend fun mutateProfile(transform: (UserProfile) -> UserProfile?) {
-        localDataWriteGate.withLock {
-            transform(readOrBootstrapProfile())?.let { updated -> writeProfile(updated) }
+        val changed = localDataWriteGate.withLock {
+            val updated = transform(readOrBootstrapProfile())
+            if (updated != null) {
+                writeProfile(updated)
+                true
+            } else {
+                false
+            }
         }
+        if (changed) onProfileChanged()
     }
 
     /** Caller must hold [localDataWriteGate]: this inserts the bootstrap row when absent. */
