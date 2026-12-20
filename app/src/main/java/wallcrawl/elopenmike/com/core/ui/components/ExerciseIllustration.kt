@@ -101,7 +101,11 @@ private fun ExerciseIllustrationContent(
         produceState<List<PlaybackFrame>>(emptyList()) {
             val id = exercise?.id ?: return@produceState
             val resolved = if (originals) visualProvider.framesFor(id) else visualProvider.framesFor(id, variant)
-            value = if (thumbnail) resolved.take(1).map(::PlaybackFrame) else visualProvider.playbackFor(resolved)
+            value = if (thumbnail) {
+                resolved.take(1).map { PlaybackFrame(it.copy(motion = null)) }
+            } else {
+                visualProvider.playbackFor(resolved)
+            }
         }
     }
     var frameIndex by remember(frames) { mutableIntStateOf(0) }
@@ -149,7 +153,7 @@ private fun ExerciseIllustrationContent(
                     text = stringResource(
                         R.string.illustration_frame_counter,
                         LocaleFormatting.formatCount(frameIndex + 1, locale),
-                        LocaleFormatting.formatCount(frames.size, locale)
+                        LocaleFormatting.formatCount(frames.first().visual.motion?.poses ?: frames.size, locale)
                     ),
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -168,14 +172,14 @@ private fun ExerciseSequence(
     onError: () -> Unit
 ) {
     val modifier = Modifier.fillMaxSize().padding(8.dp)
-    if (frames.size == 1) {
-        ExerciseFrame(frames.single().visual, exerciseName, modifier, onError = onError)
-        return
-    }
-
     val motion = frames.first().visual.motion
     if (motion != null) {
         MotionIllustration(frames, motion, exerciseName, modifier, onFrame, onError)
+        return
+    }
+
+    if (frames.size == 1) {
+        ExerciseFrame(frames.single().visual, exerciseName, modifier, onError = onError)
         return
     }
 

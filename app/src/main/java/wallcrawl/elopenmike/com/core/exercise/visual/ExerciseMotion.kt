@@ -17,19 +17,6 @@ internal fun motionFrames(
     variant: IllustrationVariant,
     source: ExerciseVisual
 ): List<ExerciseVisual>? {
-    val motion = when (id) {
-        "ab-wheel" -> ExerciseMotion(7, 3600)
-        "hack-squat" -> ExerciseMotion(5, 3200)
-        "seal-jack" -> ExerciseMotion(9, 1500)
-        "walking-lunge" -> ExerciseMotion(16, 4400, continuous = true)
-        "glute-bridge" -> ExerciseMotion(5, 3000)
-        "seated-anchored-band-ankle-dorsiflexion",
-        "seated-anchored-band-ankle-inversion",
-        "seated-anchored-band-ankle-eversion",
-        "standing-band-external-rotation-at-side-zero-to-forty-five" -> ExerciseMotion(5, 3200)
-        else -> return null
-    }
-    return (1..motion.poses).map { index ->
-        source.copy(assetPath = "exercise-motion/${variant.assetDirectory}/$id/frame-$index.svg", motion = motion)
-    }
+    val motion = catalogMotion(id) ?: return null
+    return listOf(source.copy(assetPath = "exercise-motion/${variant.assetDirectory}/$id.svg", motion = motion))
 }

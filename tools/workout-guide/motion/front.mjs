@@ -7,6 +7,10 @@ export function frontLeg(p, hip, ankle, female) {
     female ? gear : ink,
   );
   q.line('M-10 42Q-9 70 -4 79 M-7 91Q-1 100 6 92 M8 114Q11 125 6 142 M-8 183Q0 186 9 183');
+  frontShoe(p, ankle);
+}
+
+export function frontShoe(p, ankle) {
   const shoe = p.at(ankle);
   shoe.path('M-9 -6Q-14 5 -13 16Q-8 23 15 19Q25 19 20 12L11 4L8 -6Q0 -10 -9 -6Z', dark);
   shoe.line('M-13 13Q6 19 20 13 M-6 -1L8 -1 M-4 4L9 4 M-3 8L11 8');

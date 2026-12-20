@@ -1,6 +1,6 @@
 # Condition research exercises and artwork
 
-The exercise catalog contains 331 movements. Its 29 WallCrawl additions have 174 published PNG frame slots. Every slot has a 512-pixel SVG trace. The four latest exercises also have matching vector outlines for continuous motion. Each row below opens the original study or guideline and the versioned artwork for both app variants.
+The exercise catalog contains 331 movements. Its 29 WallCrawl additions have 174 published PNG frame slots. Every slot has a 512-pixel SVG trace. Moving exercises also have compact vector animations for both demonstrators. The [retained band outlines](../../art/condition-exercises/exercise-motion/) match the source hashes in the generation records. Each row below opens the original study or guideline and the versioned artwork for both app variants.
 
 Open **Exercises → Condition reference** to search all 50 conditions in English or Spanish. Each publication lists the catalog illustrations for the precise movements described by that source. The research reference is available offline. Opening a publication uses the device’s browser.
 

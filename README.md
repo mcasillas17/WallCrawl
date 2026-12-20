@@ -958,8 +958,8 @@ closes after selection. Exercise artwork follows that
 single profile setting: female artwork for Woman, male artwork for the other
 options. Exercise screens have no separate gender or illustration selector.
 Both artwork sets cover 331 exercises, including 29 WallCrawl additions.
-Nine exercises use continuously interpolated drawings for both demonstrators.
-The other exercises use registered poses or a single illustration for holds.
+Both demonstrators have smooth offline animations for 302 moving exercises.
+The 29 holds, static stretches and numbered sequence chart stay still.
 
 <p align="center">
   <img src="art/screenshots/onboarding-gender-dropdown.png" width="32%" alt="Onboarding with codename and the optional gender dropdown grouped in one card" />

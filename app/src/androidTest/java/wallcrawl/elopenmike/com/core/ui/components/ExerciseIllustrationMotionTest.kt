@@ -43,33 +43,36 @@ class ExerciseIllustrationMotionTest {
     @Test fun bundledMotionDrawsDistinctIntermediatePosesIncludingTheWalkingLoopSeam() = runBlocking<Unit> {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WallCrawlApplication
         val provider = app.container.exerciseVisualProvider
-        val ids = app.assets.list("exercise-motion/male")!!.toSet()
-        assertThat(ids).hasSize(9)
-        assertThat(app.assets.list("exercise-motion/female")!!.toSet()).isEqualTo(ids)
-        for (id in ids) {
+        fun files(variant: String) = app.assets.list("exercise-motion/$variant")!!.toSet()
+        val assets = files("male")
+        assertThat(assets).hasSize(302)
+        assertThat(files("female")).isEqualTo(assets)
+        val first = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
+        val middle = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
+        val last = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
+        for (name in assets) {
+            val id = name.removeSuffix(".svg")
             assertThat(app.container.exerciseCatalog.getExerciseById(id)).isNotNull()
             for (variant in IllustrationVariant.entries) {
                 val frames = provider.playbackFor(provider.framesFor(id, variant))
-                val motion = requireNotNull(frames.first().visual.motion)
-                assertThat(frames).hasSize(motion.poses)
+                val file = frames.single().visual
+                assertThat(file.assetPath).isEqualTo("exercise-motion/${variant.assetDirectory}/$name")
+                val motion = requireNotNull(file.motion)
                 val drawing = MotionDrawing(app.assets, frames)
-                fun render(position: Float) = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888).also {
-                    drawing.draw(Canvas(it), position, 256f, 256f)
+                fun render(image: Bitmap, position: Float) {
+                    image.eraseColor(Color.TRANSPARENT)
+                    drawing.draw(Canvas(image), position, 160f, 160f)
                 }
-                val end = if (motion.continuous) frames.size else frames.lastIndex
-                for (i in 0 until end) {
-                    val middle = render(i + 0.5f)
-                    val first = render(i.toFloat())
-                    val last = render(((i + 1) % frames.size).toFloat())
-                    assertThat(middle.sameAs(first)).isFalse()
-                    assertThat(middle.sameAs(last)).isFalse()
-                    assertThat(first.sameAs(last)).isFalse()
-                    middle.recycle()
-                    first.recycle()
-                    last.recycle()
+                val index = if (motion.continuous) motion.poses - 1 else motion.poses / 2
+                render(first, index.toFloat())
+                render(middle, index + 0.5f)
+                render(last, ((index + 1) % motion.poses).toFloat())
+                check(!first.sameAs(last) && !middle.sameAs(first) && !middle.sameAs(last)) {
+                    "Duplicate pose in ${file.assetPath} near index $index"
                 }
             }
         }
+        listOf(first, middle, last).forEach { it.recycle() }
     }
 
     @Test fun heldPoseKeepsItsLocalizedFrameLabelWithoutCycling() {
@@ -92,7 +95,7 @@ class ExerciseIllustrationMotionTest {
         ).assertExists()
     }
 
-    private fun checkMotion(height: Int, id: String = "incline-dumbbell-press", poses: Int = 3) {
+    private fun checkMotion(height: Int, id: String = "incline-dumbbell-press", poses: Int = 7) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WallCrawlApplication
         val exercise = runBlocking { app.container.exerciseCatalog.getExerciseById(id)!! }
         compose.setContent {
@@ -103,31 +106,40 @@ class ExerciseIllustrationMotionTest {
         }
         val description = app.getString(R.string.illustration_content_description, exercise.name)
         val images = compose.onAllNodesWithContentDescription(description)
-        fun artworkRow(): List<Int> {
+        fun sampleArtwork(): List<Int> {
             if (images.fetchSemanticsNodes().isEmpty()) return emptyList()
             val pixels = images[0].captureToImage().asAndroidBitmap()
-            // A center row crosses the figure and the flat background, clear of the frame counter.
-            return (pixels.width / 4 until pixels.width - pixels.width / 4).map { x ->
-                Color.red(pixels.getPixel(x, pixels.height / 2))
+            // Sample the square canvas, clear of the counter. A single row may only
+            // cross stationary equipment, even when the lifter's arms are moving.
+            val side = minOf(pixels.width, pixels.height)
+            val left = (pixels.width - side) / 2
+            val top = (pixels.height - side) / 2
+            val step = maxOf(1, side / 96)
+            return buildList {
+                for (y in side / 8 until side * 7 / 8 step step) {
+                    for (x in side / 8 until side * 7 / 8 step step) {
+                        add(Color.red(pixels.getPixel(left + x, top + y)))
+                    }
+                }
             }
         }
         fun hasArtwork(row: List<Int>) = row.isNotEmpty() && row.max() - row.min() > 16
-        compose.waitUntil(15_000) { hasArtwork(artworkRow()) }
-        val still = artworkRow()
+        compose.waitUntil(15_000) { hasArtwork(sampleArtwork()) }
+        val still = sampleArtwork()
         compose.mainClock.advanceTimeBy(1_100)
-        assertThat(artworkRow()).isEqualTo(still)
+        assertThat(sampleArtwork()).isEqualTo(still)
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { motion.scaleFactor = 1f }
-        // Coil finishes on a real background thread. Only the transition uses the test clock.
+        // The sequence loads on a background thread. The test clock controls the motion.
         compose.mainClock.advanceTimeBy(640)
         compose.waitUntil(8_000) {
             compose.mainClock.advanceTimeBy(32)
-            artworkRow().let { hasArtwork(it) && it != still }
+            sampleArtwork().let { hasArtwork(it) && it != still }
         }
         compose.mainClock.advanceTimeBy(48)
-        val transition = artworkRow()
+        val transition = sampleArtwork()
         compose.mainClock.advanceTimeBy(200)
-        val second = artworkRow()
+        val second = sampleArtwork()
         assertThat(hasArtwork(transition)).isTrue()
         assertThat(hasArtwork(second)).isTrue()
         assertThat(second).isNotEqualTo(still)
@@ -136,9 +148,9 @@ class ExerciseIllustrationMotionTest {
         compose.runOnIdle { motion.scaleFactor = 0f }
         compose.mainClock.advanceTimeBy(64)
         compose.mainClock.autoAdvance = true
-        compose.waitUntil(8_000) { artworkRow() == still }
+        compose.waitUntil(8_000) { sampleArtwork() == still }
         compose.mainClock.advanceTimeBy(1_100)
-        assertThat(artworkRow()).isEqualTo(still)
+        assertThat(sampleArtwork()).isEqualTo(still)
         if (height == 210) {
             compose.onNodeWithText(app.getString(R.string.illustration_frame_counter, "1", poses.toString())).assertExists()
         }

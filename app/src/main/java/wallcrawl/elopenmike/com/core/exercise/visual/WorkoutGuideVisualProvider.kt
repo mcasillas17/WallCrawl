@@ -28,6 +28,7 @@ class WorkoutGuideVisualProvider(
         val id = WallStretchIdentity.forLookup(exerciseId.trim().lowercase(Locale.ROOT))
         val originals = catalogFrames(id)
         if (originals.isEmpty()) return originals
+        if (isHeldIllustration(id)) return originals.take(1)
         return motionFrames(id, IllustrationVariant.MALE, originals.first()) ?: originals
     }
 
@@ -38,8 +39,9 @@ class WorkoutGuideVisualProvider(
         motionFrames(id, variant, originals.first())?.let { return it }
         val paths = illustrations?.framesFor(id, variant).orEmpty()
         // A whole sequence falls back together, so an incomplete variant never alternates people.
-        return if (paths.size == 3) paths.mapIndexed { index, path ->
+        val resolved = if (paths.size == 3) paths.mapIndexed { index, path ->
             originals.getOrElse(index) { originals.first() }.copy(assetPath = path)
         } else originals
+        return if (isHeldIllustration(id)) resolved.take(1) else resolved
     }
 }

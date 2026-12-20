@@ -31,16 +31,14 @@ Train uses the first frame of the first prescribed exercise for the workout post
 It uses the profile's illustration variant, then tries the original artwork if the
 variant is unavailable. If both are unavailable, the title uses the available width.
 
-The active workout uses `ExerciseIllustration` for the inline and full-screen
-demonstrations. For conventional sequences, the player waits for the complete sequence to decode and blends
-between poses over 180 ms of each 850 ms step. Three poses play 1–2–3–2 and two
-poses play out and back. A single pose keeps a fixed 1-of-1 label in detail views and has no timer.
-Reduced motion shows the first playback pose. Changing the profile's illustration variant resets
-playback. An unavailable variant falls back to the original sequence as a unit.
+The active workout uses `ExerciseIllustration` for inline and full-screen demonstrations.
+Both profile sets cover all 331 exercises. The 302 moving exercises use continuous
+path interpolation. The other 29 use a single stable pose for a hold or stretch,
+or the complete numbered tendon-glide chart. They have no animation clock.
+Reduced motion and thumbnails show the first pose. Switching variants resets playback.
 
-The following captures show the real bundled SVGs in the exercise component after
-changing the profile gender in the test harness. The component itself contains no
-gender control. Both captures show frame 2 of the squat sequence.
+The following historical integration captures show the shared component after
+changing the profile gender in the test harness. Both show the earlier squat artwork.
 
 | Female artwork | Male artwork |
 | --- | --- |
@@ -48,21 +46,16 @@ gender control. Both captures show frame 2 of the squat sequence.
 
 ## Playback alignment
 
-[Playback placements](../app/src/main/assets/exercise-playback.json) are keyed
-by the resolved asset directory. Each array selects one-based source frame numbers
-in playback order. Optional `scale` resizes about the artwork center, `x` and `y`
-translate in fractions of the fitted square, and `opacity` tones down unusually
-heavy strokes. Missing entries use the source sequence unmodified. Thumbnails,
-posters, provenance and the pinned SVG bytes stay independent of playback.
+The [movement definitions](../tools/workout-guide/motion/catalog.mjs) assign every
+catalog ID to a drawing and a timing group or to a static illustration. Author
+each repetition in one coordinate system and mark stationary contacts with
+`fixed`. The compiler fits the union of control points across both demonstrators
+and the entire repetition to one 512-unit viewBox. A hand reaching out or a
+knee bending therefore cannot move the camera. Cycles such as walking use
+distinct alternating phases including the last-to-first transition. Reversible
+repetitions ease into each turnaround and reuse the same path back.
 
-The audit covers 331 exercises in each profile set and 302 upstream sequences.
-The other 29 exercises use the male artwork as their fallback. For new
-art, compare adjacent poses and the return leg. Match stationary contacts such
-as shoes, bench feet or a pull-up bar. Keep the same camera framing through
-the repetition, including intentional travel. Avoid centering the moving silhouette
-in each pose. Allow enough room for every pose in the sequence.
-
-Run the offline check from the repository root with the pinned authoring dependencies.
+Run the offline checks from the repository root.
 
 ```sh
 npm ci --prefix tools/workout-guide/authoring --ignore-scripts
@@ -70,34 +63,31 @@ node tools/workout-guide/motion/generate.mjs --check
 node tools/workout-guide/audit_exercise_playback.mjs > /tmp/wallcrawl-playback.csv
 ```
 
-The check decodes every source SVG at 512 × 512, validates placement ranges
-and rejects new clipping. It measures vertical spread for fixed floor contacts
-and horizontal spread for a subset with a planted stance. Blank measurements
-mean that the landmark check does not apply. A passing bounds check cannot
-establish that the drawing depicts the exercise correctly.
+The generator checks catalog coverage, path compatibility, fixed points, duplicate
+poses, the decoded coordinates of every pose, and a compressed payload limit.
+The raster audit decodes every historical SVG at 512 × 512 and renders every
+motion pose and midpoint, including loop seams. It checks for blanks and clipping,
+then measures vertical drift at grounded contacts and horizontal drift for planted
+stances. Empty measurement fields indicate that the landmark does not apply.
+These tests cannot establish correct exercise form.
 
-### Continuous motion
+### Compact motion format
 
-[Authored outlines](../tools/workout-guide/motion/) share one 512-unit drawing
-space. Running the generator without `--check` writes the [motion SVGs](../app/src/main/assets/exercise-motion/).
-The Android player reads this path-only subset off the main thread and interpolates
-matching control points on each display frame. Thumbnails and reduced motion
-use the first pose. The frame counter tracks the nearest authored pose.
+Running the generator without `--check` writes the [604 motion SVGs](../app/src/main/assets/exercise-motion/)
+and the [Android timing table](../app/src/main/java/wallcrawl/elopenmike/com/core/exercise/visual/CatalogMotion.kt).
+Each file is a standalone first pose, suitable for the regular SVG image loader.
+The root `data-deltas` attribute holds Base64-encoded zlib data. It stores each
+subsequent pose as signed 16-bit big-endian offsets from the preceding pose in
+tenths of a viewBox unit, in path and parameter order. Shapes and styles are
+shared by all poses in a file. Android decodes one selected sequence off the main
+thread and interpolates its matching path parameters at display refresh rate.
+The counter shows the nearest authored pose. No additional renderer is required.
 
-- Ab Wheel keeps the knees down and the hands on a single rolling wheel.
-  Hack Squat moves the carriage along the same rails with the feet on the plate.
-  These sequences replace the previous three single-pose workarounds.
-- Seal Jack opens the arms and legs together and returns to a clap. Walking
-  Lunge alternates the leading leg over a full stride, including the transition
-  from the last pose back to the first. The camera follows the athlete.
-- Glute Bridge keeps the shoulders and shoes anchored through the lowered pose.
-- Seated band dorsiflexion includes a closer view of the ankle. Inversion and
-  eversion place the anchor on opposite sides. The standing external rotation
-  keeps the upper arm beside the trunk.
-
-The pinned catalog and its historical SVGs remain available for provenance.
-Other two-pose loops still skip a duplicate or incompatible drawing, including
-the reversed male leg curl and the nearly transparent original Pallof press.
+The original [band source outlines](../art/condition-exercises/exercise-motion/)
+stay outside the APK for the generation ledger. The generator verifies that
+poses 1, 3 and 5 decode to these exact source SVGs. The pinned catalog,
+three-frame variant assets and [legacy placements](../app/src/main/assets/exercise-playback.json)
+remain available for provenance and compatibility.
 
 ## Packaging
 
@@ -138,9 +128,8 @@ review records for all 302 male sequences. The later playback alignment audit
 covered both sets separately and did not change the production review ledgers.
 [Playback previews and per-sequence notes](../art/pilots/female-exercises/animation-corrections-20260909/review/README.md)
 document the changes and remaining contour, alignment and phase-spacing variations.
-Bear crawl and crab walk show partial forward-and-return steps; cycling uses a
-limited pedal arc. These are not claims of anatomically perfect animation or
-qualified movement-expert approval.
+Those notes refer to the historical frame sets. The compact drawings use simplified
+projections of joints and equipment and have no qualified movement-expert sign-off.
 
 [Everkinetic](https://github.com/everkinetic/data) is the original pose-artwork
 reference. The source catalog also includes additional exercises and animation
@@ -168,4 +157,4 @@ unspecified gender. Newer unknown archive versions are rejected.
 
 ## Neutral research catalog additions
 
-The 29 WallCrawl exercises add 174 slots across the two variants, yielding 331 illustrated exercises and 1,986 variant SVGs. The nine continuous demonstrations use 124 additional key poses. Holds use one pose across all three slots. The tendon-glide sequence displays its complete numbered chart in every slot. The PNG masters, prompts and execution references are in the [artwork index](art/condition-exercises.md).
+The 29 WallCrawl exercises add 174 slots across the two variants, yielding 331 illustrated exercises and 1,986 variant SVGs. The compact motion files encode 5,202 key poses across both demonstrators. Holds use the first available pose. The tendon-glide sequence displays its complete numbered chart in every slot. The PNG masters, prompts and execution references are in the [artwork index](art/condition-exercises.md).

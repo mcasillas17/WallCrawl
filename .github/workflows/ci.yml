@@ -73,6 +73,7 @@ jobs:
           python3 tools/workout-guide/build_movement_review.py --check
           python3 tools/workout-guide/validate_catalog_supplement.py
           python3 tools/workout-guide/package_illustrations.py --check-bundled
+          node tools/workout-guide/motion/generate.mjs --check
 
       - name: Run release and CI tooling tests
         run: |
