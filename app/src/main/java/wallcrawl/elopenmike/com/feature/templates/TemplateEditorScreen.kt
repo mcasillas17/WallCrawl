@@ -1277,7 +1277,7 @@ private fun ExercisePickerSheet(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp),
+                    .weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(state.filteredExercises, key = Exercise::id) { exercise ->

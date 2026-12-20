@@ -79,6 +79,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import wallcrawl.elopenmike.com.R
+import wallcrawl.elopenmike.com.core.ui.adaptive.LocalWindowWidthClass
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlWordmark
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
@@ -121,8 +122,10 @@ internal fun ExerciseProgressRoute(
                     tint = if (sectionsExpanded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            IconButton(onClick = onOpenProfile) {
-                Icon(Icons.Outlined.AccountCircle, stringResource(R.string.guided_profile_settings))
+            if (!LocalWindowWidthClass.current.usesNavigationRail) {
+                IconButton(onClick = onOpenProfile) {
+                    Icon(Icons.Outlined.AccountCircle, stringResource(R.string.guided_profile_settings))
+                }
             }
         }
 

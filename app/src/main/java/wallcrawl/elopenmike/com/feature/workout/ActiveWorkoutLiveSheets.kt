@@ -296,7 +296,7 @@ internal fun SwapExerciseSheet(
                     LazyColumn(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(max = 420.dp),
+                            .weight(1f, fill = false),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(state.candidates, key = { it.exercise.id }) { candidate ->
@@ -569,7 +569,9 @@ internal fun AddExerciseSheet(
                 )
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp)
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
                 ) {
                     items(state.results, key = { it.id }) { exercise ->
                         val title = vocabulary.exerciseName(exercise.id, exercise.name)

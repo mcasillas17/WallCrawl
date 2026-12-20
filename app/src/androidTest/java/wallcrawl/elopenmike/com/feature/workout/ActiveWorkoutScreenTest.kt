@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -698,6 +700,52 @@ class ActiveWorkoutScreenTest {
         composeRule.onNodeWithText(text(R.string.guided_keep_training)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.guided_resume_later)).assertIsDisplayed()
         composeRule.onNodeWithText(text(R.string.guided_discard_workout)).assertIsDisplayed()
+    }
+
+    @Test
+    fun wideViewportRendersTwoPaneWorkoutWithDemonstrationAndSetLoggerSideBySide() {
+        composeRule.setContent {
+            val metrics = LocalResources.current.displayMetrics
+            val baseDensity = LocalDensity.current
+            val targetWidth = 800.dp
+            val targetHeight = 420.dp
+            val scaledDensity = minOf(
+                baseDensity.density,
+                (metrics.widthPixels * 0.95f) / targetWidth.value,
+                (metrics.heightPixels * 0.85f) / targetHeight.value
+            )
+            CompositionLocalProvider(LocalDensity provides Density(scaledDensity, fontScale = 1f)) {
+                WallCrawlTheme {
+                    ActiveWorkoutScreen(
+                        viewModel = viewModel,
+                        visualProvider = app.container.exerciseVisualProvider,
+                        onNavigateBack = {},
+                        onWorkoutFinished = {},
+                        modifier = Modifier.requiredSize(width = targetWidth, height = targetHeight)
+                    )
+                }
+            }
+        }
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag(WORKOUT_TWO_PANE_TEST_TAG).assertIsDisplayed()
+        composeRule.onNodeWithTag(WORKOUT_SINGLE_PANE_TEST_TAG).assertDoesNotExist()
+
+        val demo = composeRule.onNodeWithContentDescription("Expand ", substring = true)
+        val logButton = composeRule.onNodeWithText(text(R.string.guided_log_set))
+        demo.assertIsDisplayed()
+        logButton.performScrollTo().assertIsDisplayed()
+
+        val demoBounds = demo.getUnclippedBoundsInRoot()
+        val logBounds = logButton.getUnclippedBoundsInRoot()
+        assertThat(demoBounds.height.value).isAtLeast(120f)
+        assertThat(logBounds.left.value).isAtLeast(demoBounds.right.value)
+        assertThat(demoBounds.top.value).isLessThan(logBounds.bottom.value)
+
+        logButton.performClick()
+        composeRule.waitForIdle()
+        assertThat(runBlocking { repository.getActiveSessionOnce() }!!.exercises.single().sets.first().isCompleted).isTrue()
+        demo.assertIsDisplayed()
     }
 
     private fun showScreen() {
