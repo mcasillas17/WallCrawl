@@ -233,7 +233,7 @@ class HoldTimerAndScreenAwakeUiTest {
     }
 
     @Test
-    fun spanishLargeTextAt320dp_keepsHoldTimerAndPreferencesReachable() {
+    fun spanishLargeTextAt320dp_keepsTimerPreferencesReachable() {
         val locale = Locale.forLanguageTag("es-MX")
         val localized = app.createConfigurationContext(
             Configuration(app.resources.configuration).apply { setLocale(locale) }
@@ -243,15 +243,6 @@ class HoldTimerAndScreenAwakeUiTest {
             locale.toLanguageTag()
         )
         val prefs = InMemoryWorkoutTimerPreferencesRepository()
-        val repository = HoldUiTestRepository(durationSession("side-plank", targetSeconds = 45, restSeconds = 45))
-        val vm = ActiveWorkoutViewModel(
-            sessionId = SESSION_ID,
-            workoutRepository = repository,
-            exerciseCatalog = InMemoryExerciseCatalog(),
-            workoutHistoryAnalyzer = WorkoutHistoryAnalyzer(),
-            elapsedRealtimeClock = ManualClock(),
-            timerPreferencesRepository = prefs
-        )
 
         composeRule.setContent {
             val baseDensity = LocalDensity.current
@@ -287,8 +278,29 @@ class HoldTimerAndScreenAwakeUiTest {
             .performScrollTo()
             .assertHeightIsAtLeast(48.dp)
             .assertIsDisplayed()
+    }
 
-        // Also check the live active workout screen in Spanish at 320 dp / 1.8x.
+    @Test
+    fun spanishLargeTextAt320dp_keepsHoldTimerReachableInActiveWorkout() {
+        val locale = Locale.forLanguageTag("es-MX")
+        val localized = app.createConfigurationContext(
+            Configuration(app.resources.configuration).apply { setLocale(locale) }
+        )
+        val vocabulary = ExerciseVocabulary(
+            runBlocking { app.container.exerciseLocalizationSource.localization() },
+            locale.toLanguageTag()
+        )
+        val prefs = InMemoryWorkoutTimerPreferencesRepository()
+        val repository = HoldUiTestRepository(durationSession("side-plank", targetSeconds = 45, restSeconds = 45))
+        val vm = ActiveWorkoutViewModel(
+            sessionId = SESSION_ID,
+            workoutRepository = repository,
+            exerciseCatalog = InMemoryExerciseCatalog(),
+            workoutHistoryAnalyzer = WorkoutHistoryAnalyzer(),
+            elapsedRealtimeClock = ManualClock(),
+            timerPreferencesRepository = prefs
+        )
+
         composeRule.setContent {
             val baseDensity = LocalDensity.current
             CompositionLocalProvider(

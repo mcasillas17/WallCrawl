@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -99,16 +100,20 @@ fun WorkoutTimerPreferencesContent(
     val context = LocalContext.current
     var showPermissionDeniedNote by rememberSaveable { mutableStateOf(false) }
 
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted && NotificationPermissionHelper.canPostNotifications(context)) {
-            showPermissionDeniedNote = false
-            onRestNotificationChanged(true)
-        } else {
-            showPermissionDeniedNote = true
-            onRestNotificationChanged(false)
+    val permissionLauncher = if (LocalActivityResultRegistryOwner.current != null) {
+        rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.RequestPermission()
+        ) { granted ->
+            if (granted && NotificationPermissionHelper.canPostNotifications(context)) {
+                showPermissionDeniedNote = false
+                onRestNotificationChanged(true)
+            } else {
+                showPermissionDeniedNote = true
+                onRestNotificationChanged(false)
+            }
         }
+    } else {
+        null
     }
 
     val checkCanPost = hasNotificationPermission ?: {
@@ -134,7 +139,8 @@ fun WorkoutTimerPreferencesContent(
             return
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            !NotificationPermissionHelper.hasNotificationPermission(context)
+            !NotificationPermissionHelper.hasNotificationPermission(context) &&
+            permissionLauncher != null
         ) {
             runCatching {
                 permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
