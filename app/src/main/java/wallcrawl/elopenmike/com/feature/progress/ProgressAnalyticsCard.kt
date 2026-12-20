@@ -236,6 +236,11 @@ private fun LoadedContent(
     if (!analytics.hasWorkoutsInRange) return Body(stringResource(R.string.analytics_empty_range))
     // Classification and omission notes come before "no matches", so they can explain it.
     Body(metricDefinition(selection.metric, unit))
+    if (selection.scope is AnalyticsScope.Exercise &&
+        wallcrawl.elopenmike.com.core.model.CustomExercise.isCustomId(selection.scope.exerciseId)
+    ) {
+        Body(stringResource(R.string.custom_exercise_progress_disclosure))
+    }
     if (selection.scope is AnalyticsScope.Muscle) {
         Body(stringResource(if (selection.metric == AnalyticsMetric.REVIEWED_PRIMARY_DOSE) {
             R.string.analytics_muscle_dose_basis

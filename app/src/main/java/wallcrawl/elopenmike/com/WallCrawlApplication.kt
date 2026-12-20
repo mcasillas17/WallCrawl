@@ -28,7 +28,9 @@ import wallcrawl.elopenmike.com.core.ai.WorkoutGenerationContextBuilder
 import wallcrawl.elopenmike.com.core.ai.WorkoutHistoryAnalyzer
 import wallcrawl.elopenmike.com.core.ai.WorkoutPlanner
 import wallcrawl.elopenmike.com.core.database.WallCrawlDatabase
+import wallcrawl.elopenmike.com.core.database.repository.CustomExerciseRepository
 import wallcrawl.elopenmike.com.core.database.repository.LocalDataBackupRepository
+import wallcrawl.elopenmike.com.core.database.repository.OfflineCustomExerciseRepository
 import wallcrawl.elopenmike.com.core.database.repository.OfflineLocalDataBackupRepository
 import wallcrawl.elopenmike.com.core.database.repository.OfflineUserProfileRepository
 import wallcrawl.elopenmike.com.core.database.repository.OfflineWorkoutRepository
@@ -45,6 +47,7 @@ import wallcrawl.elopenmike.com.core.database.repository.WorkoutHistoryRepositor
 import wallcrawl.elopenmike.com.core.database.repository.OfflineWorkoutHistoryRepository
 import wallcrawl.elopenmike.com.core.database.repository.WorkoutTemplateRepository
 import wallcrawl.elopenmike.com.core.exercise.BundledExerciseCatalog
+import wallcrawl.elopenmike.com.core.exercise.CompositeExerciseCatalog
 import wallcrawl.elopenmike.com.core.exercise.ExerciseCatalog
 import wallcrawl.elopenmike.com.core.exercise.ExerciseFilter
 import wallcrawl.elopenmike.com.core.exercise.localization.ExerciseLocalizationSource
@@ -72,7 +75,9 @@ interface AppContainer {
     val weeklyDoseLedgerRepository: WeeklyDoseLedgerRepository
     val progressRepository: ProgressRepository
     val workoutTemplateRepository: WorkoutTemplateRepository
+    val customExerciseRepository: CustomExerciseRepository
     val localDataBackupRepository: LocalDataBackupRepository
+    val bundledExerciseCatalog: ExerciseCatalog
     val exerciseCatalog: ExerciseCatalog
     val exerciseLocalizationSource: ExerciseLocalizationSource
     val exerciseVisualProvider: ExerciseVisualProvider
@@ -109,7 +114,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         get() = workoutGuideCatalogStore
 
     override val conditionSupportStore: ConditionSupportStore by lazy {
-        ConditionSupportStore(context.assets, exerciseCatalog, prepareArtworkIdentity = { ids ->
+        ConditionSupportStore(context.assets, bundledExerciseCatalog, prepareArtworkIdentity = { ids ->
             ConditionArtworkIdentity.prepare(ids, exerciseVisualProvider) { path ->
                 context.assets.open(path).use { input ->
                     val bytes = input.readBytes()
@@ -134,7 +139,7 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
             localDataWriteGate = localDataWriteGate,
             conditionReassessmentDao = database.conditionReassessmentDao(),
             conditionSupport = { conditionSupportStore.load() },
-            exerciseCatalog = exerciseCatalog
+            exerciseCatalog = bundledExerciseCatalog
         )
     }
 
@@ -205,6 +210,13 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         )
     }
 
+    override val customExerciseRepository: CustomExerciseRepository by lazy {
+        OfflineCustomExerciseRepository(
+            database = database,
+            localDataWriteGate = localDataWriteGate
+        )
+    }
+
     /**
      * Owns user-driven export, restore, and deletion across every table.
      *
@@ -232,8 +244,17 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         ExerciseLocalizationStore(context.assets)
     }
 
-    override val exerciseCatalog: ExerciseCatalog by lazy {
+    override val bundledExerciseCatalog: ExerciseCatalog by lazy {
         BundledExerciseCatalog(workoutGuideCatalogStore, exerciseLocalizationSource)
+    }
+
+    override val exerciseCatalog: ExerciseCatalog by lazy {
+        CompositeExerciseCatalog(
+            bundled = bundledExerciseCatalog,
+            observeCustomExercises = customExerciseRepository::observeActiveExercises,
+            getCustomExerciseById = customExerciseRepository::getActiveExerciseById,
+            localizationSource = exerciseLocalizationSource
+        )
     }
 
     override val exerciseVisualProvider: ExerciseVisualProvider by lazy {
@@ -267,14 +288,14 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
      * uses, so the allowance a plan is checked against is the one it was built under.
      */
     override val programValidator: ProgramValidator by lazy {
-        ProgramValidator(GeneratedWorkoutValidator(exerciseCatalog))
+        ProgramValidator(GeneratedWorkoutValidator(bundledExerciseCatalog))
     }
 
     override val workoutGenerationContextBuilder: WorkoutGenerationContextBuilder by lazy {
         WorkoutGenerationContextBuilder(
             userProfileRepository = userProfileRepository,
             workoutRepository = workoutRepository,
-            exerciseCatalog = exerciseCatalog,
+            exerciseCatalog = bundledExerciseCatalog,
             exerciseFilter = exerciseFilter,
             historyAnalyzer = workoutHistoryAnalyzer,
             plannerFeatureFlags = PlannerFeatureFlags.PRODUCTION,

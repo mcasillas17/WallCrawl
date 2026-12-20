@@ -93,6 +93,9 @@ object LedgerSourceFingerprint {
         exerciseId: String,
         exercisesById: Map<String, Exercise>
     ): String {
+        if (wallcrawl.elopenmike.com.core.model.CustomExercise.isCustomId(exerciseId)) {
+            return line("mapping", exerciseId, "CUSTOM_EXERCISE")
+        }
         val exercise = exercisesById[exerciseId]
             ?: return line("mapping", exerciseId, "UNKNOWN_EXERCISE")
         val reviewed = exercise.reviewedMetadata

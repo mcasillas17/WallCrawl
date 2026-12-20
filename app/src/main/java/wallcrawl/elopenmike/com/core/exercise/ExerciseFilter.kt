@@ -30,6 +30,11 @@ class ExerciseFilter {
         val excludedIds = profile.planningExclusions.toSet()
 
         return allExercises.filter { exercise ->
+            // 0. User-created custom exercises are manual-only and never planned automatically.
+            if (exercise.isCustom) {
+                return@filter false
+            }
+
             // 1. Check exclusions
             if (exercise.id in excludedIds) {
                 return@filter false

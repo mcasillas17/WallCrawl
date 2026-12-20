@@ -60,6 +60,8 @@ import wallcrawl.elopenmike.com.feature.backup.RestoreFromArchiveButton
 import wallcrawl.elopenmike.com.feature.credits.CreditsScreen
 import wallcrawl.elopenmike.com.feature.credits.CreditsViewModel
 import wallcrawl.elopenmike.com.feature.conditions.ConditionReferenceScreen
+import wallcrawl.elopenmike.com.feature.exercises.CustomExerciseEditorScreen
+import wallcrawl.elopenmike.com.feature.exercises.CustomExerciseEditorViewModel
 import wallcrawl.elopenmike.com.feature.exercises.ExercisesScreen
 import wallcrawl.elopenmike.com.feature.exercises.ExercisesViewModel
 import wallcrawl.elopenmike.com.feature.onboarding.OnboardingScreen
@@ -478,7 +480,8 @@ private fun WallCrawlAppContent(
                 val exercisesViewModel: ExercisesViewModel = viewModel(
                     factory = ExercisesViewModel.provideFactory(
                         exerciseCatalog = container.exerciseCatalog,
-                        profile = container.userProfileRepository.getUserProfile()
+                        profile = container.userProfileRepository.getUserProfile(),
+                        customExerciseRepository = container.customExerciseRepository
                     )
                 )
                 val templates: WorkoutTemplatesViewModel = viewModel(
@@ -491,6 +494,8 @@ private fun WallCrawlAppContent(
                     viewModel = exercisesViewModel,
                     visualProvider = container.exerciseVisualProvider,
                     onOpenConditionReference = { navController.navigate(AppRoutes.CONDITION_REFERENCE) },
+                    onCreateCustomExercise = { navController.navigate(AppRoutes.CUSTOM_EXERCISE_NEW) },
+                    onEditCustomExercise = { navController.navigate(AppRoutes.editCustomExercise(it)) },
                     templatesViewModel = templates,
                     onCreateTemplate = { navController.navigate(AppRoutes.TEMPLATE_NEW) },
                     onEditTemplate = { navController.navigate(AppRoutes.editTemplate(it)) },
@@ -498,8 +503,42 @@ private fun WallCrawlAppContent(
                 )
             }
 
+            composable(AppRoutes.CUSTOM_EXERCISE_NEW) {
+                val editorViewModel: CustomExerciseEditorViewModel = viewModel(
+                    key = "new-custom-exercise",
+                    factory = CustomExerciseEditorViewModel.provideFactory(
+                        exerciseId = null,
+                        customExerciseRepository = container.customExerciseRepository
+                    )
+                )
+                CustomExerciseEditorScreen(
+                    viewModel = editorViewModel,
+                    onBack = { navController.popBackStack() },
+                    onFinished = { navController.popBackStack() }
+                )
+            }
+
+            composable(
+                route = AppRoutes.CUSTOM_EXERCISE_EDIT,
+                arguments = listOf(navArgument("exerciseId") { type = NavType.StringType })
+            ) { backStackEntry ->
+                val exerciseId = backStackEntry.arguments?.getString("exerciseId").orEmpty()
+                val editorViewModel: CustomExerciseEditorViewModel = viewModel(
+                    key = "edit-custom-exercise-$exerciseId",
+                    factory = CustomExerciseEditorViewModel.provideFactory(
+                        exerciseId = exerciseId,
+                        customExerciseRepository = container.customExerciseRepository
+                    )
+                )
+                CustomExerciseEditorScreen(
+                    viewModel = editorViewModel,
+                    onBack = { navController.popBackStack() },
+                    onFinished = { navController.popBackStack() }
+                )
+            }
+
             composable(AppRoutes.CONDITION_REFERENCE) {
-                ConditionReferenceScreen(container.exerciseCatalog, container.exerciseVisualProvider, onBack = { navController.popBackStack() })
+                ConditionReferenceScreen(container.bundledExerciseCatalog, container.exerciseVisualProvider, onBack = { navController.popBackStack() })
             }
 
             composable(AppRoutes.PROFILE) {
@@ -552,7 +591,10 @@ private fun WallCrawlAppContent(
                         timerAlertFeedback = container.timerAlertFeedback,
                         restTimerCoordinator = container.restTimerCoordinator,
                         restNotificationBridge = container.restTimerNotificationBridge,
-                        templateRepository = container.workoutTemplateRepository
+                        templateRepository = container.workoutTemplateRepository,
+                        deletedCustomExerciseLookup = { id ->
+                            container.customExerciseRepository.getExerciseIncludingDeleted(id)?.toExercise()
+                        }
                     )
                 )
                 ActiveWorkoutScreen(
@@ -600,7 +642,11 @@ private fun WallCrawlAppContent(
                         userProfileRepository = container.userProfileRepository,
                         exerciseCatalog = container.exerciseCatalog,
                         localizationSource = container.exerciseLocalizationSource,
-                        conditionContext = { container.workoutGenerationContextBuilder.build() }
+                        conditionContext = { container.workoutGenerationContextBuilder.build() },
+                        historicalCustomNames = {
+                            container.customExerciseRepository.getAllExercisesIncludingDeleted()
+                                .associate { it.id to it.name }
+                        }
                     )
                 )
                 TemplateEditorScreen(
@@ -623,7 +669,11 @@ private fun WallCrawlAppContent(
                         userProfileRepository = container.userProfileRepository,
                         exerciseCatalog = container.exerciseCatalog,
                         localizationSource = container.exerciseLocalizationSource,
-                        conditionContext = { container.workoutGenerationContextBuilder.build() }
+                        conditionContext = { container.workoutGenerationContextBuilder.build() },
+                        historicalCustomNames = {
+                            container.customExerciseRepository.getAllExercisesIncludingDeleted()
+                                .associate { it.id to it.name }
+                        }
                     )
                 )
                 TemplateEditorScreen(

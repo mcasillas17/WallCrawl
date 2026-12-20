@@ -18,7 +18,15 @@ data class Exercise(
     val reviewedMetadata: ReviewedExerciseMetadata? = null,
     val executionGuidance: String? = null
 ) {
+    /** True when this exercise lives in the reserved user-created custom namespace. */
+    val isCustom: Boolean get() = CustomExercise.isCustomId(id)
+
     init {
+        if (isCustom) {
+            require(source == null && programming == null && reviewedMetadata == null) {
+                "Custom exercises cannot carry bundled catalog source, legacy programming, or reviewed metadata."
+            }
+        }
         programming?.validateFor(type)
     }
 }

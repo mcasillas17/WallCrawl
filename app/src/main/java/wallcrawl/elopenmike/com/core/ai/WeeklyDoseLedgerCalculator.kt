@@ -213,6 +213,9 @@ private sealed interface LedgerAttribution {
 private fun WorkoutExercise.resolveAttribution(
     exercisesById: Map<String, Exercise>
 ): LedgerAttribution {
+    if (wallcrawl.elopenmike.com.core.model.CustomExercise.isCustomId(exerciseId)) {
+        return LedgerAttribution.Omitted(LedgerOmissionReason.CUSTOM_EXERCISE)
+    }
     val exercise = exercisesById[exerciseId]
         ?: return LedgerAttribution.Omitted(LedgerOmissionReason.UNKNOWN_EXERCISE)
     if (exercise.reviewedMetadata == null) {

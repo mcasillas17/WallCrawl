@@ -305,8 +305,11 @@ private fun IllustrationPlaceholder(exercise: Exercise?) {
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = exercise?.programming?.movementPattern?.let { stringResource(it.labelRes) }
-                ?: stringResource(R.string.illustration_motion_preview),
+            text = when {
+                exercise?.isCustom == true -> stringResource(R.string.custom_exercise_unreviewed_badge)
+                exercise?.programming?.movementPattern != null -> stringResource(exercise.programming.movementPattern.labelRes)
+                else -> stringResource(R.string.illustration_motion_preview)
+            },
             fontSize = 11.sp,
             color = TextMuted
         )

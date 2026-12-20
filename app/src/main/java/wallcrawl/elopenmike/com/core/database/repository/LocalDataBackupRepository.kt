@@ -18,6 +18,7 @@ import wallcrawl.elopenmike.com.core.database.dao.LocalDataBackupDao
 import wallcrawl.elopenmike.com.core.database.dao.LocalDataRows
 import wallcrawl.elopenmike.com.core.database.PERSISTED_LIST_SEPARATOR
 import wallcrawl.elopenmike.com.core.database.WALLCRAWL_SCHEMA_VERSION
+import wallcrawl.elopenmike.com.core.database.entity.toCustomExercise
 import wallcrawl.elopenmike.com.core.database.entity.toModel
 import wallcrawl.elopenmike.com.core.database.entity.toEntity
 import wallcrawl.elopenmike.com.core.database.entity.WorkoutExerciseEntity
@@ -233,7 +234,8 @@ class OfflineLocalDataBackupRepository(
             deloadPreferences = rows.deloadPreferences.firstOrNull()?.toDeloadPreferences(),
             programEnrollment = archivedProgramValue { rows.programEnrollments.firstOrNull()?.toProgramEnrollment() },
             programAssociations = archivedProgramValue { rows.programAssociations.map { it.toProgramAssociation() } },
-            pendingConditionReassessments = rows.pendingConditionReassessments.map { it.toModel() }
+            pendingConditionReassessments = rows.pendingConditionReassessments.map { it.toModel() },
+            customExercises = rows.customExercises.map { it.toCustomExercise() }
         )
     }
 
@@ -254,7 +256,8 @@ class OfflineLocalDataBackupRepository(
         deloadPreferences = listOfNotNull(deloadPreferences?.toEntity()),
         programEnrollments = listOfNotNull(programEnrollment?.toEntity()),
         programAssociations = programAssociations.map { it.toEntity() },
-        pendingConditionReassessments = pendingConditionReassessments.map { it.toEntity() }
+        pendingConditionReassessments = pendingConditionReassessments.map { it.toEntity() },
+        customExercises = customExercises.map { it.toEntity() }
     )
 
     private fun WorkoutTemplate.toTemplateEntity() = WorkoutTemplateEntity(

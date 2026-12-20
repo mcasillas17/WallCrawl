@@ -16,6 +16,7 @@ import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveFormat.SUPPORTED_ARC
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveFormat.CHECKSUM_ALGORITHM
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_CHARACTERS
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_COLLECTION_ITEMS
+import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_CUSTOM_EXERCISES
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_DISTANCE_METERS
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_DURATION_SECONDS
 import wallcrawl.elopenmike.com.core.backup.LocalDataArchiveLimits.MAX_EXERCISES_PER_SESSION
@@ -48,6 +49,7 @@ import wallcrawl.elopenmike.com.core.model.ProgramPosition
 import wallcrawl.elopenmike.com.core.model.ProgramSessionSnapshot
 import wallcrawl.elopenmike.com.core.model.ProgramStatus
 import wallcrawl.elopenmike.com.core.model.CapabilityLevel
+import wallcrawl.elopenmike.com.core.model.CustomExercise
 import wallcrawl.elopenmike.com.core.model.DeloadChoice
 import wallcrawl.elopenmike.com.core.model.DeloadChoiceStatus
 import wallcrawl.elopenmike.com.core.model.DeloadOffer
@@ -166,6 +168,9 @@ object LocalDataArchiveCodec {
             snapshot.templates.all { template -> template.exercises.all { it.supersetGroupId == null } } &&
                 snapshot.sessions.all { session -> session.exercises.all { it.supersetGroupId == null } }
             )) { "Superset grouping requires archive version 14." }
+        require(format.supportsCustomExercises || snapshot.customExercises.isEmpty()) {
+            "Custom exercises require archive version 15."
+        }
         require(format.supportsWorkoutPhases || snapshot.sessions.none { session ->
             session.exercises.any { it.prescription.purpose.isWorkoutPhase }
         }) { "Workout phases require archive version 10." }
@@ -392,6 +397,7 @@ object LocalDataArchiveCodec {
         val supportsExerciseSubstitutions get() = version >= 12
         val supportsEquipmentProfiles get() = version >= 13
         val supportsSupersets get() = version >= 14
+        val supportsCustomExercises get() = version >= 15
         val supportsContext get() =
             version >= 8 || (version == 7 && version7Layout != ArchiveV7Layout.REPORTED_CONDITIONS)
         val supportsReportsAndHolds get() =
@@ -472,6 +478,26 @@ object LocalDataArchiveCodec {
             }
             endArray()
         }
+        if (format.supportsCustomExercises && snapshot.customExercises.isNotEmpty()) {
+            name("customExercises").beginArray()
+            snapshot.customExercises.forEach { writeCustomExercise(it) }
+            endArray()
+        }
+        endObject()
+    }
+
+    private fun JsonWriter.writeCustomExercise(exercise: CustomExercise) {
+        beginObject()
+        name("id").value(exercise.id)
+        name("name").value(exercise.name)
+        name("exerciseType").value(exercise.type.name)
+        name("primaryMuscles").writeStringArray(exercise.primaryMuscles)
+        name("secondaryMuscles").writeStringArray(exercise.secondaryMuscles)
+        name("listedEquipment").writeStringArray(exercise.listedEquipment)
+        name("setupNotes").value(exercise.setupNotes)
+        name("createdAtEpochMillis").value(exercise.createdAtTimestamp)
+        name("updatedAtEpochMillis").value(exercise.updatedAtTimestamp)
+        exercise.deletedAtTimestamp?.let { name("deletedAtEpochMillis").value(it) }
         endObject()
     }
 
@@ -1025,6 +1051,7 @@ object LocalDataArchiveCodec {
         var programEnrollment: ProgramEnrollment? = null
         var programAssociations: List<ProgramAssociation> = emptyList()
         var pending: List<PendingConditionReassessment> = emptyList()
+        var customExercises: List<CustomExercise> = emptyList()
 
         readObject("archive data") { field ->
             when (field) {
@@ -1059,6 +1086,12 @@ object LocalDataArchiveCodec {
                     if (format.version < 4) malformed("Deload preferences require archive version 4.")
                     deloadPreferences = readDeloadPreferences()
                 }
+                "customExercises" -> {
+                    if (!format.supportsCustomExercises) {
+                        malformed("Custom exercises require archive version 15.")
+                    }
+                    customExercises = readArray("customExercises", MAX_CUSTOM_EXERCISES) { readCustomExercise() }
+                }
 
                 else -> malformed("The archive data has an unsupported field.")
             }
@@ -1072,7 +1105,57 @@ object LocalDataArchiveCodec {
             deloadPreferences = deloadPreferences,
             programEnrollment = programEnrollment,
             programAssociations = programAssociations,
-            pendingConditionReassessments = pending
+            pendingConditionReassessments = pending,
+            customExercises = customExercises
+        )
+    }
+
+    private fun JsonReader.readCustomExercise(): CustomExercise {
+        var id: String? = null
+        var name: String? = null
+        var type: ExerciseType? = null
+        var primaryMuscles: List<String>? = null
+        var secondaryMuscles: List<String>? = null
+        var listedEquipment: List<String>? = null
+        var setupNotes: String? = null
+        var createdAt: Long? = null
+        var updatedAt: Long? = null
+        var deletedAt: Long? = null
+        readObject("custom exercise") { field ->
+            when (field) {
+                "id" -> id = nextBoundedString("customExercise.id", MAX_ID_LENGTH)
+                "name" -> name = nextBoundedString("customExercise.name", CustomExercise.MAX_NAME_LENGTH)
+                "exerciseType" -> type = nextEnum<ExerciseType>("customExercise.exerciseType")
+                "primaryMuscles" -> primaryMuscles = readArray(
+                    "customExercise.primaryMuscles",
+                    CustomExercise.MAX_PRIMARY_MUSCLES
+                ) { nextBoundedString("customExercise.primaryMuscles", MAX_SHORT_TEXT_LENGTH) }
+                "secondaryMuscles" -> secondaryMuscles = readArray(
+                    "customExercise.secondaryMuscles",
+                    CustomExercise.MAX_SECONDARY_MUSCLES
+                ) { nextBoundedString("customExercise.secondaryMuscles", MAX_SHORT_TEXT_LENGTH) }
+                "listedEquipment" -> listedEquipment = readArray(
+                    "customExercise.listedEquipment",
+                    CustomExercise.MAX_EQUIPMENT
+                ) { nextBoundedString("customExercise.listedEquipment", MAX_SHORT_TEXT_LENGTH) }
+                "setupNotes" -> setupNotes = nextBoundedString("customExercise.setupNotes", CustomExercise.MAX_SETUP_NOTES_LENGTH)
+                "createdAtEpochMillis" -> createdAt = nextTimestamp("customExercise.createdAtEpochMillis")
+                "updatedAtEpochMillis" -> updatedAt = nextTimestamp("customExercise.updatedAtEpochMillis")
+                "deletedAtEpochMillis" -> deletedAt = nextTimestamp("customExercise.deletedAtEpochMillis")
+                else -> malformed("An archived custom exercise has an unsupported field.")
+            }
+        }
+        return CustomExercise(
+            id = id ?: malformed("An archived custom exercise is missing 'id'."),
+            name = name ?: malformed("An archived custom exercise is missing 'name'."),
+            type = type ?: malformed("An archived custom exercise is missing 'exerciseType'."),
+            primaryMuscles = primaryMuscles ?: malformed("An archived custom exercise is missing 'primaryMuscles'."),
+            secondaryMuscles = secondaryMuscles ?: malformed("An archived custom exercise is missing 'secondaryMuscles'."),
+            listedEquipment = listedEquipment ?: malformed("An archived custom exercise is missing 'listedEquipment'."),
+            setupNotes = setupNotes ?: malformed("An archived custom exercise is missing 'setupNotes'."),
+            createdAtTimestamp = createdAt ?: malformed("An archived custom exercise is missing 'createdAtEpochMillis'."),
+            updatedAtTimestamp = updatedAt ?: malformed("An archived custom exercise is missing 'updatedAtEpochMillis'."),
+            deletedAtTimestamp = deletedAt
         )
     }
 
@@ -2103,21 +2186,26 @@ object LocalDataArchiveCodec {
         if (snapshot.templates.size > MAX_TEMPLATES) {
             tooLarge("The archive contains more than $MAX_TEMPLATES templates.")
         }
+        if (snapshot.customExercises.size > MAX_CUSTOM_EXERCISES) {
+            tooLarge("The archive contains more than $MAX_CUSTOM_EXERCISES custom exercises.")
+        }
 
         // A profile-less archive is legitimate only before onboarding finishes, which is
         // also the only time the app has nothing else to write. History with no owning
         // profile would restore into a state the app cannot produce or reach: onboarding
         // would start over while a full history already blocked the next restore.
         if (snapshot.profile == null &&
-            (snapshot.sessions.isNotEmpty() || snapshot.templates.isNotEmpty())
+            (snapshot.sessions.isNotEmpty() || snapshot.templates.isNotEmpty() || snapshot.customExercises.isNotEmpty())
         ) {
-            inconsistent("The archive holds workouts or templates but no profile.")
+            inconsistent("The archive holds workouts, templates, or custom exercises but no profile.")
         }
         snapshot.profile?.let { validateProfile(it, format) }
         snapshot.templates.forEach(::validateTemplate)
+        snapshot.customExercises.forEach(::validateCustomExercise)
 
         requireUniqueIds(snapshot.templates.map(WorkoutTemplate::id), "template")
         requireUniqueIds(snapshot.sessions.map(WorkoutSession::id), "session")
+        requireUniqueIds(snapshot.customExercises.map(CustomExercise::id), "custom exercise")
 
         val activeSessions = snapshot.sessions.count { it.status == SessionStatus.IN_PROGRESS }
         if (activeSessions > 1) {
@@ -2414,6 +2502,20 @@ object LocalDataArchiveCodec {
             requireIdentifier(exercise.exerciseId, "template.exercises.exerciseId")
             if (exercise.prescription.holdSeconds != null) invalidValue("A template prescription cannot carry a hold.")
         }
+    }
+
+    private fun validateCustomExercise(exercise: CustomExercise) {
+        if (!CustomExercise.isValidId(exercise.id)) {
+            invalidValue("An archived custom exercise id does not use the reserved custom prefix.")
+        }
+        requireText(exercise.name, "customExercise.name", CustomExercise.MAX_NAME_LENGTH)
+        requireText(exercise.setupNotes, "customExercise.setupNotes", CustomExercise.MAX_SETUP_NOTES_LENGTH)
+        requireTimestamp(exercise.createdAtTimestamp, "customExercise.createdAtEpochMillis")
+        requireTimestamp(exercise.updatedAtTimestamp, "customExercise.updatedAtEpochMillis")
+        exercise.deletedAtTimestamp?.let { requireTimestamp(it, "customExercise.deletedAtEpochMillis") }
+        exercise.primaryMuscles.forEach { requireJoinableText(it, "customExercise.primaryMuscles", MAX_SHORT_TEXT_LENGTH) }
+        exercise.secondaryMuscles.forEach { requireJoinableText(it, "customExercise.secondaryMuscles", MAX_SHORT_TEXT_LENGTH) }
+        exercise.listedEquipment.forEach { requireJoinableText(it, "customExercise.listedEquipment", MAX_SHORT_TEXT_LENGTH) }
     }
 
     private fun validateSession(session: WorkoutSession) {

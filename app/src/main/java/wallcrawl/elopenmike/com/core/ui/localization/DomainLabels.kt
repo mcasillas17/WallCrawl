@@ -8,6 +8,7 @@ import wallcrawl.elopenmike.com.core.model.BreakRange
 import wallcrawl.elopenmike.com.core.model.CapabilityLevel
 import wallcrawl.elopenmike.com.core.model.Difficulty
 import wallcrawl.elopenmike.com.core.model.EquipmentProfilePreset
+import wallcrawl.elopenmike.com.core.model.ExerciseType
 import wallcrawl.elopenmike.com.core.model.ExperienceLevel
 import wallcrawl.elopenmike.com.core.model.FitnessGoal
 import wallcrawl.elopenmike.com.core.model.MechanicsType
@@ -290,6 +291,16 @@ val MovementCapabilityType.descriptionRes: Int
             R.string.movement_capability_balance_description
         MovementCapabilityType.CONTINUOUS_ACTIVITY ->
             R.string.movement_capability_continuous_activity_description
+    }
+
+@get:StringRes
+val ExerciseType.labelRes: Int
+    get() = when (this) {
+        ExerciseType.WEIGHT_REPS -> R.string.history_weight_reps
+        ExerciseType.BODYWEIGHT_REPS -> R.string.history_bodyweight
+        ExerciseType.ASSISTED_BODYWEIGHT -> R.string.history_assisted
+        ExerciseType.DURATION -> R.string.history_duration
+        ExerciseType.DISTANCE_DURATION -> R.string.history_distance_duration
     }
 
 @get:StringRes

@@ -75,6 +75,13 @@ internal fun ExerciseHistoryContent(
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ExercisePicker(state, onExercise)
+        if (wallcrawl.elopenmike.com.core.model.CustomExercise.isCustomId(state.exerciseId)) {
+            Text(
+                text = stringResource(R.string.custom_exercise_progress_disclosure),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         PeriodSelector(state.period, onPeriod)
         if (state.period == ProgressPeriod.CUSTOM) {
             CustomDates(state, dateFormat, onCustom)

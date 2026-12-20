@@ -1,5 +1,6 @@
 package wallcrawl.elopenmike.com.core.backup
 
+import wallcrawl.elopenmike.com.core.model.CustomExercise
 import wallcrawl.elopenmike.com.core.model.PendingConditionReassessment
 import wallcrawl.elopenmike.com.core.model.ProgramEnrollment
 import wallcrawl.elopenmike.com.core.model.ProgramAssociation
@@ -48,6 +49,8 @@ import wallcrawl.elopenmike.com.core.model.WorkoutTemplate
  * Version 13 preserves named multi-gym equipment profiles and the active equipment profile ID.
  * Version 14 preserves optional superset group identifiers on template and session exercises;
  * versions 1..13 omit them and keep their canonical checksums unchanged.
+ * Version 15 preserves user-created custom exercises, including tombstones retained so
+ * historical workouts keep readable names.
  *
  * ## What it contains
  *
@@ -71,7 +74,7 @@ import wallcrawl.elopenmike.com.core.model.WorkoutTemplate
 object LocalDataArchiveFormat {
 
     /** The only archive format this build writes. */
-    const val ARCHIVE_VERSION: Int = 14
+    const val ARCHIVE_VERSION: Int = 15
 
     /** Every archive format this build can read. */
     val SUPPORTED_ARCHIVE_VERSIONS: IntRange = 1..ARCHIVE_VERSION
@@ -104,6 +107,7 @@ object LocalDataArchiveLimits {
 
     const val MAX_SESSIONS: Int = 20_000
     const val MAX_TEMPLATES: Int = 2_000
+    const val MAX_CUSTOM_EXERCISES: Int = CustomExercise.MAX_CUSTOM_EXERCISES
     const val MAX_EXERCISES_PER_SESSION: Int = 100
     const val MAX_SETS_PER_EXERCISE: Int = 100
     const val MAX_TOTAL_SETS: Int = 50_000
@@ -171,7 +175,8 @@ data class LocalDataSnapshot(
     val deloadPreferences: DeloadPreferences? = null,
     val programEnrollment: ProgramEnrollment? = null,
     val programAssociations: List<ProgramAssociation> = emptyList(),
-    val pendingConditionReassessments: List<PendingConditionReassessment> = emptyList()
+    val pendingConditionReassessments: List<PendingConditionReassessment> = emptyList(),
+    val customExercises: List<CustomExercise> = emptyList()
 )
 
 /** Version 7 had two distinct canonical encodings under the same version number. */

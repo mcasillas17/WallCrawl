@@ -239,6 +239,30 @@ class SafetyCopyTest {
         translatedExerciseText.forEach { (key, value) -> assertNoMedicalPromise(key, value) }
     }
 
+    @Test
+    fun customExerciseDisclosuresPreserveClaimAndReviewBoundariesInBothLanguages() {
+        val customKeys = english.keys.filter {
+            it.startsWith("custom_exercise_") || it == "progress_omission_custom_exercise"
+        }
+        assertThat(customKeys).containsAtLeast(
+            "custom_exercise_unreviewed_badge",
+            "custom_exercise_detail_disclosure",
+            "custom_exercise_progress_disclosure",
+            "progress_omission_custom_exercise"
+        )
+        listOf("en" to english, "es" to spanish).forEach { (language, strings) ->
+            customKeys.forEach { key ->
+                val value = strings.getValue(key)
+                assertNoMedicalPromise("$key ($language)", value)
+                assertNoDiagnosticLanguage("$key ($language)", value)
+                HUMAN_REVIEW_CLAIMS.forEach { claim ->
+                    assertWithMessage("$key ($language) must not claim human or clinical review: $claim")
+                        .that(value.lowercase()).doesNotContain(claim)
+                }
+            }
+        }
+    }
+
     private fun assertNoDiagnosticLanguage(key: String, value: String) {
         val forbidden = listOf(
             // English

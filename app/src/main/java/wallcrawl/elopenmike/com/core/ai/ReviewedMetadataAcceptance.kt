@@ -38,9 +38,11 @@ import wallcrawl.elopenmike.com.core.model.ReviewedExerciseMetadata
  * The exercise id is part of the check: an AI acceptance records the content it decided over,
  * and an acceptance describing some other exercise is not an acceptance of this one.
  */
-internal fun Exercise.acceptedMetadata(): ReviewedExerciseMetadata? = reviewedMetadata
-    ?.takeIf { it.reviewState.isAcceptedReviewState() }
-    ?.takeIf { it.isWellFormedAcceptedMetadata(id) }
+internal fun Exercise.acceptedMetadata(): ReviewedExerciseMetadata? =
+    if (isCustom) null
+    else reviewedMetadata
+        ?.takeIf { it.reviewState.isAcceptedReviewState() }
+        ?.takeIf { it.isWellFormedAcceptedMetadata(id) }
 
 /**
  * The newest policy version represented by metadata this runtime can actually consume.

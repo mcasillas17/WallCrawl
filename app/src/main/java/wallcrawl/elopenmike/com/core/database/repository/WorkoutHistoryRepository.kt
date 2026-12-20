@@ -12,6 +12,7 @@ import wallcrawl.elopenmike.com.core.database.WallCrawlDatabase
 import wallcrawl.elopenmike.com.core.database.relation.WorkoutExerciseWithSets
 import wallcrawl.elopenmike.com.core.database.relation.toWorkoutExercise
 import wallcrawl.elopenmike.com.core.database.relation.toWorkoutSession
+import wallcrawl.elopenmike.com.core.model.CustomExercise
 import wallcrawl.elopenmike.com.core.model.ProgressionReasonCode
 import wallcrawl.elopenmike.com.core.model.RecommendationRecord
 import wallcrawl.elopenmike.com.core.model.SessionStatus
@@ -38,7 +39,11 @@ data class WorkoutHistoryDetail(
     val previousPerformances: Map<String, HistoricalExercisePerformance>,
     /** Only the cited exercise slice for this viewed instance, never a partial session graph. */
     val progressionSources: Map<HistoricalSourceKey, HistoricalExercisePerformance>,
-    val programAssociation: wallcrawl.elopenmike.com.core.model.ProgramHistoryAssociation? = null
+    val programAssociation: wallcrawl.elopenmike.com.core.model.ProgramHistoryAssociation? = null,
+    /** Saved user-authored names for custom exercises in this session, including soft-deleted tombstones. */
+    val customExerciseNames: Map<String, String> = emptyMap(),
+    /** Custom exercise IDs in this session that have since been deleted by the user. */
+    val deletedCustomExerciseIds: Set<String> = emptySet()
 )
 
 data class HistoricalSourceKey(val sourceSessionId: String, val viewedExerciseInstanceId: String)
@@ -66,11 +71,21 @@ class OfflineWorkoutHistoryRepository(
     override fun observeDetail(sessionId: String): Flow<WorkoutHistoryDetail?> {
         require(sessionId.isNotBlank()) { "sessionId must not be blank." }
         return observeRead(
-            "workout_sessions", "workout_exercises", "workout_sets", "workout_recommendation_records", "program_session_associations"
+            "workout_sessions", "workout_exercises", "workout_sets", "workout_recommendation_records",
+            "program_session_associations", "custom_exercises"
         ) {
             val dao = database.workoutSessionDao()
             val session = dao.getBoundedHistorySessions(listOf(sessionId)).singleOrNull()?.toWorkoutSession()
                 ?: return@observeRead null
+            val customIds = session.exercises.mapTo(mutableSetOf()) { it.exerciseId }
+                .filterTo(mutableSetOf(), CustomExercise::isCustomId)
+            val customRows = if (customIds.isEmpty()) emptyList() else {
+                database.customExerciseDao().getAllIncludingDeleted().filter { it.id in customIds }
+            }
+            val customExerciseNames = customRows.associate { it.id to it.name }
+            val deletedCustomExerciseIds = customRows
+                .filter { it.deletedAtTimestamp != null }
+                .mapTo(mutableSetOf()) { it.id }
             // The mapper rejects known corrupt accounting/reason groups; absence alone is normal.
             val storedRecommendation = dao.getRecommendationRecord(sessionId)
             val association = dao.getProgramAssociation(sessionId)
@@ -106,7 +121,9 @@ class OfflineWorkoutHistoryRepository(
                 recommendation = recommendation,
                 previousPerformances = previous,
                 progressionSources = sources,
-                programAssociation = association?.toHistoryAssociation()
+                programAssociation = association?.toHistoryAssociation(),
+                customExerciseNames = customExerciseNames,
+                deletedCustomExerciseIds = deletedCustomExerciseIds
             )
         }
     }

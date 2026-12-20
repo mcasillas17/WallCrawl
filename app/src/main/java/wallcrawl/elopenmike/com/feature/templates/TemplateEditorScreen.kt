@@ -419,6 +419,7 @@ fun TemplateEditorScreen(
                             exercise = state.exerciseFor(draft),
                             supersetLabel = label,
                             canPairWithNext = canPairWithNext,
+                            fallbackExerciseName = state.historicalCustomNames[draft.exerciseId],
                             isMissingFromCatalog = draft.rowId in state.unresolvedRowIds,
                             isSaving = state.isSaving,
                             availableEquipment = state.availableEquipment,
@@ -632,6 +633,7 @@ private fun SelectedExerciseCard(
     exercise: Exercise?,
     supersetLabel: SupersetLabel?,
     canPairWithNext: Boolean,
+    fallbackExerciseName: String?,
     isMissingFromCatalog: Boolean,
     isSaving: Boolean,
     availableEquipment: Set<String>,
@@ -649,7 +651,7 @@ private fun SelectedExerciseCard(
     val vocabulary = LocalExerciseVocabulary.current
     val exerciseName = exercise
         ?.let(vocabulary::exerciseName)
-        ?: vocabulary.exerciseName(draft.exerciseId)
+        ?: vocabulary.exerciseName(draft.exerciseId, fallbackExerciseName)
     val currentSets = LocaleFormatting.parseIntInput(draft.sets) ?: 0
     val canDecreaseSets = currentSets > ExercisePrescription.MIN_TARGET_SETS && !isSaving
     val canIncreaseSets = currentSets < ExercisePrescription.MAX_TARGET_SETS && !isSaving
@@ -685,6 +687,14 @@ private fun SelectedExerciseCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (exercise?.isCustom == true || wallcrawl.elopenmike.com.core.model.CustomExercise.isCustomId(draft.exerciseId)) {
+                    Text(
+                        text = stringResource(R.string.custom_exercise_unreviewed_badge),
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = draftSummary(draft, weightUnit),
@@ -1290,6 +1300,14 @@ private fun ExercisePickerSheet(
                                     color = MaterialTheme.colorScheme.onSurface,
                                     fontSize = 15.sp
                                 )
+                                if (exercise.isCustom) {
+                                    Text(
+                                        text = stringResource(R.string.custom_exercise_unreviewed_badge),
+                                        color = MaterialTheme.colorScheme.primary,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = (

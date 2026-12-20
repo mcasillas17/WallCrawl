@@ -213,7 +213,24 @@ fun WorkoutHistoryDetailScreen(
                     val supersetLabels = SupersetGrouping.labelsFor(sortedExercises.map { it.supersetGroupId })
                     sortedExercises.forEachIndexed { exerciseIdx, exercise ->
                         item {
-                            HistoryHeading(exercise.exerciseId)
+                            val isCustom = CustomExercise.isCustomId(exercise.exerciseId)
+                            val heading = if (isCustom) {
+                                state.detail.customExerciseNames[exercise.exerciseId]
+                                    ?: stringResource(R.string.custom_exercise_deleted_fallback)
+                            } else {
+                                exercise.exerciseId
+                            }
+                            HistoryHeading(heading)
+                            if (isCustom) {
+                                val badgeRes = if (exercise.exerciseId in state.detail.deletedCustomExerciseIds ||
+                                    exercise.exerciseId !in state.detail.customExerciseNames
+                                ) {
+                                    R.string.custom_exercise_deleted_badge
+                                } else {
+                                    R.string.custom_exercise_unreviewed_badge
+                                }
+                                HistoryText(stringResource(badgeRes), style = MaterialTheme.typography.labelMedium)
+                            }
                             WorkoutPhaseLabel(exercise.prescription.purpose)
                         }
                         supersetLabels[exerciseIdx]?.let { label ->

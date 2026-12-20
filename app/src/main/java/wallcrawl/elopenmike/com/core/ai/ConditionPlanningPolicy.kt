@@ -150,7 +150,7 @@ class ConditionPlanningPolicy {
             }
 
     internal fun ordinaryEligible(exercise: Exercise, profile: UserProfile, reviewed: Boolean = true): Boolean {
-        if (!profile.demandRestrictions.permitsReportDemands(exercise.id) ||
+        if (exercise.isCustom || !profile.demandRestrictions.permitsReportDemands(exercise.id) ||
             exercise.id in profile.planningExclusions || !exercise.hasRequiredEquipment(profile.availableEquipment)) return false
         if (!reviewed && profile.activeConditions.isEmpty()) {
             // The legacy path has no impact/capability evidence and never places supplement routines in ordinary slots.
