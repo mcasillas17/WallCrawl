@@ -650,18 +650,20 @@ class WorkoutHistoryNavigationTest {
         compose.waitUntil(10_000) {
             compose.onAllNodes(hasText("Recorded workout 24")).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Older workouts"))
-        compose.onNodeWithText("Older workouts").performClick()
+        val loadOlder = context.getString(R.string.ux_history_load_older)
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText(loadOlder))
+        compose.onNodeWithText(loadOlder).performClick()
         compose.waitUntil(10_000) {
-            compose.onAllNodes(hasText("Recorded workout 4")).fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodes(hasText("Recorded workout 0")).fetchSemanticsNodes().isNotEmpty()
+            runCatching {
+                compose.onNode(hasScrollAction()).performScrollToNode(hasText("Recorded workout 0"))
+            }.isSuccess
         }
         restoration.emulateSavedInstanceStateRestore()
         compose.waitUntil(10_000) {
-            compose.onAllNodes(hasText("Recorded workout 4")).fetchSemanticsNodes().isNotEmpty() ||
-                compose.onAllNodes(hasText("Recorded workout 0")).fetchSemanticsNodes().isNotEmpty()
+            runCatching {
+                compose.onNode(hasScrollAction()).performScrollToNode(hasText("Recorded workout 0"))
+            }.isSuccess
         }
-        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Recorded workout 0"))
         capture("history-older-en")
         compose.onNodeWithText("Recorded workout 0").performClick()
         compose.waitUntil(10_000) {

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_history_load_older">Load older workouts</string>
+    <string name="ux_history_loading_older">Loading older workouts…</string>
+    <string name="ux_history_empty_title">No completed workouts yet</string>
+    <string name="ux_history_empty_body">Finish a workout and your full training log will appear here.</string>
+    <plurals name="ux_history_workout_count">
+        <item quantity="one">%1$s workout</item>
+        <item quantity="other">%1$s workouts</item>
+    </plurals>
+    <string name="ux_history_exercises_heading">Exercises</string>
+    <string name="ux_history_set_assisted_reps">%1$s · %2$s assist</string>
+    <string name="ux_history_set_target_inline">Target: %1$s</string>
+    <string name="ux_history_set_manageable_tag">Manageable: %1$s</string>
+    <string name="ux_history_swapped_from">Swapped from %1$s</string>
+    <string name="ux_history_prescription_rest">Rest %1$s</string>
+    <string name="ux_history_planned_duration_inline">Planned %1$s</string>
+    <string name="ux_history_comparison_and_recommendation">Previous comparison &amp; recommendation details</string>
+    <string name="ux_history_comparison_and_recommendation_subtitle">Prior sessions, progression notes, and full plan metadata</string>
+    <string name="ux_history_technical_subtitle">Recorded identifiers, policy versions, and raw codes</string>
+    <string name="ux_history_set_timestamps">Set timestamps</string>
+
+    <string name="ux_program_how_it_works">How the 4-week program works</string>
+    <string name="ux_program_rule_weeks">Program weeks count sessions, not seven calendar days.</string>
+    <string name="ux_program_rule_advance">Only started program sessions advance this sequence when you confirm Finish.</string>
+    <string name="ux_program_rule_allowances">Ordinary workouts and templates stay available and share calendar-week allowances.</string>
+    <string name="ux_program_block_label">Block %1$s</string>
+    <string name="ux_program_week_short">Week %1$s</string>
+    <string name="ux_program_up_next">Up next</string>
+    <string name="ux_program_primary_goal_label">Primary goal</string>
+    <string name="ux_program_goals_label">Captured goals</string>
+    <string name="ux_program_frequency_label">Sessions per week</string>
+    <string name="ux_program_dialog_summary">4-week program · %1$s of %2$s sessions finished</string>
+    <string name="ux_program_dialog_summary_unsupported">Current recorded program</string>
+    <string name="ux_program_no_completed_sessions">Finished program sessions will appear here.</string>
+    <string name="ux_program_block_one_preview">Block 1 · Weeks 1–2</string>
+    <string name="ux_program_block_two_preview">Block 2 · Weeks 3–4</string>
+    <string name="ux_program_slot_tracker_a11y">Program progress: %1$s of %2$s sessions finished</string>
+</resources>

@@ -43,7 +43,12 @@ sealed interface WorkoutHistoryDetailUiState {
 
 sealed interface WorkoutHistoryListUiState {
     data object Loading : WorkoutHistoryListUiState
-    data class Loaded(val page: Int, val sessions: List<WorkoutHistoryEntry>, val hasOlder: Boolean) : WorkoutHistoryListUiState
+    data class Loaded(
+        val page: Int,
+        val sessions: List<WorkoutHistoryEntry>,
+        val hasOlder: Boolean,
+        val isLoadingOlder: Boolean = false
+    ) : WorkoutHistoryListUiState
     data class ReadError(val page: Int) : WorkoutHistoryListUiState
 }
 
@@ -134,22 +139,44 @@ class WorkoutHistoryListViewModel(
     }
     private val page = savedStateHandle.getStateFlow(PAGE_KEY, 0)
     private val retries = MutableStateFlow(0L)
-    val uiState = combine(page, retries) { index, _ -> index }.flatMapLatest { index ->
-        flow { emitAll(repository.observeHistory(index)) }
-            .map { result ->
-                val state: WorkoutHistoryListUiState = WorkoutHistoryListUiState.Loaded(index, result.sessions, result.hasOlder)
-                state
+    val uiState = retries.flatMapLatest {
+        var lastLoaded: WorkoutHistoryListUiState.Loaded? = null
+        page.flatMapLatest { maxPage ->
+            val pageFlows = (0..maxPage).map { index ->
+                flow { emitAll(repository.observeHistory(index)) }
             }
-            .onStart { emit(WorkoutHistoryListUiState.Loading) }
-            .catch { error ->
-                if (error is CancellationException) throw error
-                emit(WorkoutHistoryListUiState.ReadError(index))
+            combine(pageFlows) { pages ->
+                val combined = pages.flatMap { it.sessions }.distinctBy { it.id }
+                val hasOlder = pages.lastOrNull()?.hasOlder == true
+                WorkoutHistoryListUiState.Loaded(
+                    page = maxPage,
+                    sessions = combined,
+                    hasOlder = hasOlder,
+                    isLoadingOlder = false
+                ).also { lastLoaded = it }
             }
+                .map<WorkoutHistoryListUiState.Loaded, WorkoutHistoryListUiState> { it }
+                .onStart {
+                    val previous = lastLoaded
+                    if (previous != null && maxPage > previous.page) {
+                        emit(previous.copy(isLoadingOlder = true))
+                    } else {
+                        emit(WorkoutHistoryListUiState.Loading)
+                    }
+                }
+                .catch { error ->
+                    if (error is CancellationException) throw error
+                    lastLoaded = null
+                    emit(WorkoutHistoryListUiState.ReadError(maxPage))
+                }
+        }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(0, 0), WorkoutHistoryListUiState.Loading)
 
     fun older() {
         val loaded = uiState.value as? WorkoutHistoryListUiState.Loaded ?: return
-        if (loaded.hasOlder && loaded.page < Int.MAX_VALUE) savedStateHandle[PAGE_KEY] = loaded.page + 1
+        if (loaded.hasOlder && !loaded.isLoadingOlder && loaded.page < Int.MAX_VALUE) {
+            savedStateHandle[PAGE_KEY] = loaded.page + 1
+        }
     }
     fun newer() { if (page.value > 0) savedStateHandle[PAGE_KEY] = page.value - 1 }
     fun retry() { retries.update { it + 1 } }

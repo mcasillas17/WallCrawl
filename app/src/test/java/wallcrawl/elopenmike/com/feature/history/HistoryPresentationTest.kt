@@ -1,8 +1,12 @@
 package wallcrawl.elopenmike.com.feature.history
 
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import org.w3c.dom.Element
 import wallcrawl.elopenmike.com.core.ai.ProgramViolationCode
 import wallcrawl.elopenmike.com.core.model.*
 
@@ -148,6 +152,89 @@ class HistoryPresentationTest {
         val decodedFuture = decodeSubstitutionProvenance(futurePolicy)
         assertThat(decodedFuture.recognizedReasons).isEmpty()
         assertThat(decodedFuture.unsupportedIdentities).contains("REVIEWED_SUBSTITUTION_V99")
+    }
+
+    @Test fun compactSetHelpersDetectRecordedMeasurementsAndFeedbackAccurately() {
+        val unrecorded = WorkoutSet(workoutExerciseId = "e", setNumber = 1, exerciseType = ExerciseType.WEIGHT_REPS)
+        assertThat(hasRecordedMeasurement(historyMeasurements(unrecorded, performed = true))).isFalse()
+        assertThat(hasRecordedSetFeedback(unrecorded)).isFalse()
+
+        val recorded = unrecorded.copy(completedReps = 8, completedWeight = 135.0, rir = 2)
+        assertThat(hasRecordedMeasurement(historyMeasurements(recorded, performed = true))).isTrue()
+        assertThat(hasRecordedSetFeedback(recorded)).isTrue()
+
+        val stoppedOnly = unrecorded.copy(stopReason = SetStopReason.TIME_CONSTRAINT)
+        assertThat(hasRecordedSetFeedback(stoppedOnly)).isTrue()
+    }
+
+    @Test fun historyAndProgramUxStringsMaintainEnglishSpanishParityAndSafetyBoundaries() {
+        val resRoot = generateSequence(File(".").absoluteFile) { it.parentFile }
+            .map { File(it, "app/src/main/res") }
+            .firstOrNull(File::isDirectory)
+            ?: File("src/main/res")
+        val enFile = File(resRoot, "values/ux_history_program.xml")
+        val esFile = File(resRoot, "values-es/ux_history_program.xml")
+        assertThat(enFile.exists()).isTrue()
+        assertThat(esFile.exists()).isTrue()
+
+        fun parse(file: File): Pair<Map<String, String>, Map<String, Map<String, String>>> {
+            val doc = DocumentBuilderFactory.newInstance().apply {
+                isNamespaceAware = false
+                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+            }.newDocumentBuilder().parse(file)
+            val strings = buildMap {
+                val nodes = doc.getElementsByTagName("string")
+                for (i in 0 until nodes.length) {
+                    val el = nodes.item(i) as Element
+                    put(el.getAttribute("name"), el.textContent)
+                }
+            }
+            val plurals = buildMap {
+                val nodes = doc.getElementsByTagName("plurals")
+                for (i in 0 until nodes.length) {
+                    val el = nodes.item(i) as Element
+                    val items = buildMap {
+                        val itemNodes = el.getElementsByTagName("item")
+                        for (j in 0 until itemNodes.length) {
+                            val item = itemNodes.item(j) as Element
+                            put(item.getAttribute("quantity"), item.textContent)
+                        }
+                    }
+                    put(el.getAttribute("name"), items)
+                }
+            }
+            return strings to plurals
+        }
+
+        val (enStrings, enPlurals) = parse(enFile)
+        val (esStrings, esPlurals) = parse(esFile)
+        assertThat(esStrings.keys).isEqualTo(enStrings.keys)
+        assertThat(esPlurals.keys).isEqualTo(enPlurals.keys)
+
+        val argPattern = Regex("""%\d+\$[sd]""")
+        enStrings.forEach { (key, enVal) ->
+            val esVal = esStrings.getValue(key)
+            assertWithMessage("format args for $key").that(argPattern.findAll(esVal).map { it.value }.toSet())
+                .isEqualTo(argPattern.findAll(enVal).map { it.value }.toSet())
+            assertWithMessage("untranslated Spanish string $key").that(esVal).isNotEqualTo(enVal)
+        }
+        enPlurals.forEach { (key, enItems) ->
+            val esItems = esPlurals.getValue(key)
+            assertWithMessage("plural quantities for $key").that(esItems.keys).containsAtLeast("one", "other")
+            assertWithMessage("plural quantities for $key").that(enItems.keys).containsAtLeast("one", "other")
+            val expectedArgs = enItems.values.flatMap { argPattern.findAll(it).map { m -> m.value } }.toSet()
+            esItems.values.forEach { item ->
+                assertWithMessage("plural args for $key").that(argPattern.findAll(item).map { it.value }.toSet())
+                    .isEqualTo(expectedArgs)
+            }
+        }
+        val forbidden = listOf("injur", "diagnos", "medical", "prevent", "lesión", "lesion", "diagnóst", "médic", "prevenir")
+        (enStrings.values + esStrings.values).forEach { value ->
+            forbidden.forEach { word ->
+                assertWithMessage("copy must stay inside safety claim boundary: $value")
+                    .that(value.lowercase()).doesNotContain(word)
+            }
+        }
     }
 
     private fun record(codes: List<String>, validator: String = "WHOLE_PROGRAM_V2") = RecommendationRecord(

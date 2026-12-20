@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ux_history_load_older">Cargar entrenamientos anteriores</string>
+    <string name="ux_history_loading_older">Cargando entrenamientos anteriores…</string>
+    <string name="ux_history_empty_title">Aún no hay entrenamientos completados</string>
+    <string name="ux_history_empty_body">Termina un entrenamiento y aquí aparecerá tu registro completo.</string>
+    <plurals name="ux_history_workout_count">
+        <item quantity="one">%1$s entrenamiento</item>
+        <item quantity="many">%1$s entrenamientos</item>
+        <item quantity="other">%1$s entrenamientos</item>
+    </plurals>
+    <string name="ux_history_exercises_heading">Ejercicios</string>
+    <string name="ux_history_set_assisted_reps">%1$s · %2$s de asistencia</string>
+    <string name="ux_history_set_target_inline">Objetivo: %1$s</string>
+    <string name="ux_history_set_manageable_tag">Manejable: %1$s</string>
+    <string name="ux_history_swapped_from">Cambiado desde %1$s</string>
+    <string name="ux_history_prescription_rest">Descanso %1$s</string>
+    <string name="ux_history_planned_duration_inline">Planeada %1$s</string>
+    <string name="ux_history_comparison_and_recommendation">Comparación anterior y detalles de recomendación</string>
+    <string name="ux_history_comparison_and_recommendation_subtitle">Sesiones anteriores, notas de progresión y detalles del plan</string>
+    <string name="ux_history_technical_subtitle">Identificadores registrados, versiones de política y códigos originales</string>
+    <string name="ux_history_set_timestamps">Horarios de las series</string>
+
+    <string name="ux_program_how_it_works">Cómo funciona el programa de 4 semanas</string>
+    <string name="ux_program_rule_weeks">Las semanas del programa cuentan sesiones, no siete días del calendario.</string>
+    <string name="ux_program_rule_advance">Solo las sesiones iniciadas del programa avanzan esta secuencia al confirmar Finalizar.</string>
+    <string name="ux_program_rule_allowances">Los entrenamientos habituales y las plantillas siguen disponibles y comparten los límites de la semana calendario.</string>
+    <string name="ux_program_block_label">Bloque %1$s</string>
+    <string name="ux_program_week_short">Semana %1$s</string>
+    <string name="ux_program_up_next">Siguiente sesión</string>
+    <string name="ux_program_primary_goal_label">Objetivo principal</string>
+    <string name="ux_program_goals_label">Objetivos capturados</string>
+    <string name="ux_program_frequency_label">Sesiones por semana</string>
+    <string name="ux_program_dialog_summary">Programa de 4 semanas · %1$s de %2$s sesiones finalizadas</string>
+    <string name="ux_program_dialog_summary_unsupported">Programa registrado actual</string>
+    <string name="ux_program_no_completed_sessions">Las sesiones del programa finalizadas aparecerán aquí.</string>
+    <string name="ux_program_block_one_preview">Bloque 1 · Semanas 1–2</string>
+    <string name="ux_program_block_two_preview">Bloque 2 · Semanas 3–4</string>
+    <string name="ux_program_slot_tracker_a11y">Progreso del programa: %1$s de %2$s sesiones finalizadas</string>
+</resources>
