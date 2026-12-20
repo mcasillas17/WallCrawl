@@ -115,12 +115,19 @@ class RestTimerStateMachine(
         _state.value = RestTimerState.Idle
     }
 
-    /** Moves a running timer to [RestTimerState.Expired] once its deadline has passed. */
-    fun refresh() {
-        val running = _state.value as? RestTimerState.Running ?: return
+    /**
+     * Moves a running timer to [RestTimerState.Expired] once its deadline has passed.
+     *
+     * Returns `true` only on the exact transition from [RestTimerState.Running] to
+     * [RestTimerState.Expired], so completion alerts fire at most once and never on skip.
+     */
+    fun refresh(): Boolean {
+        val running = _state.value as? RestTimerState.Running ?: return false
         if (clock.elapsedRealtimeMillis() >= running.deadlineElapsedRealtime) {
             _state.value = RestTimerState.Expired(running.setId)
+            return true
         }
+        return false
     }
 
     /** Whole seconds left, derived from the deadline; zero whenever nothing is running. */
@@ -131,9 +138,141 @@ class RestTimerStateMachine(
         return ((remainingMillis + 999L) / 1_000L).toInt()
     }
 
+    /** Milliseconds left until the deadline; zero whenever nothing is running. */
+    fun remainingMillis(): Long {
+        val running = _state.value as? RestTimerState.Running ?: return 0L
+        return (running.deadlineElapsedRealtime - clock.elapsedRealtimeMillis()).coerceAtLeast(0L)
+    }
+
     companion object {
         /** Mirrors `ExercisePrescription`'s valid rest range. */
         const val MAX_REST_SECONDS: Int = 1_800
         const val EXTENSION_SECONDS: Int = 30
+    }
+}
+
+/** Identifies the active workout and exercise that owns the current rest countdown. */
+data class ActiveRestContext(
+    val sessionId: String,
+    val exerciseName: String
+)
+
+/** Coordinated in-memory rest timer snapshot shared between the workout UI and notification service. */
+data class RestTimerSnapshot(
+    val state: RestTimerState = RestTimerState.Idle,
+    val remainingSeconds: Int = 0,
+    val remainingMillis: Long = 0L,
+    val context: ActiveRestContext? = null,
+    val naturalExpirySequence: Long = 0L
+) {
+    val isRunning: Boolean get() = state is RestTimerState.Running
+
+    companion object {
+        val Idle = RestTimerSnapshot()
+    }
+}
+
+/**
+ * Process-scoped coordinator wrapping [RestTimerStateMachine] so the active workout screen
+ * and the optional background rest notification stay synchronized on the same monotonic
+ * deadline.
+ *
+ * Still strictly in-memory only: after process death, the coordinator starts fresh in
+ * [RestTimerState.Idle] so an obsolete elapsed-realtime baseline is never resurrected.
+ */
+class RestTimerCoordinator(
+    private val clock: ElapsedRealtimeClock = ElapsedRealtimeClock.System,
+    maxRestSeconds: Int = RestTimerStateMachine.MAX_REST_SECONDS
+) {
+    private val lock = Any()
+    private val machine = RestTimerStateMachine(clock, maxRestSeconds)
+    private var context: ActiveRestContext? = null
+    private var naturalExpirySequence: Long = 0L
+    private var lastClaimedExpirySequence: Long = 0L
+
+    private val _snapshot = MutableStateFlow(RestTimerSnapshot.Idle)
+    val snapshot: StateFlow<RestTimerSnapshot> = _snapshot.asStateFlow()
+
+    fun start(
+        sessionId: String,
+        setId: String,
+        exerciseName: String,
+        restSeconds: Int
+    ): RestTimerSnapshot = synchronized(lock) {
+        machine.start(setId = setId, restSeconds = restSeconds)
+        context = if (machine.state.value is RestTimerState.Running) {
+            ActiveRestContext(sessionId = sessionId, exerciseName = exerciseName)
+        } else {
+            null
+        }
+        publishLocked()
+    }
+
+    fun addThirtySeconds(): RestTimerSnapshot = synchronized(lock) {
+        machine.addThirtySeconds()
+        publishLocked()
+    }
+
+    fun skip(): RestTimerSnapshot = synchronized(lock) {
+        machine.skip()
+        publishLocked()
+    }
+
+    fun cancel(): RestTimerSnapshot = synchronized(lock) {
+        machine.cancel()
+        context = null
+        publishLocked()
+    }
+
+    /** Cancels rest only if it belongs to [sessionId]. */
+    fun cancelForSession(sessionId: String): RestTimerSnapshot = synchronized(lock) {
+        if (context?.sessionId == sessionId) {
+            machine.cancel()
+            context = null
+        }
+        publishLocked()
+    }
+
+    /**
+     * Re-evaluates the deadline against the monotonic clock.
+     *
+     * Returns the new [naturalExpirySequence] if this call triggered a natural deadline
+     * expiry, or `null` otherwise.
+     */
+    fun refresh(): Long? = synchronized(lock) {
+        val expiredNow = machine.refresh()
+        if (expiredNow) {
+            naturalExpirySequence++
+        }
+        publishLocked()
+        if (expiredNow) naturalExpirySequence else null
+    }
+
+    /**
+     * Atomically claims the completion alert for [sequence].
+     *
+     * Both the foreground ViewModel and the background foreground service observe the same
+     * expiry; only the first caller to claim [sequence] plays the completion alert.
+     */
+    fun claimNaturalExpiryAlert(sequence: Long): Boolean = synchronized(lock) {
+        if (sequence <= 0L || sequence != naturalExpirySequence || sequence <= lastClaimedExpirySequence) {
+            return@synchronized false
+        }
+        lastClaimedExpirySequence = sequence
+        true
+    }
+
+    fun currentRemainingMillis(): Long = synchronized(lock) { machine.remainingMillis() }
+
+    private fun publishLocked(): RestTimerSnapshot {
+        val next = RestTimerSnapshot(
+            state = machine.state.value,
+            remainingSeconds = machine.remainingSeconds(),
+            remainingMillis = machine.remainingMillis(),
+            context = context,
+            naturalExpirySequence = naturalExpirySequence
+        )
+        _snapshot.value = next
+        return next
     }
 }

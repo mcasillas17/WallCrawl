@@ -37,6 +37,9 @@ import wallcrawl.elopenmike.com.core.model.WorkoutOrigin
 import wallcrawl.elopenmike.com.core.model.WorkoutSession
 import wallcrawl.elopenmike.com.core.model.WorkoutSet
 import wallcrawl.elopenmike.com.core.model.WorkoutSummary
+import wallcrawl.elopenmike.com.core.preferences.InMemoryWorkoutTimerPreferencesRepository
+import wallcrawl.elopenmike.com.core.preferences.WorkoutTimerPreferences
+import wallcrawl.elopenmike.com.core.preferences.WorkoutTimerPreferencesRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.coroutineScope
@@ -66,13 +69,17 @@ class ActiveWorkoutViewModel(
     private val exerciseCatalog: ExerciseCatalog,
     private val workoutHistoryAnalyzer: WorkoutHistoryAnalyzer,
     // Wall-clock stamp for persisted set outcomes, injected so tests are deterministic.
-    // The rest timer never uses this clock; it has its own monotonic one.
+    // The rest and hold timers never use this clock; they use the monotonic one below.
     private val nowMillis: () -> Long = System::currentTimeMillis,
     elapsedRealtimeClock: ElapsedRealtimeClock = ElapsedRealtimeClock.System,
     private val programRepository: wallcrawl.elopenmike.com.core.database.repository.ProgramRepository? = null,
     private val userProfileRepository: UserProfileRepository? = null,
     private val exerciseLocalizationSource: ExerciseLocalizationSource? = null,
-    private val savedStateHandle: SavedStateHandle = SavedStateHandle()
+    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    private val timerPreferencesRepository: WorkoutTimerPreferencesRepository = InMemoryWorkoutTimerPreferencesRepository(),
+    private val timerAlertFeedback: TimerAlertFeedback = NoOpTimerAlertFeedback,
+    private val restTimerCoordinator: RestTimerCoordinator = RestTimerCoordinator(elapsedRealtimeClock),
+    private val restNotificationBridge: RestTimerNotificationBridge = NoOpRestTimerNotificationBridge
 ) : ViewModel() {
 
     private val currentExerciseIndexFlow = savedStateHandle.getStateFlow("exerciseIndex", 0)
@@ -90,10 +97,22 @@ class ActiveWorkoutViewModel(
     private val programFinishUnsupportedFlow = MutableStateFlow(false)
     private val refreshRequests = MutableStateFlow(0L)
 
-    // Rest timer state lives here so it survives recomposition and configuration changes.
-    // It is intentionally not restored after process death; see RestTimerStateMachine.
-    private val restTimer = RestTimerStateMachine(elapsedRealtimeClock)
-    private val restTimerFlow = MutableStateFlow(RestTimerUiState.Idle)
+    // Hold timer state lives here so it survives recomposition and configuration changes.
+    // Rest timer state is owned by the process-scoped coordinator so notification actions
+    // stay synchronized with this screen while remaining strictly in-memory across process death.
+    private val holdTimer = HoldTimerStateMachine(elapsedRealtimeClock)
+    private val holdTimerFlow = MutableStateFlow(HoldTimerUiState.Idle)
+    private val restTimerFlow = restTimerCoordinator.snapshot.map { snapshot ->
+        if (snapshot.context == null || snapshot.context.sessionId == sessionId) {
+            RestTimerUiState(
+                state = snapshot.state,
+                remainingSeconds = snapshot.remainingSeconds,
+                naturalExpirySequence = snapshot.naturalExpirySequence
+            )
+        } else {
+            RestTimerUiState.Idle
+        }
+    }
 
     private val confirmationFlow = MutableStateFlow(ConfirmationState())
     private val liveEditFlow = MutableStateFlow(LiveEditState())
@@ -164,15 +183,31 @@ class ActiveWorkoutViewModel(
         val association: wallcrawl.elopenmike.com.core.model.ProgramHistoryAssociation? = null,
         val error: Int? = null
     )
+    private val timerStateFlow = combine(
+        restTimerFlow,
+        holdTimerFlow,
+        timerPreferencesRepository.preferences
+    ) { restTimerState, holdTimerState, timerPreferences ->
+        TimerScreenState(restTimerState, holdTimerState, timerPreferences)
+    }
+
     private val errorStateFlow = combine(
         combine(
             errorFlow,
             setUpdateErrorFlow,
-            restTimerFlow,
+            timerStateFlow,
             confirmationFlow,
             programFinishUnsupportedFlow
-        ) { error, setUpdateError, restTimerState, confirmations, programFinishUnsupported ->
-            ScreenState(error, setUpdateError, restTimerState, confirmations, programFinishUnsupported)
+        ) { error, setUpdateError, timerState, confirmations, programFinishUnsupported ->
+            ScreenState(
+                error = error,
+                setUpdateError = setUpdateError,
+                restTimer = timerState.restTimer,
+                holdTimer = timerState.holdTimer,
+                timerPreferences = timerState.preferences,
+                confirmations = confirmations,
+                programFinishUnsupported = programFinishUnsupported
+            )
         },
         liveEditFlow
     ) { screen, liveEdit -> screen.copy(liveEdit = liveEdit) }
@@ -276,6 +311,8 @@ class ActiveWorkoutViewModel(
                 previousWeightUnit = previousPerformance?.weightUnit ?: session.weightUnit,
                 setUpdateError = screenState.setUpdateError,
                 restTimer = screenState.restTimer,
+                holdTimer = screenState.holdTimer,
+                timerPreferences = screenState.timerPreferences,
                 pendingFinish = screenState.confirmations.pendingFinish,
                 isConfirmingDiscard = screenState.confirmations.isConfirmingDiscard,
                 programAssociation = associationState.association,
@@ -359,6 +396,14 @@ class ActiveWorkoutViewModel(
     }
 
     fun updateSet(setId: String, performance: SetPerformanceInput) {
+        updateSetInternal(setId, performance, exerciseDisplayName = null)
+    }
+
+    private fun updateSetInternal(
+        setId: String,
+        performance: SetPerformanceInput,
+        exerciseDisplayName: String?
+    ) {
         if (uiState.value !is ActiveWorkoutUiState.Active || confirmationFlow.value.ending) return
         val current = currentOutcome(setId)
         // A repeat of the outcome this set already has is a duplicate tap or a re-emitted
@@ -371,6 +416,7 @@ class ActiveWorkoutViewModel(
         // Rest starts only on a genuine false -> true completion transition, so editing a
         // value on an already-completed set never hands out another rest period.
         val startsRest = performance.isCompleted && !wasCompleted
+        val resolvedSet = performance.isCompleted || performance.stopReason != null
         if (!writesInFlight.add(setId)) return
         confirmationFlow.update { it.copy(saving = true) }
         setUpdateErrorFlow.value = null
@@ -383,7 +429,11 @@ class ActiveWorkoutViewModel(
                 )
                 outcomesAwaitingObservation[setId] = performance
                 setUpdateErrorFlow.value = null
-                if (startsRest) startRestFor(setId)
+                if (resolvedSet) {
+                    holdTimer.resetIfForSet(setId)
+                    publishHoldTimer()
+                }
+                if (startsRest) startRestFor(setId, exerciseDisplayName)
                 if (stoppedExerciseId != null) offerPainExclusion(stoppedExerciseId)
             } catch (e: CancellationException) {
                 throw e
@@ -414,7 +464,12 @@ class ActiveWorkoutViewModel(
      * row can never claim completion without a timestamp or keep feedback for work that
      * is no longer recorded as done.
      */
-    fun setCompletion(setId: String, values: SetValuesDraft, completed: Boolean) {
+    fun setCompletion(
+        setId: String,
+        values: SetValuesDraft,
+        completed: Boolean,
+        exerciseDisplayName: String? = null
+    ) {
         val existing = currentOutcome(setId) ?: SetPerformanceInput(isCompleted = false)
         val updated = if (completed) {
             existing.withValues(values).copy(
@@ -436,7 +491,7 @@ class ActiveWorkoutViewModel(
                 isCompleted = false
             )
         }
-        updateSet(setId, updated)
+        updateSetInternal(setId, updated, exerciseDisplayName)
     }
 
     /**
@@ -527,25 +582,119 @@ class ActiveWorkoutViewModel(
         setUpdateErrorFlow.value = null
     }
 
-    /** Re-evaluates the countdown against the monotonic clock; the UI calls this while resting. */
+    /** Re-evaluates the rest countdown against the monotonic clock; the UI calls this while resting. */
     fun onRestTimerTick() {
-        restTimer.refresh()
-        publishRestTimer()
+        val expiredSequence = restTimerCoordinator.refresh()
+        if (expiredSequence != null) {
+            onRestExpiredObserved(expiredSequence)
+        }
+    }
+
+    /**
+     * Claims the natural rest-expiry alert once when the screen observes expiry in the
+     * foreground (including when the background service refreshed the deadline a few ms earlier).
+     */
+    fun onRestExpiredObserved(sequence: Long) {
+        if (restTimerCoordinator.claimNaturalExpiryAlert(sequence)) {
+            timerAlertFeedback.onRestCompleted(timerPreferencesRepository.preferences.value)
+            restNotificationBridge.stop()
+        }
     }
 
     fun addRestTime() {
-        restTimer.addThirtySeconds()
-        publishRestTimer()
+        val snapshot = restTimerCoordinator.addThirtySeconds()
+        if (snapshot.context?.sessionId == sessionId) {
+            syncRestNotification()
+        }
     }
 
     fun skipRest() {
-        restTimer.skip()
-        publishRestTimer()
+        restTimerCoordinator.skip()
+        restNotificationBridge.stop()
     }
 
     fun cancelRest() {
-        restTimer.cancel()
-        publishRestTimer()
+        restTimerCoordinator.cancel()
+        restNotificationBridge.stop()
+    }
+
+    fun syncRestNotification() {
+        val snapshot = restTimerCoordinator.snapshot.value
+        val prefs = timerPreferencesRepository.preferences.value
+        if (prefs.restNotificationEnabled && snapshot.context?.sessionId == sessionId && snapshot.isRunning) {
+            restNotificationBridge.syncRunningRest(snapshot, prefs)
+        } else {
+            restNotificationBridge.stop()
+        }
+    }
+
+    fun startHoldTimer(
+        setId: String,
+        targetSeconds: Int,
+        mode: HoldTimerMode = HoldTimerMode.COUNTDOWN,
+        usePrep: Boolean = true,
+        switchSides: Boolean = false
+    ) {
+        val cues = holdTimer.start(
+            setId = setId,
+            targetSeconds = targetSeconds,
+            mode = mode,
+            prepSeconds = if (usePrep) HoldTimerStateMachine.DEFAULT_PREP_SECONDS else 0,
+            switchSidesEnabled = switchSides
+        )
+        publishHoldTimer()
+        dispatchHoldCues(cues)
+    }
+
+    fun skipHoldPrep() {
+        val cues = holdTimer.skipPrep()
+        publishHoldTimer()
+        dispatchHoldCues(cues)
+    }
+
+    fun pauseHoldTimer() {
+        val cues = holdTimer.pause()
+        publishHoldTimer()
+        dispatchHoldCues(cues)
+    }
+
+    fun resumeHoldTimer() {
+        holdTimer.resume()
+        publishHoldTimer()
+    }
+
+    fun finishHoldTimer() {
+        val cues = holdTimer.finishEarly()
+        publishHoldTimer()
+        dispatchHoldCues(cues)
+    }
+
+    fun resetHoldTimer() {
+        holdTimer.reset()
+        publishHoldTimer()
+    }
+
+    fun onHoldTimerTick() {
+        val cues = holdTimer.refresh()
+        publishHoldTimer()
+        dispatchHoldCues(cues)
+    }
+
+    fun setKeepScreenAwake(enabled: Boolean) {
+        timerPreferencesRepository.setKeepScreenAwake(enabled)
+    }
+
+    fun setHapticAlerts(enabled: Boolean) {
+        timerPreferencesRepository.setHapticAlerts(enabled)
+    }
+
+    fun setAudioAlerts(enabled: Boolean) {
+        timerPreferencesRepository.setAudioAlerts(enabled)
+    }
+
+    fun setRestNotificationEnabled(enabled: Boolean) {
+        timerPreferencesRepository.setRestNotificationEnabled(enabled)
+        syncRestNotification()
     }
 
     /**
@@ -594,8 +743,10 @@ class ActiveWorkoutViewModel(
                 // Its return describes the completion transaction. The observed read stays
                 // authoritative if deletion/restore replaces history before this call resumes.
                 workoutRepository.completeWorkout(sessionId, elapsedMinutes)
-                restTimer.cancel()
-                publishRestTimer()
+                restTimerCoordinator.cancelForSession(sessionId)
+                restNotificationBridge.stop()
+                holdTimer.reset()
+                publishHoldTimer()
             } catch (e: CancellationException) {
                 confirmationFlow.update { it.copy(ending = false) }
                 throw e
@@ -624,6 +775,10 @@ class ActiveWorkoutViewModel(
         viewModelScope.launch {
             try {
                 workoutRepository.cancelWorkout(sessionId)
+                restTimerCoordinator.cancelForSession(sessionId)
+                restNotificationBridge.stop()
+                holdTimer.reset()
+                publishHoldTimer()
                 onCancelled()
             } catch (e: CancellationException) {
                 confirmationFlow.update { it.copy(ending = false) }
@@ -973,17 +1128,35 @@ class ActiveWorkoutViewModel(
             liveEditFlow.value.saving ||
             outcomesAwaitingObservation.isNotEmpty()
 
-    private fun startRestFor(setId: String) {
-        val restSeconds = exerciseContaining(setId)?.prescription?.restSeconds ?: return
-        restTimer.start(setId = setId, restSeconds = restSeconds)
-        publishRestTimer()
+    private fun startRestFor(setId: String, exerciseDisplayName: String?) {
+        val exercise = exerciseContaining(setId) ?: return
+        val restSeconds = exercise.prescription.restSeconds
+        val label = exerciseDisplayName?.takeIf(String::isNotBlank)
+            ?: currentCatalogLifts.value[exercise.exerciseId]?.name.orEmpty()
+        restTimerCoordinator.start(
+            sessionId = sessionId,
+            setId = setId,
+            exerciseName = label,
+            restSeconds = restSeconds
+        )
+        syncRestNotification()
     }
 
-    private fun publishRestTimer() {
-        restTimerFlow.value = RestTimerUiState(
-            state = restTimer.state.value,
-            remainingSeconds = restTimer.remainingSeconds()
-        )
+    private fun publishHoldTimer() {
+        holdTimerFlow.value = holdTimer.snapshot()
+    }
+
+    private fun dispatchHoldCues(cues: List<HoldTimerCue>) {
+        if (cues.isEmpty()) return
+        val prefs = timerPreferencesRepository.preferences.value
+        for (cue in cues) {
+            when (cue) {
+                HoldTimerCue.PREP_TICK -> timerAlertFeedback.onPrepTick(prefs)
+                HoldTimerCue.HOLD_START -> timerAlertFeedback.onHoldStarted(prefs)
+                HoldTimerCue.SIDE_SWITCH -> timerAlertFeedback.onSideSwitch(prefs)
+                HoldTimerCue.COMPLETED -> timerAlertFeedback.onHoldCompleted(prefs)
+            }
+        }
     }
 
     /**
@@ -1027,14 +1200,26 @@ class ActiveWorkoutViewModel(
             workoutHistoryAnalyzer: WorkoutHistoryAnalyzer,
             programRepository: wallcrawl.elopenmike.com.core.database.repository.ProgramRepository? = null,
             userProfileRepository: UserProfileRepository,
-            exerciseLocalizationSource: ExerciseLocalizationSource? = null
+            exerciseLocalizationSource: ExerciseLocalizationSource? = null,
+            timerPreferencesRepository: WorkoutTimerPreferencesRepository = InMemoryWorkoutTimerPreferencesRepository(),
+            timerAlertFeedback: TimerAlertFeedback = NoOpTimerAlertFeedback,
+            restTimerCoordinator: RestTimerCoordinator = RestTimerCoordinator(ElapsedRealtimeClock.System),
+            restNotificationBridge: RestTimerNotificationBridge = NoOpRestTimerNotificationBridge
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ActiveWorkoutViewModel(
-                    sessionId, workoutRepository, exerciseCatalog, workoutHistoryAnalyzer,
-                    programRepository = programRepository, userProfileRepository = userProfileRepository,
+                    sessionId = sessionId,
+                    workoutRepository = workoutRepository,
+                    exerciseCatalog = exerciseCatalog,
+                    workoutHistoryAnalyzer = workoutHistoryAnalyzer,
+                    programRepository = programRepository,
+                    userProfileRepository = userProfileRepository,
                     exerciseLocalizationSource = exerciseLocalizationSource,
-                    savedStateHandle = createSavedStateHandle()
+                    savedStateHandle = createSavedStateHandle(),
+                    timerPreferencesRepository = timerPreferencesRepository,
+                    timerAlertFeedback = timerAlertFeedback,
+                    restTimerCoordinator = restTimerCoordinator,
+                    restNotificationBridge = restNotificationBridge
                 )
             }
         }
@@ -1085,10 +1270,18 @@ class ActiveWorkoutViewModel(
         val pendingSelectedSetId: String? = null
     )
 
+    private data class TimerScreenState(
+        val restTimer: RestTimerUiState,
+        val holdTimer: HoldTimerUiState,
+        val preferences: WorkoutTimerPreferences
+    )
+
     private data class ScreenState(
         @StringRes val error: Int?,
         @StringRes val setUpdateError: Int?,
         val restTimer: RestTimerUiState,
+        val holdTimer: HoldTimerUiState,
+        val timerPreferences: WorkoutTimerPreferences,
         val confirmations: ConfirmationState,
         val programFinishUnsupported: Boolean,
         val liveEdit: LiveEditState = LiveEditState()

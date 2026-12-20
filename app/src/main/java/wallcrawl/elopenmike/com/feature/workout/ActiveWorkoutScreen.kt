@@ -60,6 +60,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.TextButton
@@ -73,11 +74,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -96,6 +99,7 @@ import wallcrawl.elopenmike.com.core.ui.components.restCountdownLabel
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlSecondaryButton
+import wallcrawl.elopenmike.com.core.ui.components.WorkoutTimerPreferencesContent
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
@@ -176,6 +180,8 @@ fun ActiveWorkoutScreen(
             }
 
             is ActiveWorkoutUiState.Active -> {
+                KeepScreenAwakeEffect(enabled = state.timerPreferences.keepScreenAwake)
+
                 // The countdown is derived from the rest deadline, so the UI only has to
                 // ask the ViewModel to re-evaluate it; nothing here counts time itself.
                 LaunchedEffect(state.restTimer.state) {
@@ -184,11 +190,44 @@ fun ActiveWorkoutScreen(
                         viewModel.onRestTimerTick()
                     }
                 }
+                LaunchedEffect(state.restTimer.naturalExpirySequence) {
+                    if (state.restTimer.naturalExpirySequence > 0L) {
+                        viewModel.onRestExpiredObserved(state.restTimer.naturalExpirySequence)
+                    }
+                }
+                LaunchedEffect(state.timerPreferences.restNotificationEnabled, state.restTimer.state) {
+                    if (state.restTimer.isRunning) {
+                        viewModel.syncRestNotification()
+                    }
+                }
+                LaunchedEffect(state.holdTimer.isTicking) {
+                    while (state.holdTimer.isTicking) {
+                        delay(HOLD_TICK_MILLIS)
+                        viewModel.onHoldTimerTick()
+                    }
+                }
 
                 sessionState.SaveableStateProvider(state.session.id) {
                     var leaving by rememberSaveable { mutableStateOf(false) }
+                    var showTimerSettings by rememberSaveable { mutableStateOf(false) }
                     BackHandler { if (!state.isSaving) leaving = true }
-                    ActiveWorkoutContent(state, visualProvider, viewModel, onLeave = { leaving = true })
+                    ActiveWorkoutContent(
+                        state = state,
+                        visualProvider = visualProvider,
+                        viewModel = viewModel,
+                        onLeave = { leaving = true },
+                        onOpenTimerSettings = { showTimerSettings = true }
+                    )
+                    if (showTimerSettings) {
+                        WorkoutTimerSettingsDialog(
+                            preferences = state.timerPreferences,
+                            onKeepScreenAwakeChanged = viewModel::setKeepScreenAwake,
+                            onHapticAlertsChanged = viewModel::setHapticAlerts,
+                            onAudioAlertsChanged = viewModel::setAudioAlerts,
+                            onRestNotificationChanged = viewModel::setRestNotificationEnabled,
+                            onDismiss = { showTimerSettings = false }
+                        )
+                    }
                     if (leaving) {
                         AlertDialog(
                             onDismissRequest = { leaving = false },
@@ -281,7 +320,8 @@ private fun ActiveWorkoutContent(
     state: ActiveWorkoutUiState.Active,
     visualProvider: ExerciseVisualProvider,
     viewModel: ActiveWorkoutViewModel,
-    onLeave: () -> Unit
+    onLeave: () -> Unit,
+    onOpenTimerSettings: () -> Unit
 ) {
     val exercise = state.currentExercise ?: return
     val locale = LocalConfiguration.current.locales[0]
@@ -291,6 +331,11 @@ private fun ActiveWorkoutContent(
         LocaleFormatting.formatCount(state.currentExerciseIndex + 1, locale),
         LocaleFormatting.formatCount(state.totalExercises, locale))
     val exerciseState = rememberSaveableStateHolder()
+    val timerButtonLabel = stringResource(R.string.timer_settings_button_accessibility)
+    val awakeStateLabel = stringResource(
+        if (state.timerPreferences.keepScreenAwake) R.string.timer_settings_screen_awake_on
+        else R.string.timer_settings_screen_awake_off
+    )
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onLeave, enabled = !state.isSaving) {
@@ -299,6 +344,23 @@ private fun ActiveWorkoutContent(
             Text(state.session.name, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
+            IconButton(
+                onClick = onOpenTimerSettings,
+                modifier = Modifier.semantics {
+                    contentDescription = timerButtonLabel
+                    stateDescription = awakeStateLabel
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Timer,
+                    contentDescription = null,
+                    tint = if (state.timerPreferences.keepScreenAwake) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                )
+            }
             TextButton(onClick = viewModel::requestFinish, enabled = !state.isSaving) {
                 Text(stringResource(R.string.workout_action_finish), color = MaterialTheme.colorScheme.onSurface)
             }
@@ -417,7 +479,13 @@ private fun ActiveWorkoutContent(
                 }
                 state.setUpdateError?.let { SetUpdateErrorBanner(it, viewModel::dismissSetUpdateError) }
                 if (state.restTimer.isVisible) {
-                    RestTimerBar(state.restTimer, viewModel::addRestTime, viewModel::skipRest, viewModel::cancelRest)
+                    RestTimerBar(
+                        restTimer = state.restTimer,
+                        onAddRest = viewModel::addRestTime,
+                        onSkipRest = viewModel::skipRest,
+                        onCancelRest = viewModel::cancelRest,
+                        onOpenTimerSettings = onOpenTimerSettings
+                    )
                 }
                 FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp).selectableGroup()
                     .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
@@ -494,9 +562,25 @@ private fun ActiveWorkoutContent(
                             firstWeightGuidance = if (set.type == SetType.NORMAL) state.firstWeightGuidance else
                                 FirstWeightGuidance(),
                             prescription = exercise.prescription.takeIf { set.type == SetType.NORMAL },
+                            holdTimer = state.holdTimer,
+                            defaultUnilateralHold = UnilateralDurationExercises.isDefaultUnilateral(exercise.exerciseId),
+                            onStartHoldTimer = { targetSeconds, mode, usePrep, switchSides ->
+                                viewModel.startHoldTimer(
+                                    setId = set.id,
+                                    targetSeconds = targetSeconds,
+                                    mode = mode,
+                                    usePrep = usePrep,
+                                    switchSides = switchSides
+                                )
+                            },
+                            onSkipHoldPrep = viewModel::skipHoldPrep,
+                            onPauseHoldTimer = viewModel::pauseHoldTimer,
+                            onResumeHoldTimer = viewModel::resumeHoldTimer,
+                            onFinishHoldTimer = viewModel::finishHoldTimer,
+                            onResetHoldTimer = viewModel::resetHoldTimer,
                             onCompletionChanged = { values, completed ->
                                 if (!set.isResolved && completed) awaitingResolution = set.id
-                                viewModel.setCompletion(set.id, values, completed)
+                                viewModel.setCompletion(set.id, values, completed, exerciseDisplayName = name)
                             },
                             onSkipSet = { reason, partial ->
                                 if (!set.isResolved) awaitingResolution = set.id
@@ -631,8 +715,13 @@ private fun WorkoutPage(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RestTimerBar(restTimer: RestTimerUiState, onAddRest: () -> Unit, onSkipRest: () -> Unit,
-    onCancelRest: () -> Unit) {
+private fun RestTimerBar(
+    restTimer: RestTimerUiState,
+    onAddRest: () -> Unit,
+    onSkipRest: () -> Unit,
+    onCancelRest: () -> Unit,
+    onOpenTimerSettings: () -> Unit
+) {
     var menu by remember { mutableStateOf(false) }
     val countdown = restCountdownLabel(restTimer.remainingSeconds)
     val label = if (restTimer.isRunning) stringResource(R.string.rest_running, countdown) else stringResource(R.string.rest_finished)
@@ -656,11 +745,75 @@ private fun RestTimerBar(restTimer: RestTimerUiState, onAddRest: () -> Unit, onS
                 Icon(Icons.Default.MoreVert, stringResource(R.string.guided_rest_options))
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(text = { Text(stringResource(R.string.guided_dismiss_timer)) },
-                    onClick = { menu = false; onCancelRest() })
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.timer_settings_menu_item)) },
+                    onClick = { menu = false; onOpenTimerSettings() }
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.guided_dismiss_timer)) },
+                    onClick = { menu = false; onCancelRest() }
+                )
             }
         }
     }
+}
+
+/**
+ * Keeps the screen awake strictly while this active workout is in composition and the user
+ * enabled the preference; restores the prior View state immediately on toggle-off or exit.
+ */
+@Composable
+internal fun KeepScreenAwakeEffect(enabled: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, enabled) {
+        val previous = view.keepScreenOn
+        if (enabled) {
+            view.keepScreenOn = true
+        }
+        onDispose {
+            view.keepScreenOn = previous
+        }
+    }
+}
+
+@Composable
+private fun WorkoutTimerSettingsDialog(
+    preferences: wallcrawl.elopenmike.com.core.preferences.WorkoutTimerPreferences,
+    onKeepScreenAwakeChanged: (Boolean) -> Unit,
+    onHapticAlertsChanged: (Boolean) -> Unit,
+    onAudioAlertsChanged: (Boolean) -> Unit,
+    onRestNotificationChanged: (Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.timer_settings_dialog_title),
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                WorkoutTimerPreferencesContent(
+                    preferences = preferences,
+                    onKeepScreenAwakeChanged = onKeepScreenAwakeChanged,
+                    onHapticAlertsChanged = onHapticAlertsChanged,
+                    onAudioAlertsChanged = onAudioAlertsChanged,
+                    onRestNotificationChanged = onRestNotificationChanged
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = stringResource(R.string.action_close),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.surface
+    )
 }
 
 /**
@@ -938,3 +1091,6 @@ private fun recordedResult(set: WorkoutSet, weightUnit: String): String? {
 
 /** How often the visible countdown re-derives itself from the rest deadline. */
 private const val REST_TICK_MILLIS = 250L
+
+/** How often the live hold timer re-derives itself from the monotonic clock. */
+private const val HOLD_TICK_MILLIS = 100L

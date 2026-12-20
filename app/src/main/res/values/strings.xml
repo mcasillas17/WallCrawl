@@ -1211,4 +1211,58 @@
     <string name="history_substitution_replaced_id">Replaced exercise instance ID</string>
     <string name="history_substitution_planned_id">Originally planned exercise ID</string>
     <string name="history_substitution_raw_reason">Recorded swap reason code</string>
+
+    <!-- ============================ Hold & rest timer suite ============================ -->
+    <string name="hold_timer_title">Hold timer</string>
+    <string name="hold_timer_mode_countdown">Countdown</string>
+    <string name="hold_timer_mode_count_up">Count up</string>
+    <string name="hold_timer_prep_toggle">3 s prep</string>
+    <string name="hold_timer_switch_sides_toggle">Switch sides</string>
+    <string name="hold_timer_start">Start timer</string>
+    <string name="hold_timer_start_now">Start now</string>
+    <string name="hold_timer_pause">Pause</string>
+    <string name="hold_timer_resume">Resume</string>
+    <string name="hold_timer_finish_use_time">Use %1$s s</string>
+    <string name="hold_timer_reset">Reset</string>
+    <string name="hold_timer_preparing_status">Get ready: %1$s</string>
+    <string name="hold_timer_running_status">Timer running</string>
+    <string name="hold_timer_side_one">Side 1</string>
+    <string name="hold_timer_side_two_switch">Switch sides · Side 2</string>
+    <string name="hold_timer_paused_status">Paused at %1$s</string>
+    <string name="hold_timer_finished_status">Filled %1$s s · tap Log set to record</string>
+    <string name="hold_timer_target_reference">Target · %1$s s</string>
+    <string name="hold_timer_active_on_other_set">Timer running on another set</string>
+    <string name="hold_timer_remaining_accessibility">Hold remaining %1$s</string>
+    <string name="hold_timer_elapsed_accessibility">Hold elapsed %1$s</string>
+    <string name="hold_timer_preparing_accessibility">Starting hold in %1$s seconds</string>
+
+    <string name="timer_prefs_heading">WORKOUT TIMERS</string>
+    <string name="timer_prefs_device_only">Kept on this device only.</string>
+    <string name="timer_prefs_keep_screen_awake_title">Keep screen awake</string>
+    <string name="timer_prefs_keep_screen_awake_description">Prevent the screen from dimming while an active workout is open.</string>
+    <string name="timer_prefs_haptic_title">Haptic cues</string>
+    <string name="timer_prefs_haptic_description">Vibrate on prep ticks, side switches, and when a hold or rest finishes.</string>
+    <string name="timer_prefs_audio_title">Audio cues</string>
+    <string name="timer_prefs_audio_description">Play a short tone on prep ticks, side switches, and when a hold or rest finishes.</string>
+    <string name="timer_prefs_rest_notification_title">Background rest notification</string>
+    <string name="timer_prefs_rest_notification_description">Show an ongoing countdown notification so rest survives switching apps or locking the screen.</string>
+    <string name="timer_prefs_notification_denied">Notifications are turned off for WallCrawl in system settings. In-app timers, haptics, and audio cues continue to work without them.</string>
+    <string name="timer_prefs_open_settings">System settings</string>
+    <string name="timer_settings_dialog_title">Workout timers &amp; screen</string>
+    <string name="timer_settings_button_accessibility">Workout timer and screen settings</string>
+    <string name="timer_settings_screen_awake_on">Screen awake is on</string>
+    <string name="timer_settings_screen_awake_off">Screen awake is off</string>
+    <string name="timer_settings_menu_item">Timer &amp; alert settings</string>
+
+    <string name="rest_notification_channel_ongoing_name">Active rest timer</string>
+    <string name="rest_notification_channel_ongoing_description">Ongoing countdown while resting between sets.</string>
+    <string name="rest_notification_channel_complete_name">Rest timer finished</string>
+    <string name="rest_notification_channel_complete_description">Alert when a rest countdown finishes while WallCrawl is in the background.</string>
+    <string name="rest_notification_ongoing_title">Resting · %1$s</string>
+    <string name="rest_notification_ongoing_title_fallback">Resting</string>
+    <string name="rest_notification_ongoing_body">Tap to return to your workout.</string>
+    <string name="rest_notification_complete_title">Rest finished</string>
+    <string name="rest_notification_complete_body">Ready for your next set of %1$s.</string>
+    <string name="rest_notification_complete_body_fallback">Ready for your next set.</string>
+    <string name="rest_notification_action_dismiss">Dismiss</string>
 </resources>

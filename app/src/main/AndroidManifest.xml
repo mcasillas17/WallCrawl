@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Optional gym-floor timer permissions: haptics are install-time; notifications and
+         the lightweight rest foreground service run only when the user opts in. Denying
+         POST_NOTIFICATIONS never blocks workouts, set logging, or in-app timers. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <application
         android:name=".WallCrawlApplication"
         android:allowBackup="false"
@@ -21,6 +29,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <service
+            android:name=".feature.workout.RestTimerForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Active workout rest timer countdown and completion alert while the screen is locked or the app is backgrounded" />
+        </service>
 
         <!--
             Stores the chosen app language on Android 12 and lower, where the platform has

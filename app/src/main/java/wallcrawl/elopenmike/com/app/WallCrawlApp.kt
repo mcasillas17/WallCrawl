@@ -505,7 +505,8 @@ private fun WallCrawlAppContent(
                     onBack = { navController.popBackStack() },
                     onOpenCredits = { navController.navigate(AppRoutes.CREDITS) },
                     onPersonalize = ::openPersonalize,
-                    localDataSection = { LocalDataSection(viewModel = localDataViewModel) }
+                    localDataSection = { LocalDataSection(viewModel = localDataViewModel) },
+                    timerPreferencesRepository = container.workoutTimerPreferencesRepository
                 )
             }
 
@@ -536,7 +537,11 @@ private fun WallCrawlAppContent(
                         workoutHistoryAnalyzer = container.workoutHistoryAnalyzer,
                         programRepository = container.programRepository,
                         userProfileRepository = container.userProfileRepository,
-                        exerciseLocalizationSource = container.exerciseLocalizationSource
+                        exerciseLocalizationSource = container.exerciseLocalizationSource,
+                        timerPreferencesRepository = container.workoutTimerPreferencesRepository,
+                        timerAlertFeedback = container.timerAlertFeedback,
+                        restTimerCoordinator = container.restTimerCoordinator,
+                        restNotificationBridge = container.restTimerNotificationBridge
                     )
                 )
                 ActiveWorkoutScreen(

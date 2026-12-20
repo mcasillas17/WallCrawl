@@ -15,6 +15,7 @@ import wallcrawl.elopenmike.com.core.model.WorkoutOrigin
 import wallcrawl.elopenmike.com.core.model.WorkoutSession
 import wallcrawl.elopenmike.com.core.model.WorkoutSet
 import wallcrawl.elopenmike.com.core.model.WorkoutSummary
+import wallcrawl.elopenmike.com.core.preferences.WorkoutTimerPreferences
 
 data class PainExclusionOffer(val exerciseId: String, val saving: Boolean, val saveFailed: Boolean)
 
@@ -93,7 +94,8 @@ sealed interface FinishDecision {
 /** Rest-timer state plus the remaining seconds derived from its deadline. */
 data class RestTimerUiState(
     val state: RestTimerState = RestTimerState.Idle,
-    val remainingSeconds: Int = 0
+    val remainingSeconds: Int = 0,
+    val naturalExpirySequence: Long = 0L
 ) {
     val isRunning: Boolean get() = state is RestTimerState.Running
     val isVisible: Boolean get() = state !is RestTimerState.Idle
@@ -121,6 +123,8 @@ sealed interface ActiveWorkoutUiState {
         // successful update.
         @StringRes val setUpdateError: Int? = null,
         val restTimer: RestTimerUiState = RestTimerUiState.Idle,
+        val holdTimer: HoldTimerUiState = HoldTimerUiState.Idle,
+        val timerPreferences: WorkoutTimerPreferences = WorkoutTimerPreferences(),
         /** Non-null while the user is being asked to confirm finishing with open sets. */
         val pendingFinish: FinishDecision.ConfirmIncomplete? = null,
         /** True while the user is being asked to confirm discarding this workout. */

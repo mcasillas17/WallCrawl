@@ -1,11 +1,22 @@
 package wallcrawl.elopenmike.com
 
+import android.app.Activity
 import android.app.Application
 import android.content.Context
+import android.os.Bundle
 import androidx.core.content.pm.PackageInfoCompat
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import wallcrawl.elopenmike.com.core.preferences.SharedPreferencesWorkoutTimerPreferencesRepository
+import wallcrawl.elopenmike.com.core.preferences.WorkoutTimerPreferencesRepository
+import wallcrawl.elopenmike.com.feature.workout.AndroidRestTimerNotificationBridge
+import wallcrawl.elopenmike.com.feature.workout.AndroidTimerAlertFeedback
+import wallcrawl.elopenmike.com.feature.workout.ElapsedRealtimeClock
+import wallcrawl.elopenmike.com.feature.workout.RestTimerCoordinator
+import wallcrawl.elopenmike.com.feature.workout.RestTimerNotificationBridge
+import wallcrawl.elopenmike.com.feature.workout.TimerAlertFeedback
 import wallcrawl.elopenmike.com.core.exercise.visual.IllustrationCatalog
 import wallcrawl.elopenmike.com.core.ai.FakeWorkoutPlanner
 import wallcrawl.elopenmike.com.core.ai.GeneratedWorkoutValidator
@@ -73,6 +84,10 @@ interface AppContainer {
     val workoutGuideCatalogSource: WorkoutGuideCatalogSource
     val attributionNoticeSource: AttributionNoticeSource
     val conditionSupportStore: ConditionSupportStore
+    val workoutTimerPreferencesRepository: WorkoutTimerPreferencesRepository
+    val restTimerCoordinator: RestTimerCoordinator
+    val timerAlertFeedback: TimerAlertFeedback
+    val restTimerNotificationBridge: RestTimerNotificationBridge
 }
 
 class DefaultAppContainer(private val context: Context) : AppContainer {
@@ -272,6 +287,22 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
         ProgressCalculator()
     }
 
+    override val workoutTimerPreferencesRepository: WorkoutTimerPreferencesRepository by lazy {
+        SharedPreferencesWorkoutTimerPreferencesRepository(context)
+    }
+
+    override val restTimerCoordinator: RestTimerCoordinator by lazy {
+        RestTimerCoordinator(ElapsedRealtimeClock.System)
+    }
+
+    override val timerAlertFeedback: TimerAlertFeedback by lazy {
+        AndroidTimerAlertFeedback(context)
+    }
+
+    override val restTimerNotificationBridge: RestTimerNotificationBridge by lazy {
+        AndroidRestTimerNotificationBridge(context)
+    }
+
     private companion object {
         const val UNKNOWN_APP_VERSION = "unknown"
     }
@@ -280,8 +311,29 @@ class DefaultAppContainer(private val context: Context) : AppContainer {
 class WallCrawlApplication : Application() {
     lateinit var container: AppContainer
 
+    private val startedActivities = AtomicInteger(0)
+
+    /** True while at least one Activity of this process is in the started/foreground state. */
+    val isAppInForeground: Boolean
+        get() = startedActivities.get() > 0
+
     override fun onCreate() {
         super.onCreate()
         container = DefaultAppContainer(this)
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityStarted(activity: Activity) {
+                startedActivities.incrementAndGet()
+            }
+
+            override fun onActivityStopped(activity: Activity) {
+                startedActivities.updateAndGet { current -> (current - 1).coerceAtLeast(0) }
+            }
+
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
+            override fun onActivityResumed(activity: Activity) = Unit
+            override fun onActivityPaused(activity: Activity) = Unit
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
+            override fun onActivityDestroyed(activity: Activity) = Unit
+        })
     }
 }

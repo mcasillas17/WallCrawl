@@ -34,6 +34,7 @@ import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.locale.AppLanguage
 import wallcrawl.elopenmike.com.core.locale.AppLanguageController
 import wallcrawl.elopenmike.com.core.model.*
+import wallcrawl.elopenmike.com.core.preferences.WorkoutTimerPreferencesRepository
 import wallcrawl.elopenmike.com.core.ui.ConditionUiState
 import wallcrawl.elopenmike.com.core.ui.components.*
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
@@ -57,7 +58,8 @@ fun ProfileScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onPersonalize: () -> Unit = {},
-    localDataSection: @Composable () -> Unit = {}
+    localDataSection: @Composable () -> Unit = {},
+    timerPreferencesRepository: WorkoutTimerPreferencesRepository? = null
 ) {
     val state by viewModel.uiState.collectAsState()
     val conditions by viewModel.conditions.collectAsState()
@@ -131,7 +133,7 @@ fun ProfileScreen(
                         }
                     }
                 } else key(selected) {
-                    SettingsDetail(selected, current, conditions, viewModel, localDataSection)
+                    SettingsDetail(selected, current, conditions, viewModel, localDataSection, timerPreferencesRepository)
                 }
             }
         }
@@ -180,7 +182,8 @@ private fun SettingsDetail(
     state: ProfileUiState.Success,
     conditions: ConditionUiState,
     viewModel: ProfileViewModel,
-    localDataSection: @Composable () -> Unit
+    localDataSection: @Composable () -> Unit,
+    timerPreferencesRepository: WorkoutTimerPreferencesRepository?
 ) {
     val profile = state.profile
     val vocabulary = LocalExerciseVocabulary.current
@@ -305,6 +308,9 @@ private fun SettingsDetail(
                 item { ProfileNameField(profile.name, viewModel::updateName) }
                 item { ProfileGenderSelector(profile.gender, viewModel::updateGender) }
                 item { AppPreferencesCard(profile.themePreference, viewModel::updateThemePreference) }
+                if (timerPreferencesRepository != null) {
+                    item { WorkoutTimerPreferencesCard(repository = timerPreferencesRepository) }
+                }
             }
             SettingsGroup.DATA -> item { localDataSection() }
             SettingsGroup.CREDITS -> Unit // Credits already has a graph destination.

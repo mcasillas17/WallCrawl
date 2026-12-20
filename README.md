@@ -477,13 +477,21 @@ the phone or resizing the window lets the demonstration fit the new space.
   reasons, including a plainly worded "Something hurt, so I stopped". That
   reason records only the user's decision — it is never a symptom report, an
   injury, or a diagnosis, and there is no free-text field.
-- **Rest countdown.** Completing a set starts a countdown from that exercise's
-  own persisted `restSeconds`, with add-30-seconds, skip, and dismiss. It is
-  driven by a monotonic elapsed-realtime deadline, so backgrounding the app or
-  changing the device clock cannot make it drift. It survives recomposition and
-  rotation, and resets to idle after process death rather than restoring a
-  deadline that no longer means anything. No foreground service, notification,
-  or alarm is involved.
+- **Live hold timer.** Timed sets (`ExerciseType.DURATION`, including warm-up and
+  cooldown phases) include an inline monotonic hold timer with an optional 3-2-1 prep
+  countdown, countdown or count-up mode, pause/resume/reset, an optional unilateral
+  side-switch cue at the midpoint (pre-selected for single-side holds), and automatic
+  filling of completed seconds into the set field on finish.
+- **Rest countdown & opt-in alerts.** Completing a set starts a countdown from that
+  exercise's own persisted `restSeconds`, with add-30-seconds, skip, and dismiss. It is
+  driven by a monotonic elapsed-realtime deadline, so backgrounding the app or changing
+  the device clock cannot make it drift. It survives recomposition and rotation, and
+  resets to idle after process death rather than restoring a deadline that no longer
+  means anything. Opt-in device-local settings (in **Profile → App preferences** and in
+  the active workout's timer dialog) add haptic cues, lightweight synthesized audio cues,
+  keep-screen-awake while an active workout is open, and an optional foreground rest
+  notification so rest survives switching apps or locking the screen. Denying optional
+  notification permissions never blocks workouts, set logging, or in-app timers.
 - **Safe finishing.** Finishing with unlogged sets asks first and says how many;
   discarding a workout asks first too. Only completed sets count toward volume,
   history, and progress — skipped, incomplete, and discarded work never looks
