@@ -67,7 +67,6 @@ import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.labelRes
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -197,7 +196,7 @@ fun CustomExerciseEditorScreen(
 
             if (state.isLoading) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = CrimsonRedPrimary)
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
                 return
             }
@@ -358,7 +357,7 @@ fun CustomExerciseEditorScreen(
                         val message = state.errorLimitArg?.let { limit ->
                             stringResource(messageRes, LocaleFormatting.formatCount(limit, locale))
                         } ?: stringResource(messageRes)
-                        WallCrawlCard(borderColor = CrimsonRedPrimary) {
+                        WallCrawlCard(borderColor = MaterialTheme.colorScheme.error) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(
                                     Icons.Default.Warning,
@@ -512,11 +511,11 @@ private fun customChipColors() = FilterChipDefaults.filterChipColors(
 private fun customEditorFieldColors() = OutlinedTextFieldDefaults.colors(
     focusedContainerColor = MaterialTheme.colorScheme.surface,
     unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-    focusedBorderColor = CrimsonRedPrimary,
+    focusedBorderColor = MaterialTheme.colorScheme.primary,
     unfocusedBorderColor = MaterialTheme.colorScheme.outline,
     focusedTextColor = MaterialTheme.colorScheme.onSurface,
     unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-    focusedLabelColor = CrimsonRedPrimary,
+    focusedLabelColor = MaterialTheme.colorScheme.primary,
     unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
     focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
     unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant

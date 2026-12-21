@@ -441,6 +441,17 @@ class ProgramNavigationTest {
 
     private fun assertTodayDisclosureReadable(fontScale: Float) {
         click(R.string.program_manage)
+        // Wait for ProgramScreen's Room read to settle before scrolling: while loading, the summary
+        // card is compact and expands once ProgramReadState arrives, which could push the rules below
+        // the viewport between performScrollTo() and assertIsDisplayed().
+        compose.waitUntil(15_000) {
+            listOf(
+                R.string.program_start,
+                R.string.program_pause,
+                R.string.program_resume,
+                R.string.program_completed
+            ).any { id -> compose.onAllNodesWithText(text(id)).fetchSemanticsNodes().isNotEmpty() }
+        }
         listOf(
             R.string.ux_program_rule_weeks,
             R.string.ux_program_rule_advance,

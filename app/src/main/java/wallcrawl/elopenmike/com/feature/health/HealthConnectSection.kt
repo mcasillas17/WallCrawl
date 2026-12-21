@@ -44,7 +44,7 @@ import wallcrawl.elopenmike.com.core.health.HealthConnectExportError
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
 
 const val HEALTH_CONNECT_TOGGLE_TEST_TAG = "health_connect_toggle"
 const val HEALTH_CONNECT_RETRY_TEST_TAG = "health_connect_retry"
@@ -89,7 +89,7 @@ fun HealthConnectSection(
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
-            color = CrimsonRedPrimary
+            color = WallCrawlTheme.extendedColors.accentText
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(
@@ -266,7 +266,7 @@ fun HealthConnectSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CircularProgressIndicator(
-                    color = CrimsonRedPrimary,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp)
                 )
             }

@@ -56,7 +56,7 @@ import java.util.Locale
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
 
 const val REMINDERS_TOGGLE_TEST_TAG = "reminders_toggle"
 const val REMINDERS_TIME_BUTTON_TEST_TAG = "reminders_time_button"
@@ -100,7 +100,7 @@ fun WorkoutRemindersSection(
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
-            color = CrimsonRedPrimary
+            color = WallCrawlTheme.extendedColors.accentText
         )
         Spacer(modifier = Modifier.height(6.dp))
         Text(

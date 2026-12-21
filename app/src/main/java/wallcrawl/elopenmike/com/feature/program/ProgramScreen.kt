@@ -49,7 +49,6 @@ import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.labelRes
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedPrimary
 import wallcrawl.elopenmike.com.core.ui.theme.SuccessGreen
 import wallcrawl.elopenmike.com.core.ui.theme.SuccessGreenDeep
 
@@ -149,7 +148,7 @@ internal fun ProgramScreen(
             state.activeSession?.let { session ->
                 WallCrawlCard(
                     modifier = Modifier.fillMaxWidth(),
-                    borderColor = CrimsonRedPrimary
+                    borderColor = MaterialTheme.colorScheme.primary
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(
@@ -461,7 +460,7 @@ private fun ProgramSummary(
                             color = if (enrollment.status == ProgramStatus.COMPLETED) {
                                 successAccent
                             } else {
-                                CrimsonRedPrimary
+                                MaterialTheme.colorScheme.primary
                             },
                             trackColor = MaterialTheme.colorScheme.outlineVariant
                         )
@@ -659,7 +658,7 @@ private fun ProgramSlotTracker(
                                         .background(
                                             when {
                                                 isCompleted -> successAccent
-                                                isNext -> CrimsonRedPrimary
+                                                isNext -> MaterialTheme.colorScheme.primary
                                                 else -> MaterialTheme.colorScheme.surface
                                             }
                                         )
