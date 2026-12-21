@@ -62,7 +62,7 @@ import wallcrawl.elopenmike.com.core.ui.theme.tabularNumbers
 
 /**
  * Renders provider-owned exercise visuals without exposing upstream asset paths to feature UI.
- * Authored motion interpolates outlines. Other sequences blend between registered poses.
+ * Keep the source illustrations intact and blend between their aligned placements.
  */
 @Composable
 fun ExerciseIllustration(
@@ -97,11 +97,8 @@ private fun ExerciseIllustrationContent(
         produceState<List<PlaybackFrame>>(emptyList()) {
             val id = exercise?.id ?: return@produceState
             val resolved = if (originals) visualProvider.framesFor(id) else visualProvider.framesFor(id, variant)
-            value = if (thumbnail) {
-                resolved.take(1).map(::PlaybackFrame)
-            } else {
-                visualProvider.playbackFor(resolved)
-            }
+            val aligned = visualProvider.playbackFor(resolved)
+            value = if (thumbnail) aligned.take(1) else aligned
         }
     }
     var frameIndex by remember(frames) { mutableIntStateOf(0) }
@@ -133,8 +130,6 @@ private fun ExerciseIllustrationContent(
                     frames = frames,
                     exerciseName = exercise?.let(vocabulary::exerciseName),
                     colorFilter = silhouetteFilter,
-                    isDark = isDark,
-                    animate = !thumbnail,
                     onFrame = { frameIndex = it },
                     onError = { if (originals) imageFailed = true else useOriginals = true }
                 )
@@ -163,7 +158,7 @@ private fun ExerciseIllustrationContent(
                     text = stringResource(
                         R.string.illustration_frame_counter,
                         LocaleFormatting.formatCount(frameIndex + 1, locale),
-                        LocaleFormatting.formatCount(frames.first().visual.motion?.poses ?: frames.size, locale)
+                        LocaleFormatting.formatCount(frames.size, locale)
                     ),
                     style = MaterialTheme.typography.labelSmall.tabularNumbers().copy(fontWeight = FontWeight.Bold),
                     color = colors.onSurfaceVariant
@@ -178,38 +173,31 @@ private fun ExerciseSequence(
     frames: List<PlaybackFrame>,
     exerciseName: String?,
     colorFilter: ColorFilter?,
-    isDark: Boolean,
-    animate: Boolean,
     onFrame: (Int) -> Unit,
     onError: () -> Unit
 ) {
     val modifier = Modifier.fillMaxSize().padding(8.dp)
-    val motion = frames.first().visual.motion
-    if (motion != null) {
-        MotionIllustration(
-            frames = frames,
-            motion = motion,
-            exerciseName = exerciseName,
-            modifier = modifier,
-            animate = animate,
-            lightTheme = !isDark,
-            onFrame = onFrame,
-            onError = onError
-        )
-        return
-    }
     if (frames.size == 1) {
-        ExerciseFrame(frames.single().visual, exerciseName, modifier, colorFilter = colorFilter, onError = onError)
+        val frame = frames.single()
+        Box(modifier) {
+            ExerciseFrame(
+                frame.visual, exerciseName, Modifier.fillMaxSize().placed(frame),
+                colorFilter = colorFilter, onError = onError
+            )
+        }
         return
     }
 
     // Keep all painters mounted. Starting the clock before decoding finishes can flash a blank pose.
-    var ready by remember { mutableStateOf(emptySet<Int>()) }
+    // Each decoder owns one flag. Concurrent completions must never overwrite
+    // the other frames' ready state.
+    val ready = remember(frames) { List(frames.size) { mutableStateOf(false) } }
     var current by remember { mutableIntStateOf(0) }
     var next by remember { mutableIntStateOf(0) }
     var blend by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(ready.size == frames.size) {
-        if (ready.size != frames.size) return@LaunchedEffect
+    val loaded = ready.all { it.value }
+    LaunchedEffect(loaded) {
+        if (!loaded) return@LaunchedEffect
         val scale = currentCoroutineContext()[MotionDurationScale]
         snapshotFlow { scale?.scaleFactor ?: 1f }.collectLatest { durationScale ->
             current = 0
@@ -231,29 +219,34 @@ private fun ExerciseSequence(
     }
 
     val description = exerciseName?.let { stringResource(R.string.illustration_content_description, it) }
-    Box(modifier.semantics { if (description != null) contentDescription = description }) {
+    // Announce the demonstration once the whole sequence is available.
+    Box(modifier.semantics { if (loaded && description != null) contentDescription = description }) {
         frames.forEachIndexed { index, pose ->
             ExerciseFrame(
                 frame = pose.visual,
                 exerciseName = null,
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    // ContentScale.Fit draws a square even when the card is wide or tall.
-                    translationX = pose.x * size.minDimension
-                    translationY = pose.y * size.minDimension
-                    scaleX = pose.scale
-                    scaleY = pose.scale
-                    alpha = pose.opacity * when (index) {
+                modifier = Modifier.fillMaxSize().placed(pose) {
+                    when (index) {
                         current -> 1f - blend
                         next -> blend
                         else -> 0f
                     }
                 },
                 colorFilter = colorFilter,
-                onSuccess = { ready = ready + index },
+                onSuccess = { ready[index].value = true },
                 onError = onError
             )
         }
     }
+}
+
+private fun Modifier.placed(pose: PlaybackFrame, visibility: () -> Float = { 1f }) = graphicsLayer {
+    // ContentScale.Fit draws a square even when the card is wide or tall.
+    translationX = pose.x * size.minDimension
+    translationY = pose.y * size.minDimension
+    scaleX = pose.scale
+    scaleY = pose.scale
+    alpha = pose.opacity * visibility()
 }
 
 /**
@@ -274,39 +267,29 @@ internal fun ExerciseStill(
     val isDark = WallCrawlTheme.extendedColors.isDark
     val colorFilter = if (onDarkSurface || isDark) null else ColorFilter.tint(MaterialTheme.colorScheme.onSurface)
     key(exerciseId, visualProvider, variant) {
-        var frame by remember { mutableStateOf<ExerciseVisual?>(null) }
-        var loading by remember { mutableStateOf(true) }
-        LaunchedEffect(Unit) {
-            frame = visualProvider.framesFor(exerciseId, variant).firstOrNull()
-                ?: visualProvider.framesFor(exerciseId).firstOrNull()
-            loading = false
-        }
-        if (loading) Spacer(modifier)
-        frame?.let { current ->
-            val currentMotion = current.motion
-            if (currentMotion != null && !onDarkSurface && !isDark) {
-                MotionIllustration(
-                    frames = listOf(PlaybackFrame(current)),
-                    motion = currentMotion,
-                    exerciseName = LocalExerciseVocabulary.current.exerciseName(exerciseId),
-                    modifier = modifier,
-                    animate = false,
-                    lightTheme = true,
-                    onError = {
-                        frame = visualProvider.framesFor(exerciseId).firstOrNull()
-                            ?.takeUnless { it.assetPath == current.assetPath }
-                    }
-                )
-            } else {
-                ExerciseFrame(
-                    frame = current,
-                    exerciseName = LocalExerciseVocabulary.current.exerciseName(exerciseId),
-                    modifier = modifier,
-                    colorFilter = if (currentMotion == null) colorFilter else null
-                ) {
-                    frame = visualProvider.framesFor(exerciseId).firstOrNull()
-                        ?.takeUnless { it.assetPath == current.assetPath }
+        var useOriginals by remember { mutableStateOf(false) }
+        var failed by remember { mutableStateOf(false) }
+        val originals = useOriginals
+        val frame by key(originals) {
+            produceState<PlaybackFrame?>(null) {
+                val frames = if (originals) visualProvider.framesFor(exerciseId)
+                    else visualProvider.framesFor(exerciseId, variant)
+                value = visualProvider.playbackFor(frames).firstOrNull()
+                if (value == null) {
+                    if (originals) failed = true else useOriginals = true
                 }
+            }
+        }
+        val current = frame
+        if (!failed && current == null) Spacer(modifier)
+        if (!failed && current != null) {
+            ExerciseFrame(
+                frame = current.visual,
+                exerciseName = LocalExerciseVocabulary.current.exerciseName(exerciseId),
+                modifier = modifier.placed(current),
+                colorFilter = colorFilter
+            ) {
+                if (originals) failed = true else useOriginals = true
             }
         }
     }

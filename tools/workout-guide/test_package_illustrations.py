@@ -34,7 +34,7 @@ class PngValidationTest(unittest.TestCase):
                 p.validate_png(master)
                 self.assertEqual(p.digest(master), frame['masterSha256'])
 
-    def test_vector_strip_sources_match_the_bundled_motion_and_retained_generation_record(self):
+    def test_vector_strip_sources_match_the_retained_generation_record(self):
         assets = p.ROOT / 'app/src/main/assets'
         public = p.ROOT / 'art/condition-exercises/masters'
         provenance = json.loads((assets / 'wallcrawl/illustration-provenance.json').read_text())

@@ -1,4 +1,4 @@
-import { gear, dark, ink, dir, perp } from './drawing.mjs';
+import { gear, dark, ink } from './drawing.mjs';
 
 export function frontLeg(p, hip, ankle, female) {
   const q = p.bone(hip, ankle, 202);
@@ -56,36 +56,5 @@ export function frontTorso(p, y, female) {
     );
     q.path('M-36 97Q0 103 36 97L45 109L54 157L8 166L0 146L-8 166L-54 157L-45 109Z', gear);
     q.line('M-39 106Q0 112 39 106 M-28 111L-35 131 M28 111L35 131 M0 111L-5 123 M0 111L4 119');
-  }
-}
-
-export function jack(p, female, t) {
-  const jump = Math.sin(t * Math.PI),
-    y = 117 - 28 * jump + 16 * t * t;
-  for (const sign of [-1, 1]) {
-    const q = p.at([256, 0], [0, 1], [sign, 0]);
-    frontLeg(q, [24, y + 118], [18 + 87 * t, 451 - 33 * jump], female);
-  }
-  frontHead(p, y, female);
-  frontTorso(p, y, female);
-  // Forearms sweep in the horizontal plane, hands meeting in front of the chest.
-  for (const sign of [-1, 1]) {
-    const s = female ? 43 : 51,
-      height = y + 10;
-    const c = 1 - t;
-    const elbow = [s + 69 * t - 22 * c, height + 25 * c],
-      wrist = [9 + 185 * t, height + 5 * c];
-    const a = p.at([256, 0], [0, 1], [sign, 0]);
-    const width = female ? 0.85 : 1;
-    const upper = a.bone([s, height], elbow, 70, width);
-    upper.path('M-12 -7Q-27 4 -14 33Q-16 56 -11 72L11 72Q17 38 16 21Q25 4 10 -6Q0 -11 -12 -7Z');
-    upper.line('M-11 13Q-7 26 -1 28 M8 32L5 54');
-    const fore = a.bone(elbow, wrist, 65, width);
-    fore.path('M-10 0Q-13 15 -7 65L7 65Q16 20 11 0Q0 -10 -10 0Z');
-    fore.line('M-5 23L-3 47 M-7 56L7 56');
-    const axis = dir(-90 + 88 * t);
-    const palm = a.at(wrist, axis, perp(axis));
-    palm.path('M-8 -3L-9 11Q-11 23 -6 29L-1 31Q9 32 10 26L10 12Q16 7 12 4L6 0Z');
-    palm.line('M-4 13L-4 26 M1 14L1 28 M6 14L6 25');
   }
 }
