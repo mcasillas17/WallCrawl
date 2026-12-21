@@ -1,7 +1,5 @@
 package wallcrawl.elopenmike.com.core.ui.components
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.getValue
@@ -37,64 +35,25 @@ class ExerciseIllustrationMotionTest {
 
     @Test fun expandedWorkoutIllustrationRespectsMotionChanges() = checkMotion(210)
 
-    @Test fun sealJackInterpolatesAndReturnsToItsFirstPoseWithReducedMotion() =
-        checkMotion(210, "seal-jack", 9)
-
-    @Test fun bundledMotionDrawsDistinctIntermediatePosesIncludingTheWalkingLoopSeam() = runBlocking<Unit> {
+    @Test fun bothProfilesUseOnlyTheOriginalIndexedFrames() = runBlocking<Unit> {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WallCrawlApplication
         val provider = app.container.exerciseVisualProvider
-        fun files(variant: String) = app.assets.list("exercise-motion/$variant")!!.toSet()
-        val assets = files("male")
-        assertThat(assets).hasSize(302)
-        assertThat(files("female")).isEqualTo(assets)
-        val first = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
-        val middle = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
-        val last = Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888)
-        for (name in assets) {
-            val id = name.removeSuffix(".svg")
-            assertThat(app.container.exerciseCatalog.getExerciseById(id)).isNotNull()
-            for (variant in IllustrationVariant.entries) {
-                val frames = provider.playbackFor(provider.framesFor(id, variant))
-                val file = frames.single().visual
-                assertThat(file.assetPath).isEqualTo("exercise-motion/${variant.assetDirectory}/$name")
-                val motion = requireNotNull(file.motion)
-                val drawing = MotionDrawing(app.assets, frames)
-                fun render(image: Bitmap, position: Float) {
-                    image.eraseColor(Color.TRANSPARENT)
-                    drawing.draw(Canvas(image), position, 160f, 160f)
-                }
-                val index = if (motion.continuous) motion.poses - 1 else motion.poses / 2
-                render(first, index.toFloat())
-                render(middle, index + 0.5f)
-                render(last, ((index + 1) % motion.poses).toFloat())
-                check(!first.sameAs(last) && !middle.sameAs(first) && !middle.sameAs(last)) {
-                    "Duplicate pose in ${file.assetPath} near index $index"
-                }
+        assertThat(app.assets.list("exercise-motion").orEmpty().toList()).isEmpty()
+        for (variant in IllustrationVariant.entries) {
+            val base = "exercise-illustrations/${variant.assetDirectory}"
+            val exercises = requireNotNull(app.assets.list(base))
+            assertThat(exercises.size).isEqualTo(331)
+            for (id in exercises) {
+                assertThat(app.container.exerciseCatalog.getExerciseById(id)).isNotNull()
+                val frames = provider.framesFor(id, variant)
+                val paths = (1..3).map { "$base/$id/frame-$it.svg" }
+                assertThat(frames.map { it.assetPath }).containsExactlyElementsIn(paths).inOrder()
+                val played = provider.playbackFor(frames)
+                assertThat(played).isNotEmpty()
+                for (pose in played) assertThat(pose.visual).isIn(frames)
+                if (id == "bear-plank") assertThat(played.single().visual).isEqualTo(frames.last())
             }
         }
-        listOf(first, middle, last).forEach { it.recycle() }
-    }
-
-    @Test fun lightAndDarkThumbnailsMatchTheFirstPoseWithoutDecodingTheSequence() = runBlocking {
-        val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WallCrawlApplication
-        val provider = app.container.exerciseVisualProvider
-        val id = "bodyweight-squat"
-        assertThat(app.container.exerciseCatalog.getExerciseById(id)).isNotNull()
-        val frames = provider.playbackFor(provider.framesFor(id, IllustrationVariant.FEMALE))
-        val thumbnail = MotionDrawing(app.assets, frames, animate = false)
-        val full = MotionDrawing(app.assets, frames)
-        fun render(drawing: MotionDrawing, light: Boolean) =
-            Bitmap.createBitmap(160, 160, Bitmap.Config.ARGB_8888).also {
-                drawing.draw(Canvas(it), 0f, 160f, 160f, lightTheme = light)
-            }
-        val dark = render(thumbnail, false)
-        val light = render(thumbnail, true)
-        val firstDark = render(full, false)
-        val firstLight = render(full, true)
-        assertThat(dark.sameAs(firstDark)).isTrue()
-        assertThat(light.sameAs(firstLight)).isTrue()
-        assertThat(dark.sameAs(light)).isFalse()
-        listOf(dark, light, firstDark, firstLight).forEach { it.recycle() }
     }
 
     @Test fun heldPoseKeepsItsLocalizedFrameLabelWithoutCycling() {
@@ -117,9 +76,9 @@ class ExerciseIllustrationMotionTest {
         ).assertExists()
     }
 
-    private fun checkMotion(height: Int, id: String = "incline-dumbbell-press", poses: Int = 7) {
+    private fun checkMotion(height: Int) {
         val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as WallCrawlApplication
-        val exercise = runBlocking { app.container.exerciseCatalog.getExerciseById(id)!! }
+        val exercise = runBlocking { app.container.exerciseCatalog.getExerciseById("incline-dumbbell-press")!! }
         compose.setContent {
             WallCrawlTheme {
                 val modifier = if (height == 88) Modifier.width(88.dp) else Modifier
@@ -174,7 +133,7 @@ class ExerciseIllustrationMotionTest {
         compose.mainClock.advanceTimeBy(1_100)
         assertThat(sampleArtwork()).isEqualTo(still)
         if (height == 210) {
-            compose.onNodeWithText(app.getString(R.string.illustration_frame_counter, "1", poses.toString())).assertExists()
+            compose.onNodeWithText(app.getString(R.string.illustration_frame_counter, "1", "3")).assertExists()
         }
     }
 }

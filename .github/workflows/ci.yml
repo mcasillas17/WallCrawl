@@ -73,7 +73,8 @@ jobs:
           python3 tools/workout-guide/build_movement_review.py --check
           python3 tools/workout-guide/validate_catalog_supplement.py
           python3 tools/workout-guide/package_illustrations.py --check-bundled
-          node tools/workout-guide/motion/generate.mjs --check
+          npm ci --prefix tools/workout-guide/authoring --ignore-scripts --no-audit
+          node tools/workout-guide/audit_exercise_playback.mjs > "$RUNNER_TEMP/playback.csv"
 
       - name: Run release and CI tooling tests
         run: |
