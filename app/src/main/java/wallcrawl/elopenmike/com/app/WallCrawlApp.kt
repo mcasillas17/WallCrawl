@@ -17,21 +17,33 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import wallcrawl.elopenmike.com.feature.progress.ProgressSection
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailDefaults
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.feature.program.*
 import androidx.compose.runtime.Composable
@@ -100,6 +112,10 @@ import androidx.compose.material3.MaterialTheme
 import wallcrawl.elopenmike.com.core.model.UserProfile
 import wallcrawl.elopenmike.com.core.model.illustrationVariant
 import wallcrawl.elopenmike.com.core.model.IllustrationVariant
+import wallcrawl.elopenmike.com.core.ui.adaptive.ADAPTIVE_CONTENT_MAX_WIDTH
+import wallcrawl.elopenmike.com.core.ui.adaptive.AdaptiveContentContainer
+import wallcrawl.elopenmike.com.core.ui.adaptive.LocalWindowWidthClass
+import wallcrawl.elopenmike.com.core.ui.adaptive.WallCrawlWidthClass
 import wallcrawl.elopenmike.com.core.ui.components.LocalIllustrationVariant
 import wallcrawl.elopenmike.com.core.ui.components.LocalSnackbarHostState
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
@@ -311,73 +327,25 @@ private fun WallCrawlAppContent(
     }
     val libraryLocked = libraryTemplates?.navigationLocked?.collectAsState()?.value == true
     val snackbarHostState = remember { SnackbarHostState() }
+    val useReadableMaxWidth = currentRoute != AppRoutes.WELCOME && currentRoute != AppRoutes.ACTIVE_WORKOUT
 
-    CompositionLocalProvider(LocalSnackbarHostState provides snackbarHostState) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            snackbarHost = {
-                SnackbarHost(hostState = snackbarHostState) { data ->
-                    Snackbar(
-                        snackbarData = data,
-                        containerColor = MaterialTheme.colorScheme.inverseSurface,
-                        contentColor = MaterialTheme.colorScheme.inverseOnSurface,
-                        actionColor = MaterialTheme.colorScheme.inversePrimary
-                    )
-                }
-            },
-            topBar = {
-                if (rootScreen != null && rootScreen != Screen.Progress) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .statusBarsPadding()
-                            .heightIn(min = 56.dp)
-                            .padding(start = 20.dp, end = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (rootScreen == Screen.Today) {
-                            WallCrawlWordmark(fontSize = 16.sp)
-                        } else {
-                            Text(
-                                stringResource(rootScreen.titleRes),
-                                style = MaterialTheme.typography.headlineMedium,
-                                modifier = Modifier.weight(1f).semantics { heading() }
-                            )
-                        }
-                        IconButton(
-                            enabled = !libraryLocked,
-                            onClick = {
-                                if (libraryTemplates?.navigationLocked?.value != true) {
-                                    navController.navigate(AppRoutes.PROFILE) { launchSingleTop = true }
-                                }
-                            }
-                        ) {
-                            Icon(Icons.Outlined.AccountCircle, stringResource(R.string.guided_profile_settings))
-                        }
-                    }
-                }
-            },
-            bottomBar = {
-                if (rootScreen != null) {
-                    WallCrawlBottomBar(
-                        currentRoute = currentRoute,
-                        enabled = !libraryLocked,
-                        onNavigate = { if (libraryTemplates?.navigationLocked?.value != true) openRoot(it) }
-                    )
-                }
+    WallCrawlAdaptiveScaffold(
+        rootScreen = rootScreen,
+        currentRoute = currentRoute,
+        navigationEnabled = !libraryLocked,
+        useReadableMaxWidth = useReadableMaxWidth,
+        snackbarHostState = snackbarHostState,
+        onNavigateRoot = { if (libraryTemplates?.navigationLocked?.value != true) openRoot(it) },
+        onOpenProfile = {
+            if (libraryTemplates?.navigationLocked?.value != true) {
+                navController.navigate(AppRoutes.PROFILE) { launchSingleTop = true }
             }
-        ) { innerPadding ->
+        }
+    ) {
         NavHost(
             navController = navController,
             startDestination = startDestination,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                // Marks those insets spent. Plain padding does not, so a screen applying
-                // its own navigationBarsPadding()/imePadding() inside would otherwise end
-                // a navigation bar's height above where it should.
-                .consumeWindowInsets(innerPadding)
+            modifier = Modifier.fillMaxSize()
         ) {
             composable(AppRoutes.WELCOME) {
                 WelcomeScreen(
@@ -765,6 +733,137 @@ private fun WallCrawlAppContent(
                 )
             }
         }
+    }
+}
+
+@Composable
+internal fun WallCrawlAdaptiveScaffold(
+    rootScreen: Screen?,
+    currentRoute: String?,
+    navigationEnabled: Boolean,
+    useReadableMaxWidth: Boolean,
+    snackbarHostState: SnackbarHostState,
+    onNavigateRoot: (Screen) -> Unit,
+    onOpenProfile: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        val widthClass = WallCrawlWidthClass.fromWidth(maxWidth)
+        val showNavRail = rootScreen != null && widthClass.usesNavigationRail
+        val showBottomBar = rootScreen != null && !widthClass.usesNavigationRail
+        val constrainWidth = useReadableMaxWidth && widthClass != WallCrawlWidthClass.COMPACT
+
+        CompositionLocalProvider(
+            LocalWindowWidthClass provides widthClass,
+            LocalSnackbarHostState provides snackbarHostState
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+            ) {
+                if (showNavRail) {
+                    WallCrawlNavigationRail(
+                        currentRoute = currentRoute,
+                        enabled = navigationEnabled,
+                        onNavigate = onNavigateRoot,
+                        onOpenProfile = onOpenProfile
+                    )
+                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+                Scaffold(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    containerColor = MaterialTheme.colorScheme.background,
+                    contentWindowInsets = if (showNavRail) {
+                        ScaffoldDefaults.contentWindowInsets.only(
+                            WindowInsetsSides.Vertical + WindowInsetsSides.End
+                        )
+                    } else {
+                        ScaffoldDefaults.contentWindowInsets
+                    },
+                    snackbarHost = {
+                        SnackbarHost(hostState = snackbarHostState) { data ->
+                            Snackbar(
+                                snackbarData = data,
+                                containerColor = MaterialTheme.colorScheme.inverseSurface,
+                                contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                                actionColor = MaterialTheme.colorScheme.inversePrimary
+                            )
+                        }
+                    },
+                    topBar = {
+                        if (rootScreen != null && rootScreen != Screen.Progress) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .statusBarsPadding(),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                val rowModifier = if (constrainWidth) {
+                                    Modifier
+                                        .widthIn(max = ADAPTIVE_CONTENT_MAX_WIDTH)
+                                        .fillMaxWidth()
+                                } else {
+                                    Modifier.fillMaxWidth()
+                                }
+                                Row(
+                                    modifier = rowModifier
+                                        .heightIn(min = 56.dp)
+                                        .padding(start = 20.dp, end = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    if (rootScreen == Screen.Today) {
+                                        WallCrawlWordmark(fontSize = 16.sp)
+                                    } else {
+                                        Text(
+                                            stringResource(rootScreen.titleRes),
+                                            style = MaterialTheme.typography.headlineMedium,
+                                            modifier = Modifier.weight(1f).semantics { heading() }
+                                        )
+                                    }
+                                    if (!showNavRail) {
+                                        IconButton(
+                                            enabled = navigationEnabled,
+                                            onClick = onOpenProfile
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.AccountCircle,
+                                                stringResource(R.string.guided_profile_settings)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    bottomBar = {
+                        if (showBottomBar) {
+                            WallCrawlBottomBar(
+                                currentRoute = currentRoute,
+                                enabled = navigationEnabled,
+                                onNavigate = onNavigateRoot
+                            )
+                        }
+                    }
+                ) { innerPadding ->
+                    AdaptiveContentContainer(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                            // Marks those insets spent. Plain padding does not, so a screen applying
+                            // its own navigationBarsPadding()/imePadding() inside would otherwise end
+                            // a navigation bar's height above where it should.
+                            .consumeWindowInsets(innerPadding),
+                        enabled = constrainWidth
+                    ) {
+                        content()
+                    }
+                }
+            }
         }
     }
 }
@@ -784,6 +883,76 @@ private fun templatesFactory(
 )
 
 internal const val WALL_CRAWL_BOTTOM_BAR_TEST_TAG = "wall_crawl_bottom_bar"
+internal const val WALL_CRAWL_NAV_RAIL_TEST_TAG = "wall_crawl_nav_rail"
+
+@Composable
+internal fun WallCrawlNavigationRail(
+    currentRoute: String?,
+    onNavigate: (Screen) -> Unit,
+    onOpenProfile: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val itemColors = NavigationRailItemDefaults.colors(
+        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        selectedTextColor = MaterialTheme.colorScheme.primary,
+        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        indicatorColor = MaterialTheme.colorScheme.primaryContainer
+    )
+    NavigationRail(
+        containerColor = MaterialTheme.colorScheme.surface,
+        windowInsets = NavigationRailDefaults.windowInsets,
+        modifier = modifier
+            .testTag(WALL_CRAWL_NAV_RAIL_TEST_TAG)
+    ) {
+        Screen.bottomNavItems.forEach { screen ->
+            val isSelected = currentRoute == screen.route
+            val title = stringResource(screen.titleRes)
+            NavigationRailItem(
+                selected = isSelected,
+                enabled = enabled,
+                onClick = { onNavigate(screen) },
+                icon = {
+                    Icon(
+                        imageVector = screen.icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(22.dp)
+                    )
+                },
+                label = {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                    )
+                },
+                colors = itemColors
+            )
+        }
+        Spacer(modifier = Modifier.weight(1f))
+        NavigationRailItem(
+            selected = currentRoute == AppRoutes.PROFILE,
+            enabled = enabled,
+            onClick = onOpenProfile,
+            icon = {
+                Icon(
+                    imageVector = Icons.Outlined.AccountCircle,
+                    contentDescription = null,
+                    modifier = Modifier.size(22.dp)
+                )
+            },
+            label = {
+                Text(
+                    text = stringResource(Screen.Profile.titleRes),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = if (currentRoute == AppRoutes.PROFILE) FontWeight.Bold else FontWeight.Medium
+                )
+            },
+            colors = itemColors
+        )
+    }
+}
 
 @Composable
 internal fun WallCrawlBottomBar(

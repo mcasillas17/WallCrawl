@@ -76,11 +76,13 @@ import wallcrawl.elopenmike.com.core.model.convertWeightForEditing
 import wallcrawl.elopenmike.com.core.ui.components.MIN_TOUCH_TARGET
 import wallcrawl.elopenmike.com.core.ui.components.stopReasonLabel
 import androidx.annotation.StringRes
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -128,6 +130,7 @@ import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.model.WorkoutSet
 import wallcrawl.elopenmike.com.core.model.ExerciseType
 import wallcrawl.elopenmike.com.core.exercise.visual.ExerciseVisualProvider
+import wallcrawl.elopenmike.com.core.ui.adaptive.COMPACT_MAX_WIDTH
 import wallcrawl.elopenmike.com.core.ui.components.ExerciseIllustration
 import wallcrawl.elopenmike.com.core.ui.components.WorkoutPhaseLabel
 import wallcrawl.elopenmike.com.core.ui.components.GymFloorSetRow
@@ -390,7 +393,9 @@ private fun ActiveWorkoutContent(
         if (state.timerPreferences.keepScreenAwake) R.string.timer_settings_screen_awake_on
         else R.string.timer_settings_screen_awake_off
     )
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val isWideWorkout = maxWidth >= COMPACT_MAX_WIDTH
+        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onLeave, enabled = !state.isSaving) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.guided_leave_workout))
@@ -517,19 +522,24 @@ private fun ActiveWorkoutContent(
                     returnFocus = false
                 }
             }
-            WorkoutPage(Modifier.fillMaxSize().pointerInput(exercise.id, state.isSaving) {
-                if (state.isSaving) return@pointerInput
-                var distance = 0f
-                detectHorizontalDragGestures(
-                    onDragStart = { distance = 0f },
-                    onHorizontalDrag = { _, delta -> distance += delta },
-                    onDragEnd = {
-                        val threshold = 48.dp.toPx()
-                        if (distance < -threshold) viewModel.nextExercise()
-                        if (distance > threshold) viewModel.previousExercise()
-                    }
-                )
-            }.verticalScroll(scroll).padding(bottom = 8.dp), reservedControlsHeight = 344.dp, heading = {
+            WorkoutPage(
+                modifier = Modifier.fillMaxSize().pointerInput(exercise.id, state.isSaving) {
+                    if (state.isSaving) return@pointerInput
+                    var distance = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { distance = 0f },
+                        onHorizontalDrag = { _, delta -> distance += delta },
+                        onDragEnd = {
+                            val threshold = 48.dp.toPx()
+                            if (distance < -threshold) viewModel.nextExercise()
+                            if (distance > threshold) viewModel.previousExercise()
+                        }
+                    )
+                },
+                scrollState = scroll,
+                reservedControlsHeight = 344.dp,
+                useTwoPane = isWideWorkout,
+                heading = {
                 Column(Modifier.fillMaxWidth().padding(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(
@@ -947,8 +957,12 @@ private fun ActiveWorkoutContent(
                 val dismiss = { returnFocus = true; expanded = false }
                 Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     Surface(Modifier.fillMaxSize()) {
-                        WorkoutPage(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState())
-                            .padding(horizontal = 12.dp, vertical = 8.dp), heading = {
+                        WorkoutPage(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .safeDrawingPadding()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            heading = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                                 TextButton(onClick = dismiss) { Text(stringResource(R.string.action_close)) }
@@ -983,37 +997,104 @@ private fun ActiveWorkoutContent(
                 }
             }
         }
+        }
     }
 }
 
-/** The scroll viewport supplies its height as a minimum; longer controls can extend the page. */
+internal const val WORKOUT_TWO_PANE_TEST_TAG = "workout-two-pane-layout"
+internal const val WORKOUT_SINGLE_PANE_TEST_TAG = "workout-single-pane-layout"
+
+/**
+ * Adaptive workout page layout:
+ * - Compact (`< 600.dp`): single-column scroll where the viewport supplies its height as a
+ *   minimum so extra vertical space expands the exercise demonstration above the controls.
+ * - Medium / Expanded (`>= 600.dp`): two-pane gym-bench layout placing exercise header +
+ *   generous demonstration on the left (~45%) and an independently scrollable set logger on
+ *   the right (~55%).
+ */
 @Composable
 private fun WorkoutPage(
     modifier: Modifier,
+    scrollState: ScrollState = rememberScrollState(),
     reservedControlsHeight: Dp? = null,
+    useTwoPane: Boolean? = null,
     heading: @Composable () -> Unit,
     demonstration: @Composable () -> Unit,
     controls: @Composable () -> Unit
 ) {
-    Layout(modifier = modifier, content = {
-        Box { heading() }
-        Box(propagateMinConstraints = true) { demonstration() }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { controls() }
-    }) { (headerSlot, demoSlot, controlsSlot), constraints ->
-        val natural = constraints.copy(minHeight = 0)
-        val header = headerSlot.measure(natural)
-        val editor = controlsSlot.measure(natural)
-        val gap = 4.dp.roundToPx()
-        val controlsHeight = reservedControlsHeight?.roundToPx() ?: editor.height
-        val demoHeight = (constraints.minHeight - header.height - controlsHeight - 2 * gap)
-            .coerceAtLeast(120.dp.roundToPx())
-        val demo = demoSlot.measure(Constraints.fixed(constraints.maxWidth, demoHeight))
-        val demoY = header.height + gap
-        val editorY = demoY + demo.height + gap
-        layout(constraints.maxWidth, maxOf(constraints.minHeight, editorY + editor.height)) {
-            header.placeRelative(0, 0)
-            demo.placeRelative(0, demoY)
-            editor.placeRelative(0, editorY)
+    BoxWithConstraints(modifier = modifier) {
+        val twoPane = useTwoPane ?: (maxWidth >= COMPACT_MAX_WIDTH)
+        if (twoPane) {
+            val leftScrollState = rememberScrollState()
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag(WORKOUT_TWO_PANE_TEST_TAG),
+                horizontalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Layout(
+                    modifier = Modifier
+                        .weight(0.45f)
+                        .fillMaxHeight()
+                        .verticalScroll(leftScrollState)
+                        .padding(bottom = 8.dp),
+                    content = {
+                        Box { heading() }
+                        Box(propagateMinConstraints = true) { demonstration() }
+                    }
+                ) { (headerSlot, demoSlot), constraints ->
+                    val natural = constraints.copy(minHeight = 0)
+                    val header = headerSlot.measure(natural)
+                    val gap = 8.dp.roundToPx()
+                    val demoHeight = (constraints.minHeight - header.height - gap)
+                        .coerceAtLeast(120.dp.roundToPx())
+                    val demo = demoSlot.measure(Constraints.fixed(constraints.maxWidth, demoHeight))
+                    val demoY = header.height + gap
+                    layout(constraints.maxWidth, maxOf(constraints.minHeight, demoY + demo.height)) {
+                        header.placeRelative(0, 0)
+                        demo.placeRelative(0, demoY)
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(0.55f)
+                        .fillMaxHeight()
+                        .verticalScroll(scrollState)
+                        .padding(top = 4.dp, bottom = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    controls()
+                }
+            }
+        } else {
+            Layout(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .testTag(WORKOUT_SINGLE_PANE_TEST_TAG)
+                    .verticalScroll(scrollState)
+                    .padding(bottom = 8.dp),
+                content = {
+                    Box { heading() }
+                    Box(propagateMinConstraints = true) { demonstration() }
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { controls() }
+                }
+            ) { (headerSlot, demoSlot, controlsSlot), constraints ->
+                val natural = constraints.copy(minHeight = 0)
+                val header = headerSlot.measure(natural)
+                val editor = controlsSlot.measure(natural)
+                val gap = 4.dp.roundToPx()
+                val controlsHeight = reservedControlsHeight?.roundToPx() ?: editor.height
+                val demoHeight = (constraints.minHeight - header.height - controlsHeight - 2 * gap)
+                    .coerceAtLeast(120.dp.roundToPx())
+                val demo = demoSlot.measure(Constraints.fixed(constraints.maxWidth, demoHeight))
+                val demoY = header.height + gap
+                val editorY = demoY + demo.height + gap
+                layout(constraints.maxWidth, maxOf(constraints.minHeight, editorY + editor.height)) {
+                    header.placeRelative(0, 0)
+                    demo.placeRelative(0, demoY)
+                    editor.placeRelative(0, editorY)
+                }
+            }
         }
     }
 }
@@ -2041,7 +2122,7 @@ private fun AllExercisesOverviewSheet(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 440.dp),
+                    .weight(1f, fill = false),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 itemsIndexed(exercises, key = { _, ex -> ex.id }) { index, ex ->

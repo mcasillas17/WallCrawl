@@ -217,11 +217,15 @@ typography:
 
 ## Layout
 
-WallCrawl uses an edge-to-edge Android single-column mobile layout governed by a **4px / 8px spatial rhythm** with explicit system window insets (`statusBarsPadding`, `navigationBarsPadding`, `imePadding`, and `consumeWindowInsets`).
+WallCrawl uses an edge-to-edge adaptive Android layout governed by a **4px / 8px spatial rhythm** with explicit system window insets (`statusBarsPadding`, `navigationBarsPadding`, `imePadding`, and `consumeWindowInsets`).
 
 - **Screen Margins:** Root screens and wizards pad horizontally at `{spacing.screen-horizontal}` (`20px`) or `{spacing.card-padding}` (`16px`) for dense scrollable lists.
 - **Touch Targets:** Every interactive control — buttons, selection rows, quick presets, chips, and icon actions — enforces a **48dp minimum touch target** (`52dp` for primary CTAs, `56dp` for hero onboarding/welcome CTAs) with at least `{spacing.sm}` (`8px`) separation between adjacent tappable items.
-- **Navigation Shell:** Three-destination bottom `NavigationBar` (`Train`, `Progress`, `Library`, height `>= 80dp`) paired with a unified `56dp`-minimum top app bar hosting the `WallCrawlWordmark` (on `Train` and `Progress`) or screen heading (on `Library`) plus the profile settings action.
+- **Adaptive Breakpoints (`WallCrawlWidthClass`):** Pure-Compose Material 3 width classes adapt root chrome, content column width, and workout panes without external layout dependencies:
+  - **Compact (`< 600dp`):** Portrait phones render the three-destination bottom `NavigationBar` (`Train`, `Progress`, `Library`, height `>= 80dp`), top-bar profile settings action, full-width single-column content, and stacked single-pane `ActiveWorkoutScreen`.
+  - **Medium (`600–839dp`):** Landscape phones, unfolded foldables, and small tablets replace the bottom bar with a start-edge Material 3 `NavigationRail` (`Train`, `Progress`, `Library`, plus a bottom-pinned `Profile` shortcut) separated by an `outlineVariant` divider, and switch `ActiveWorkoutScreen` into a **two-pane gym-bench layout** (~45% left exercise header and animated pose demonstration, ~55% right independently scrollable set logger and rest timer).
+  - **Expanded (`>= 840dp`):** Large tablets and desktop windows retain the `NavigationRail` and full-width two-pane `ActiveWorkoutScreen` while centering single-column screens inside `AdaptiveContentContainer` (`widthIn(max = 840dp)`) so cards, forms, and charts remain comfortable to scan without awkward edge-to-edge stretching.
+- **Responsive Modal Bottom Sheets:** List-bearing `ModalBottomSheet` surfaces (`ExercisePickerSheet`, `SwapExerciseSheet`, `AddExerciseSheet`, `AllExercisesOverviewSheet`) size their `LazyColumn` dynamically with `Modifier.weight(1f, fill = false)` rather than hardcoded pixel height ceilings so sheets never clip in landscape or behind an open keyboard and expand cleanly on tablets.
 - **Large-Font Resilience:** Layouts must remain legible and unclipped at `320dp` width and **200% font scale**. Multi-option selectors prefer full-width stacked rows or wrapping `FlowRow` groups over rigid narrow multi-column tiles that create awkward orphan cards.
 
 ```yaml
@@ -589,10 +593,12 @@ components:
 - **Do** provide `semantics { heading() }` on screen and section headings and verify every layout at `320dp` width and 200% font scale.
 - **Do** respect `isReducedMotion` / `MotionDurationScale` by replacing directional slides and loops with instant cuts or subtle crossfades.
 - **Do** post transient confirmations and Undo actions through `LocalSnackbarHostState` instead of spawning competing scaffolds or raw toasts.
+- **Do** adapt root navigation (`NavigationBar` vs `NavigationRail`), active workout panes, and single-column max width using `WallCrawlWidthClass` (`< 600dp` Compact, `600–839dp` Medium, `>= 840dp` Expanded) and size bottom-sheet lists dynamically with `Modifier.weight(1f, fill = false)`.
 - **Don't** import raw palette constants (`CrimsonRedPrimary`, `CrimsonRedLight`, `TextMuted`, `SuccessGreen`, `Color(0x...)`) directly in feature screens when a semantic role exists; raw scarlet (`#DE2045`) fails AA on dark surfaces as text and pink (`#FF6C87`) fails AA on light cards.
 - **Don't** hardcode colors inside `WallCrawlTypography` styles — let `LocalContentColor` propagate cleanly.
 - **Don't** fake condensed display typography with `TextGeometricTransform(scaleX = ...)` when `WallCrawlDisplayFont` (`Roboto Condensed Black`) is bundled.
 - **Don't** collapse `tertiary` onto `primary` or flatten `surfaceContainer*` steps; barbell plate tiers and tonal cards depend on distinct roles.
 - **Don't** ship hand-rolled clickable `Box` controls shorter than `48dp` or missing `Role.Button` / `Role.Checkbox` / `Role.RadioButton` semantics.
 - **Don't** leave `ExerciseStill` untinted on a Light Mode card or tinted dark on a permanently dark surface (`onDarkSurface = true` for dark posters/cards, `false` for light-adaptive cards).
+- **Don't** hardcode fixed pixel `heightIn(max = ...)` ceilings on modal bottom sheet lists or stretch single-column screens edge-to-edge past `840dp` on tablets.
 - **Don't** introduce medical, diagnostic, or injury-prevention copy in either English or Spanish.
