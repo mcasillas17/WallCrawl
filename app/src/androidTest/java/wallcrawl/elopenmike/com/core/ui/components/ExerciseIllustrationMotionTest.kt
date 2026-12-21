@@ -111,21 +111,23 @@ class ExerciseIllustrationMotionTest {
         assertThat(sampleArtwork()).isEqualTo(still)
         compose.mainClock.autoAdvance = false
         compose.runOnIdle { motion.scaleFactor = 1f }
-        // The sequence loads on a background thread. The test clock controls the motion.
-        compose.mainClock.advanceTimeBy(640)
-        compose.waitUntil(8_000) {
-            compose.mainClock.advanceTimeBy(32)
-            sampleArtwork().let { hasArtwork(it) && it != still }
-        }
-        compose.mainClock.advanceTimeBy(48)
+        // The description appears after all painters load. Stop the test clock
+        // inside the 180 ms blend following the 670 ms hold, then on pose two.
+        // Device draw latency must not advance the clock past either sample.
+        compose.mainClock.advanceTimeBy(784)
+        compose.waitUntil(8_000) { sampleArtwork().let { hasArtwork(it) && it != still } }
         val transition = sampleArtwork()
         compose.mainClock.advanceTimeBy(200)
+        compose.waitUntil(8_000) { sampleArtwork().let { hasArtwork(it) && it != transition } }
         val second = sampleArtwork()
         assertThat(hasArtwork(transition)).isTrue()
         assertThat(hasArtwork(second)).isTrue()
         assertThat(second).isNotEqualTo(still)
         assertThat(transition).isNotEqualTo(still)
         assertThat(transition).isNotEqualTo(second)
+        if (height == 210) {
+            compose.onNodeWithText(app.getString(R.string.illustration_frame_counter, "2", "3")).assertExists()
+        }
         compose.runOnIdle { motion.scaleFactor = 0f }
         compose.mainClock.advanceTimeBy(64)
         compose.mainClock.autoAdvance = true

@@ -189,12 +189,15 @@ private fun ExerciseSequence(
     }
 
     // Keep all painters mounted. Starting the clock before decoding finishes can flash a blank pose.
-    var ready by remember { mutableStateOf(emptySet<Int>()) }
+    // Each decoder owns one flag. Concurrent completions must never overwrite
+    // the other frames' ready state.
+    val ready = remember(frames) { List(frames.size) { mutableStateOf(false) } }
     var current by remember { mutableIntStateOf(0) }
     var next by remember { mutableIntStateOf(0) }
     var blend by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(ready.size == frames.size) {
-        if (ready.size != frames.size) return@LaunchedEffect
+    val loaded = ready.all { it.value }
+    LaunchedEffect(loaded) {
+        if (!loaded) return@LaunchedEffect
         val scale = currentCoroutineContext()[MotionDurationScale]
         snapshotFlow { scale?.scaleFactor ?: 1f }.collectLatest { durationScale ->
             current = 0
@@ -216,7 +219,8 @@ private fun ExerciseSequence(
     }
 
     val description = exerciseName?.let { stringResource(R.string.illustration_content_description, it) }
-    Box(modifier.semantics { if (description != null) contentDescription = description }) {
+    // Announce the demonstration once the whole sequence is available.
+    Box(modifier.semantics { if (loaded && description != null) contentDescription = description }) {
         frames.forEachIndexed { index, pose ->
             ExerciseFrame(
                 frame = pose.visual,
@@ -229,7 +233,7 @@ private fun ExerciseSequence(
                     }
                 },
                 colorFilter = colorFilter,
-                onSuccess = { ready = ready + index },
+                onSuccess = { ready[index].value = true },
                 onError = onError
             )
         }
