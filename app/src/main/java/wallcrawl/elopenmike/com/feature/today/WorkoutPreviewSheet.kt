@@ -38,7 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
@@ -68,8 +67,6 @@ import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
 import wallcrawl.elopenmike.com.core.ui.localization.generatedWorkoutTitle
 import wallcrawl.elopenmike.com.core.ui.localization.progressionNotice
-import wallcrawl.elopenmike.com.core.ui.theme.GraphiteSurface
-import wallcrawl.elopenmike.com.core.ui.theme.GraphiteSurfaceElevated
 import wallcrawl.elopenmike.com.feature.workout.SaveRoutineState
 
 private data class PreviewRow(val exercise: PlannedExercise, val effort: String?, val notice: String?)
@@ -290,17 +287,7 @@ private fun PreviewExerciseRow(
     val thumbnailModifier = Modifier
         .size(56.dp)
         .clip(thumbnailShape)
-        .then(
-            if (visualProvider != null) {
-                // Illustrations are drawn light-on-dark, so keep a matted dark studio plate in both themes.
-                Modifier.background(
-                    brush = Brush.verticalGradient(listOf(GraphiteSurfaceElevated, GraphiteSurface)),
-                    shape = thumbnailShape
-                )
-            } else {
-                Modifier.background(MaterialTheme.colorScheme.surfaceVariant, thumbnailShape)
-            }
-        )
+        .background(MaterialTheme.colorScheme.surfaceContainerHigh, thumbnailShape)
         .border(1.dp, MaterialTheme.colorScheme.outlineVariant, thumbnailShape)
         .clearAndSetSemantics { }
 
@@ -314,7 +301,14 @@ private fun PreviewExerciseRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(thumbnailModifier, contentAlignment = Alignment.Center) {
-            if (visualProvider != null) ExerciseStill(row.exercise.exerciseId, visualProvider, Modifier.size(48.dp))
+            if (visualProvider != null) {
+                ExerciseStill(
+                    row.exercise.exerciseId,
+                    visualProvider,
+                    Modifier.size(48.dp),
+                    onDarkSurface = false
+                )
+            }
         }
         Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(LocalExerciseVocabulary.current.exerciseName(row.exercise.exerciseId),
