@@ -31,7 +31,7 @@ function bike(p, f, t, id) {
     elliptical = id === 'elliptical';
   const h = [0, elliptical ? -44 + 7 * wave(2 * t) : 0],
     s = polar(h, 123, elliptical ? -83 : -65);
-  const hub = [40, 137],
+  const hub = [40, 127],
     wheel = [193, 141];
   if (!elliptical) pad(p, [-42, 30], [27, 30]);
   rod(p, [-101, 208], [287, 208], 15);
@@ -46,9 +46,9 @@ function bike(p, f, t, id) {
   pad(p, [140, -88], [200, -65], 11);
   function step(d) {
     const a = elliptical
-      ? [77 * wave(t) * d, 155 + 28 * d * wave(t + 0.25)]
+      ? [68 * wave(t) * d, 142 + 22 * d * wave(t + 0.25)]
       : polar(hub, 51, t * 360 + (d < 0 ? 180 : 0));
-    const w = fan || elliptical ? [152 + d * 41 * wave(t), s[1] + 33] : [150, -81];
+    const w = fan || elliptical ? [s[0] + 103 - d * 31 * wave(t), s[1] + 33] : [150, -81];
     rod(p, elliptical ? wheel : hub, off(a, 6, 15), 7);
     pad(p, off(a, -13, 18), off(a, 35, 18), 6);
     if (fan || elliptical) {
@@ -85,9 +85,10 @@ function walking(p, f, t, id) {
     s = polar(h, 125, loaded ? -90 : run || trail ? -82 : -87);
   if (belt) {
     pad(p, [-183, 243 - 183 * grade], [211, 243 + 211 * grade], 14);
-    rod(p, [198, 223], [158, -130]);
-    rod(p, [158, -130], [110, -85]);
-    pad(p, [119, -131], [174, -155], 12);
+    const post = run ? 208 : 158;
+    rod(p, [198, 243 + 198 * grade], [post, -130]);
+    rod(p, [post, -130], [post - 48, -85]);
+    pad(p, [post - 39, -131], [post + 16, -155], 12);
   } else if (quick) {
     for (const y of [232, 244]) line(p, [-202, y], [208, y]);
     for (let x = -201; x < 200; x += 48) line(p, [x, 231], [x + 18, 244]);
@@ -96,9 +97,9 @@ function walking(p, f, t, id) {
     const phase = (t + (d === 1 ? 0 : 0.5)) % 1;
     const stride = wave(phase + 0.25);
     const swing = Math.max(0, -wave(phase));
-    const x = (run ? 95 : quick ? 18 : high ? 12 : 66) * stride;
+    const x = (run ? 95 : quick ? 18 : high ? 10 : 66) * stride + (high ? 94 * swing : 0);
     const toe = Math.max(0, -stride);
-    const lift = swing * (run ? 94 : quick ? 49 : high ? 130 : 36);
+    const lift = swing * (run ? 94 : quick ? 49 : high ? 122 : 36);
     const rotation = (run ? 47 : 34) * toe;
     // Rotate about the ball of the foot during push-off. Keep the
     // projected sole on the belt, including on an inclined treadmill.
@@ -166,7 +167,10 @@ function sideways(p, f, t, id) {
   const hop = id === 'skater-hop',
     monster = id === 'banded-monster-walk',
     u = wave(t),
-    x = (hop ? 81 : monster ? 9 : 38) * u;
+    lateral = !hop && !monster;
+  // The lead foot lands before the trailing foot leaves the floor.
+  const step = (d) => smooth(4 * t - (d > 0 ? 0 : 1)) - smooth(4 * t - (d < 0 ? 2 : 3));
+  const x = lateral ? 36 * (step(1) + step(-1) - 1) : (hop ? 81 : 9) * u;
   const flight = hop ? 33 * (1 - Math.abs(u)) : 0;
   const y = 129 + 13 * Math.abs(u) - flight;
   const c = [x, y];
@@ -175,12 +179,14 @@ function sideways(p, f, t, id) {
     knees = [];
   for (const d of [-1, 1]) {
     const phase = t + (d < 0 ? 0.5 : 0),
-      lift = Math.max(0, wave(phase + 0.25));
+      lift = lateral ? Math.sin(Math.PI * step(d)) : Math.max(0, wave(phase + 0.25));
     const a = hop
       ? [d * 105 + Math.min(d * u, 0) * d * 147, 444 - flight - 74 * Math.max(0, -d * u)]
-      : [d * (65 + 17 * wave(2 * t)) + x, 444 - 32 * lift];
+      : lateral
+        ? [d * 51 - 36 + 72 * step(d), 444 - 26 * lift]
+        : [d * (65 + 12 * lift), 444 - 46 * lift];
     const h = [x + d * 24, y + 119],
-      k = [x + d * (56 + 14 * lift), y + 205 - 28 * lift];
+      k = [lateral ? x * 0.4 + a[0] * 0.6 + d * 22 : x + d * (56 + 14 * lift), y + 205 - 28 * lift];
     knees.push(k);
     ankles.push(a);
     limb(p.at([0, 0], [0, 1], [d, 0]), f, [h[0] * d, h[1]], [[k[0] * d, k[1]], [a[0] * d, a[1]], 0]);
@@ -228,9 +234,9 @@ function deadbug(p, f, t, id) {
 }
 function row(p, f, t) {
   const drive = smooth(t / 0.68),
-    pull = smooth((t - 0.45) / 0.55);
+    pull = smooth((t - 0.58) / 0.42);
   const h = [-93 * drive, 0],
-    s = polar(h, 124, -65 - 42 * drive),
+    s = polar(h, 124, -69 - 36 * smooth((t - 0.28) / 0.5)),
     a = [109, 62];
   const hand = reach(s, off(s, 134 - 91 * pull, 37));
   rod(p, [-176, 64], [240, 64], 14);
@@ -267,7 +273,7 @@ function equipment(p, f, t, id) {
   fixed(p, a);
   if (ski) {
     stand(p, 235, -299, 236);
-    const hand = extend(s, -62 + 142 * t, -61 + 158 * t);
+    const hand = extend(s, -62 + 204 * t, -61 + 199 * t);
     anchor(p, [235, -296], hand[1]);
     profile(p, f, { h, s, nearside: leg, hand });
     return;
@@ -295,7 +301,10 @@ function swim(p, f, t) {
   function side(d) {
     const a = 180 + 11 * wave(2 * t) * d,
       b = t * 360 + (d < 0 ? 180 : 0);
-    return { leg: [polar(h, 111, a), polar(h, 219, a + 6 * d), 100], hand: extend(s, b, b + 23) };
+    return {
+      leg: [polar(h, 111, a), polar(h, 219, a + 6 * d), 100],
+      hand: extend(s, b, b + 25 - 111 * Math.max(0, -dir(b)[1]) ** 2),
+    };
   }
   const a = side(1),
     b = side(-1);

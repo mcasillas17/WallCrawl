@@ -69,7 +69,12 @@ The raster audit decodes every historical SVG at 512 × 512 and renders every
 motion pose and midpoint, including loop seams. It checks for blanks and clipping,
 then measures vertical drift at grounded contacts and horizontal drift for planted
 stances. Empty measurement fields indicate that the landmark does not apply.
-These tests cannot establish correct exercise form.
+To review form, compare both demonstrators with the exercise’s coaching summary.
+Check the starting position, the loaded end of the movement, and the return.
+For alternating movements, include both sides and the wrap back to the first pose.
+Watch the contact points and the line of pull, especially where a limb crosses
+the torso or a machine supports the load. The raster checks cannot establish
+correct exercise form.
 
 ### Compact motion format
 
@@ -157,4 +162,4 @@ unspecified gender. Newer unknown archive versions are rejected.
 
 ## Neutral research catalog additions
 
-The 29 WallCrawl exercises add 174 slots across the two variants, yielding 331 illustrated exercises and 1,986 variant SVGs. The compact motion files encode 5,202 key poses across both demonstrators. Holds use the first available pose. The tendon-glide sequence displays its complete numbered chart in every slot. The PNG masters, prompts and execution references are in the [artwork index](art/condition-exercises.md).
+The 29 WallCrawl exercises add 174 slots across the two variants, yielding 331 illustrated exercises and 1,986 variant SVGs. The compact motion files encode 5,354 key poses across both demonstrators. Holds use the first available pose except for Bear Plank, which uses the third pose to show both knees under the hips. The tendon-glide sequence displays its complete numbered chart in every slot. The PNG masters, prompts and execution references are in the [artwork index](art/condition-exercises.md).

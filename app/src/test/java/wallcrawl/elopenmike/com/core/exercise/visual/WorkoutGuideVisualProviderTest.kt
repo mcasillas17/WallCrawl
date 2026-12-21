@@ -83,6 +83,22 @@ class WorkoutGuideVisualProviderTest {
         }
     }
 
+    @Test fun bearPlankUsesTheStationaryPoseForBothVariantsAndFallback() = runTest {
+        val id = "bear-plank"
+        val originals = (1..3).map { ExerciseVisual("workout-guide/assets/$id/frame-$it.svg") }
+        val source = FixedSource(snapshot.copy(framesByExerciseId = mapOf(id to originals)))
+        val fallback = WorkoutGuideVisualProvider(source)
+        assertThat(fallback.framesFor(id).single()).isEqualTo(originals.last())
+        for (variant in listOf(IllustrationVariant.MALE, IllustrationVariant.FEMALE)) {
+            val key = variant.name.lowercase()
+            val paths = (1..3).map { "exercise-illustrations/$key/$id/frame-$it.svg" }
+            val index = """{"schemaVersion":1,"exercises":{"$id":{"$key":${org.json.JSONArray(paths)}}}}"""
+            val holds = WorkoutGuideVisualProvider(source, IllustrationCatalog { index })
+            assertThat(holds.framesFor(id, variant).single().assetPath).isEqualTo(paths.last())
+            assertThat(fallback.framesFor(id, variant).single()).isEqualTo(originals.last())
+        }
+    }
+
     @Test fun holdsKeepOneVariantPoseWithoutAMotionClock() = runTest {
         val paths = (1..3).map { "exercise-illustrations/female/plank/frame-$it.svg" }
         val index = """{"schemaVersion":1,"exercises":{"plank":{"female":${org.json.JSONArray(paths)}}}}"""

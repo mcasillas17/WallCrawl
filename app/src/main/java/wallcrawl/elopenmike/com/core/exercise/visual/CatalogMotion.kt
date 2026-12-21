@@ -224,7 +224,7 @@ internal fun catalogMotion(id: String): ExerciseMotion? = when (id) {
     "explosive-push-up",
     "plank-jack" -> ExerciseMotion(7, 1500)
     "plank-shoulder-tap",
-    "push-up-shoulder-tap" -> ExerciseMotion(12, 3100, continuous = true)
+    "push-up-shoulder-tap" -> ExerciseMotion(16, 3100, continuous = true)
     "handstand-push-up",
     "wall-handstand-push-up",
     "wall-walk" -> ExerciseMotion(9, 3800)
@@ -234,7 +234,6 @@ internal fun catalogMotion(id: String): ExerciseMotion? = when (id) {
     "banded-glute-bridge",
     "banded-hip-thrust",
     "barbell-glute-bridge",
-    "bird-dog",
     "cat-cow-stretch",
     "crunch",
     "decline-sit-up",
@@ -263,16 +262,17 @@ internal fun catalogMotion(id: String): ExerciseMotion? = when (id) {
     "toe-touch",
     "towel-hamstring-curl",
     "v-up",
-    "weighted-crunch",
-    "worlds-greatest-stretch" -> ExerciseMotion(9, 3200)
+    "weighted-crunch" -> ExerciseMotion(9, 3200)
+    "bird-dog" -> ExerciseMotion(20, 4900, continuous = true)
+    "worlds-greatest-stretch" -> ExerciseMotion(32, 7600, continuous = true)
     "half-burpee",
     "sprawl",
-    "squat-thrust" -> ExerciseMotion(13, 2600)
-    "burpee" -> ExerciseMotion(29, 4900)
-    "inchworm" -> ExerciseMotion(21, 5500)
+    "squat-thrust" -> ExerciseMotion(17, 3400)
+    "burpee" -> ExerciseMotion(28, 4900, continuous = true)
+    "inchworm" -> ExerciseMotion(32, 5900, continuous = true)
     "bear-crawl",
-    "crab-walk",
-    "mountain-climber" -> ExerciseMotion(12, 1800, continuous = true)
+    "crab-walk" -> ExerciseMotion(12, 1800, continuous = true)
+    "mountain-climber" -> ExerciseMotion(24, 2100, continuous = true)
     "lying-hamstring-walkout" -> ExerciseMotion(17, 5400)
     "glute-bridge-march" -> ExerciseMotion(24, 4300, continuous = true)
     "bicycle-crunch",

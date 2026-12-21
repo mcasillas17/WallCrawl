@@ -24,11 +24,15 @@ class WorkoutGuideVisualProvider(
             ?.get(id)
             .orEmpty()
 
+    // The first two Bear Plank poses show steps in a crawl. The third is the hold.
+    private fun heldPose(id: String, frames: List<ExerciseVisual>): List<ExerciseVisual> =
+        if (id == "bear-plank" && frames.size == 3) listOf(frames[2]) else frames.take(1)
+
     override fun framesFor(exerciseId: String): List<ExerciseVisual> {
         val id = WallStretchIdentity.forLookup(exerciseId.trim().lowercase(Locale.ROOT))
         val originals = catalogFrames(id)
         if (originals.isEmpty()) return originals
-        if (isHeldIllustration(id)) return originals.take(1)
+        if (isHeldIllustration(id)) return heldPose(id, originals)
         return motionFrames(id, IllustrationVariant.MALE, originals.first()) ?: originals
     }
 
@@ -42,6 +46,6 @@ class WorkoutGuideVisualProvider(
         val resolved = if (paths.size == 3) paths.mapIndexed { index, path ->
             originals.getOrElse(index) { originals.first() }.copy(assetPath = path)
         } else originals
-        return if (isHeldIllustration(id)) resolved.take(1) else resolved
+        return if (isHeldIllustration(id)) heldPose(id, resolved) else resolved
     }
 }
