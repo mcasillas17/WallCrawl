@@ -34,7 +34,7 @@ function torso(p, f, [x, y], tilt = 0, scale = 1) {
   frontHead(q, 0, f);
   frontTorso(q, 0, f);
 }
-function thigh(p, f, h, k, a, side) {
+function thigh(p, f, h, k, a, side, toe = 0) {
   const q = p.at(h, [0, 1], [side, 0]);
   const local = ([x, y]) => [(x - h[0]) * side, y - h[1]];
   const shin = q.bone(local(k), local(a), 105);
@@ -44,13 +44,15 @@ function thigh(p, f, h, k, a, side) {
   leg.path('M-22 -5Q-24 51 -14 101Q-4 119 13 105C16 98 35 18 23 -6Z', f ? gear : ink);
   leg.line('M-7 96Q-1 103 7 96 M11 39Q12 57 8 72');
   if (!f) leg.path('M-23 0L-26 57Q-5 64 25 59Q32 26 25 0Z', gear);
-  frontShoe(q, local(a));
+  const axis = dir(-toe);
+  // Rotate about the planted heel when the opposite foot turns up.
+  frontShoe(p.at(off(a, 0, 19), [-axis[1] * side, axis[0]], [axis[0] * side, axis[1]]), [0, -19]);
 }
 
 function lift(p, f, t, id) {
   const press = id.includes('press'),
     shrug = id.includes('shrug'),
-    dip = id === 'push-press' ? 26 * Math.sin(t * Math.PI) ** 6 : 0;
+    dip = id === 'push-press' ? 31 * Math.sin(Math.PI * Math.min(t / 0.62, 1)) ** 2 : 0;
   const seated = /^machine|pec-deck|^hsd-|^dumbbell-shoulder/.test(id),
     width = f ? 43 : 52;
   const machine = id.includes('machine') || id.includes('pec-deck'),
@@ -66,11 +68,11 @@ function lift(p, f, t, id) {
     box(p, -46, 26, 92, 216, dark);
   }
   for (const side of [-1, 1]) {
-    const a = [side * fx, 330],
+    const a = [side * fx, 330 - (id === 'cable-fly' && side < 0 ? 18 : 0)],
       h = [side * 23, hp[1]];
     if (seated || id === 'push-press')
       thigh(p, f, h, [side * (seated ? 62 : 38 + dip * 0.5), seated ? 232 : 227 + dip * 0.4], a, side);
-    else frontLeg(p.at([0, 0], [0, 1], [side, 0]), [23, bent ? 158 : 117], [43, 330], f);
+    else frontLeg(p.at([0, 0], [0, 1], [side, 0]), [23, bent ? 158 : 117], [fx, a[1]], f);
     fixed(p, a);
   }
   const hands = [];
@@ -82,10 +84,22 @@ function lift(p, f, t, id) {
       kind = 'hammer';
     if (press) {
       const narrow = id === 'arnold-press' ? 64 * (1 - t) : 0;
-      const dy = id === 'push-press' ? smooth((t - 0.43) / 0.57) : t;
-      w = off(pivot, side * (86 - 23 * dy - narrow), -12 - 113 * dy);
+      const dy = id === 'push-press' ? smooth((t - 0.33) / 0.67) : t;
+      w = off(
+        pivot,
+        side * (/^(overhead|push)-press$/.test(id) ? 73 : 86 - 23 * dy - narrow),
+        -12 - 113 * dy,
+      );
       e = off(pivot, side * (109 - 31 * dy - narrow), 53 - 109 * dy);
-      if (id === 'arnold-press') kind = 'db';
+      if (id === 'arnold-press') {
+        // The dumbbell rotates outwards as the elbows open up.
+        const span = 22 - 16 * Math.sin(Math.PI * t);
+        const axis = dir(side * (180 - 180 * t));
+        const q = p.at(w, perp(axis), axis);
+        rod(q, [-span, 0], [span, 0], 6);
+        for (const d of [-1, 1]) box(q, span * d - 5, -15, 10, 30);
+        kind = null;
+      }
     } else if (shrug || id === 'dumbbell-side-bend') {
       e = off(s, side * 7, 71);
       w = off(e, side * 6, 69);
@@ -104,8 +118,9 @@ function lift(p, f, t, id) {
       kind = null;
     } else if (id.includes('scaption')) {
       const u = side > 0 ? t : 0;
-      e = off(s, side * (11 + 39 * u), 68 * (1 - u));
-      w = off(s, side * (21 + 87 * u), 138 * (1 - u) - 7 * u);
+      const [x, y] = dir(81 - (seated ? 151 : 81) * u);
+      e = off(s, side * 56 * x, 69 * y);
+      w = off(s, side * 111 * x, 138 * y);
       if (side < 0) {
         kind = null;
         if (seated) {
@@ -114,8 +129,9 @@ function lift(p, f, t, id) {
         }
       }
     } else if (bent) {
-      e = off(s, side * (4 + 67 * t), 70 - 69 * t);
-      w = off(s, side * (-18 + 155 * t), 135 - 115 * t);
+      const [x, y] = dir(92 - 92 * t);
+      e = off(s, side * 70 * x, 70 * y);
+      w = off(e, side * (65 * x - 17 * y), 63 * y + 14 * x);
     } else if (id === 'machine-lateral-raise') {
       w = off(e, side * 24, -27);
       pad(p, off(e, -16, 13), off(e, 16, 13));
@@ -125,6 +141,11 @@ function lift(p, f, t, id) {
       const low = id === 'cable-rear-delt-fly' ? -24 : 13;
       w = off(pivot, side * lerp(low, 185, u), 42 - u * 19);
       e = off(pivot, side * lerp(66, 117, u), 62 - 34 * u);
+      // The hands travel in depth. Keep a soft elbow instead of rowing.
+      if (id.includes('cable') || id === 'band-pull-apart') {
+        w[1] = pivot[1] + 18;
+        e = off(mix(s, w, 0.5), side * (id === 'band-pull-apart' ? 0 : 11) * (1 - u), 8);
+      }
       kind = null;
     }
     if (id.startsWith('cable')) {
@@ -143,11 +164,13 @@ function lift(p, f, t, id) {
   torso(p, f, pivot, tilt, bent ? 0.66 : 1);
   const weighted = /^overhead-press|^push-press|^shrug|upright/.test(id);
   if (weighted) bar(p, hands[0].w, hands[1].w);
+  if (id === 'reverse-pec-deck') box(p, -28, 109, 56, 75, dark);
   if (id === 'band-pull-apart') loopBand(p, hands[0].w, hands[1].w);
   for (const { s, e, w, kind } of hands) upper(p, f, s, [e, w, weighted ? null : kind]);
 }
 
 function wide(p, f, t, id) {
+  if (id === 'sumo-deadlift') t = 1 - t;
   const sideSquat = /cossack|lateral-lunge/.test(id),
     curtsy = id.includes('curtsy');
   const shift = sideSquat ? wave(t) : curtsy ? t : 0,
@@ -169,15 +192,16 @@ function wide(p, f, t, id) {
       if (sign < 0) a = [-52 + 182 * smooth(t / 0.73), 330 - 26 * t - 17 * Math.sin(Math.PI * t)];
     }
     if (!curtsy || sign > 0) fixed(p, a);
-    thigh(p, f, hip, k, a, sign);
+    thigh(p, f, hip, k, a, sign, id === 'cossack-squat' && near < 0 ? amount * 58 : 0);
   }
-  torso(p, f, center, 0, lift ? 1 - 0.21 * t : 1);
+  if (lift) center[1] += 37 * t;
+  torso(p, f, center, 0, lift ? 1 - 0.31 * t : 1);
   const both = lift || id === 'dumbbell-sumo-squat';
   const hands = [];
   for (const sign of [-1, 1]) {
-    const s = off(center, sign * (f ? 43 : 52), 10 + (lift ? 26 * t : 0));
+    const s = off(center, sign * (f ? 43 : 52), 10);
     const w = both
-      ? off(center, sign * (lift ? 49 : 11), 147 + (lift ? 32 * t : 0))
+      ? off(center, sign * (lift ? 49 : 11), 147 + (lift ? 14 * t : 0))
       : dumb
         ? off(s, sign * 11, 136)
         : off(center, sign * 10, 35);
@@ -188,7 +212,10 @@ function wide(p, f, t, id) {
       dumb && id !== 'dumbbell-sumo-squat' ? 'db' : null,
     ]);
   }
-  if (id === 'sumo-deadlift') bar(p, ...hands);
+  if (id === 'sumo-deadlift') {
+    bar(p, off(hands[0], -70, 0), off(hands[1], 70, 0));
+    for (const sign of [-1, 1]) box(p, sign * 144 - 8, hands[0][1] - 49, 16, 98, dark);
+  }
   if (id === 'dumbbell-sumo-squat') grip(p, off(center, 0, 150), 'db');
 }
 
@@ -272,7 +299,7 @@ function vertical(p, f, t, id) {
   if (pull) {
     seat(p, -58, 171, 116, 108);
     stand(p, 0, -198, 280);
-    anchor(p, [0, -198], [0, top + 135 * u], elastic);
+    if (!elastic) anchor(p, [0, -198], [0, top + 135 * u]);
   } else {
     if (assist) {
       rod(p, [-155, top], [155, top]);
@@ -280,15 +307,14 @@ function vertical(p, f, t, id) {
       stand(p, 155, -128, 381);
       box(p, -93, y + 241, 186, 20);
     }
-    if (id.includes('weighted')) {
-      rod(p, [0, y + 133], [0, y + 213], 5);
-      plate(p, [0, y + 219], 27);
-    }
   }
   for (const sign of [-1, 1]) {
     const q = p.at([0, 0], [0, 1], [sign, 0]);
-    if (pull || assist)
-      thigh(p, f, [sign * 25, y + 118], [sign * 49, y + 218], [sign * 41, y + (pull ? 260 : 276)], sign);
+    if (assist) {
+      const thigh = q.bone([24, y + 118], [36, y + 221], 105);
+      thigh.path('M-24 -8Q-24 89 -15 112Q1 136 16 110L25 -6Z', f ? gear : ink);
+      thigh.line('M-13 103 Q0 92 13 103 M-22 43 Q0 50 22 43');
+    } else if (pull) thigh(p, f, [sign * 25, y + 118], [sign * 49, y + 194], [sign * 41, y + 260], sign);
     else frontLeg(q, [24, y + 118], [16, y + 327], f);
     const s = off(center, sign * (f ? 43 : 52), 9);
     const w = [sign * half, top + (pull ? 135 * u : 0)];
@@ -297,6 +323,11 @@ function vertical(p, f, t, id) {
     hands.push({ s, e, w });
   }
   torso(p, f, center);
+  if (id.includes('weighted')) {
+    pad(p, [-28, y + 104], [28, y + 104], 10);
+    for (const sign of [-1, 1]) rod(p, [sign * 22, y + 105], [0, y + 189], 4);
+    plate(p, [0, y + 196], 31);
+  }
   const [l, r] = hands.map((h) => h.w);
   if (!elastic && !id.includes('neutral')) bar(p, off(l, -17, 0), off(r, 17, 0), false);
   else if (elastic) for (const w of [l, r]) loopBand(p, w, [0, -194]);

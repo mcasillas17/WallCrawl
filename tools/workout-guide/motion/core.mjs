@@ -1,5 +1,7 @@
 import {
   off,
+  dir,
+  perp,
   mix,
   polar,
   angle,
@@ -7,7 +9,6 @@ import {
   fixed,
   wave,
   smooth,
-  torso,
   grip,
   limb,
   upper,
@@ -30,10 +31,30 @@ import {
 } from './rig.mjs';
 import { frontHead, frontTorso } from './front.mjs';
 
+// Viewed from the feet to show the two knees open and the soles together.
+function frogBridge(p, f, t, band) {
+  // Compress the depth projection while keeping the shoulders on the mat.
+  p.path('M-99 -198 L99 -198 L161 64 L-161 64Z', dark, 1.6);
+  p.line('M-153 54 L153 54 M-95 -186 L95 -186', 1.5);
+  const h = [0, -20 - 45 * t],
+    s = [0, -116];
+  const q = p.at(s, [0, (h[1] - s[1]) / 117], [1, 0]).at([-256, 0]);
+  frontHead(p.at([-256, s[1]]), 0, f);
+  frontTorso(q, 0, f);
+  for (const d of [-1, 1]) {
+    const side = p.at([0, 0], [0, 1], [d, 0]);
+    upper(side, f, [46, -98], [[90, -48], [129, 15], 'palm']);
+    const k = [103, -28 - t * 19],
+      a = [10, 29];
+    limb(side, f, [19, h[1]], [k, a, -95]);
+    fixed(side, a);
+  }
+  if (band) loopBand(p, [-84, -40 - 26 * t], [84, -40 - 26 * t], 10);
+}
 function glutes(p, f, t, id) {
+  if (id.includes('frog')) return frogBridge(p, f, t, id.includes('banded'));
   const bench = id.includes('thrust'),
     march = id.endsWith('march'),
-    frog = id.includes('frog'),
     slide = id.includes('hamstring');
   const ball = id.startsWith('stability'),
     walk = id.endsWith('walkout'),
@@ -41,12 +62,13 @@ function glutes(p, f, t, id) {
   const lift = march || slide ? 1 : t;
   const s = [-131, bench ? -142 : -38],
     h = bench ? polar(s, 128, 44 * (1 - lift)) : polar(s, 132, -29 * lift);
-  const a = [bench ? 103 : frog ? 114 : 123, -17];
+  const a = [bench ? 103 : 123, -17];
   let near = bent(h, a),
     far = bent(h, off(a, id.startsWith('leap') ? 68 : 21, 0));
-  if (frog) {
-    near = [[145, -63 - 38 * t], a, -35];
-    far = [[54, -77 - 51 * t], off(a, 15, 0), -58];
+  if (id.startsWith('smith')) {
+    h[0] = -7;
+    near = bent(h, a);
+    far = bent(h, off(a, 21, 0));
   }
   if (id.startsWith('single')) {
     const v = -17 - 11 * t;
@@ -82,16 +104,38 @@ function glutes(p, f, t, id) {
   if (bench) seat(p, -227, -106, 121, 105);
   if (id.includes('smith')) stand(p, -10, -250, 0);
   const hand = weight
-    ? reach(s, off(h, -3, -18), 1, id.includes('dumbbell') ? 'db' : 'bar')
+    ? reach(s, off(h, -3, -18), -1, id.includes('dumbbell') ? 'db' : 'bar')
     : bench
-      ? reach(s, off(s, 27, -35), 1)
+      ? [off(s, 18, 54), off(s, 55, 6)]
       : [off(s, 68, 23), off(s, 131, 30), 'palm'];
   fixed(p, s);
   profile(p, f, { h, s, nearside: near, farLeg: far, hand, look: bench ? -46 : -90 });
   if (id.includes('banded'))
-    loopBand(p, off(mix(h, near[0], 0.71), -12, 6), off(mix(h, far[0], 0.71), 19, -8), 11);
+    loopBand(p, off(mix(h, near[0], 0.71), -4, -19), off(mix(h, far[0], 0.71), 17, 22), 12);
+}
+// Project down onto the mat so each hand visibly reaches the same-side heel.
+function heelTap(p, f, t) {
+  box(p, -124, -116, 248, 404, dark);
+  p.line('M-123 -104L123 -104 M-123 274L123 274');
+  const u = wave(t),
+    v = dir(12 * u);
+  const body = p.at([0, 118], perp(v), v).at([-256, -118]);
+  frontHead(body, 0, f);
+  frontTorso(body, 0, f);
+  for (const d of [-1, 1]) {
+    const ankle = [d * 60, 184];
+    fixed(p, ankle);
+    const side = p.at([0, 0], [0, 1], [d, 0]);
+    limb(side, f, [23, 119], [[48, 145], [60, 184], 81]);
+    side.oval(48, 145, 16, 18, gear);
+    const s = body.project(256 + d * (f ? 43 : 49), 7);
+    const amount = (1 + d * u) / 2;
+    const w = [d * (109 - 42 * amount), 130 + 49 * amount];
+    upper(p, f, s, [off(mix(s, w, 0.5), 15 * d, -2), w]);
+  }
 }
 function abs(p, f, t, id) {
+  if (id === 'heel-tap') return heelTap(p, f, t);
   const decline = id.startsWith('decline'),
     sit = id === 'seated-knee-tuck',
     toe = id === 'toe-touch',
@@ -101,8 +145,7 @@ function abs(p, f, t, id) {
     bike = id === 'bicycle-crunch',
     reverse = id === 'reverse-crunch',
     rock = id === 'hollow-rock',
-    flutter = id === 'flutter-kick',
-    tap = id === 'heel-tap';
+    flutter = id === 'flutter-kick';
   const curl = id === 'v-up' || id === 'crunch' || id === 'weighted-crunch' || toe;
   const h = [0, -35],
     s = polar(
@@ -117,13 +160,11 @@ function abs(p, f, t, id) {
               ? -17 + 87 * t
               : sit
                 ? 36 + 22 * t
-                : tap
-                  ? 19
-                  : bike
-                    ? 24 + 6 * wave(t)
-                    : flutter
-                      ? 21
-                      : 0),
+                : bike
+                  ? 24 + 6 * wave(t)
+                  : flutter
+                    ? 21
+                    : 0),
     );
   if (rock) {
     h[1] = -46;
@@ -182,10 +223,10 @@ function abs(p, f, t, id) {
   if (id === 'v-up') hand = extend(s, -171 + 141 * t);
   if (toe) hand = extend(s, -47 - 8 * t, -52 - 8 * t);
   if (rock) hand = extend(s, -154 + 19 * wave(t));
-  if (sit || flutter) hand = reach(s, [-146, -8], 1, 'palm');
-  if (tap) hand = extend(s, 27 - 17 * wave(t), 12);
+  if (sit) hand = reach(s, [-146, -8], 1, 'palm');
+  if (flutter) hand = [[-129, -11], [-60, -8], 'palm'];
   if (flag) hand = reach(s, [-189, -47], 1);
-  const farHand = tap ? extend(s, 27 + 17 * wave(t), 12) : null;
+  const farHand = bike ? [off(s, 61 - 16 * wave(t), -32), off(s, -17, -35)] : null;
   fixed(p, flag || reverse ? s : h);
   if (toe) p.oval(h[0] - 2, h[1] + 8, 23, 23, gear);
   profile(p, f, { h, s, hand, farHand, nearside: near, farLeg: far, look: flag ? -75 : angle(h, s) - 270 });
@@ -200,7 +241,7 @@ function twist(p, f, t, id) {
     fixed(p, a);
   }
   const c = [q * 22, y],
-    top = p.at(c, [0, held ? 0.94 : 0.74], [1, 0]).at([-256, 0]);
+    top = p.at(c, [(-q * 22) / 118, held ? 0.94 : 0.74], [1 - 0.24 * q * q, q * 0.11]).at([-256, 0]);
   frontHead(top, 0, f);
   frontTorso(top, 0, f);
   const target = [121 * q, y + 79];
@@ -274,14 +315,13 @@ function sideLying(p, f, t, id) {
   if (er) {
     seat(p, -230, 7, 475, 130);
     pad(p, [-188, -13], [-136, -13]);
-    box(p, -123, -54, 64, 37);
   }
   const thigh = polar(h, 110, clam ? -44 - 26 * t : er ? -41 : -3 - 38 * t);
   const near = [thigh, clam ? [173, -33] : er ? [174, -24] : polar(thigh, 111, -3 - 38 * t), -42];
   const far = clam ? [[78, -96], [174, -32], -42] : er ? shift(near, 10, 1) : [mix(h, a, 0.5), a, -36];
-  const elbow = off(s, 65, 2);
+  const elbow = off(s, 65, er ? -27 : 2);
   const hand = er
-    ? [elbow, polar(elbow, 66, -9 - 89 * t), 'db']
+    ? [elbow, polar(elbow, 66, 6 - 82 * t), 'db']
     : dip
       ? [[-116, -17], [-56, -8], 'palm']
       : reach(s, [0, -50]);
@@ -291,6 +331,7 @@ function sideLying(p, f, t, id) {
     s,
     hand,
     nearside: dip ? far : near,
+    between: er ? () => pad(p, [-110, -41], [-66, -41], 19) : null,
     farLeg: far,
     farHand: dip ? extend(s, -86) : reach(s, [-180, -13]),
     look: -82,
@@ -361,17 +402,29 @@ function legsMachine(p, f, t, id) {
       s = [-98, -80],
       calf = id.includes('calf');
     const a = polar(h, calf ? 216 : 212 - 102 * t, -41);
-    const rot = calf ? -24 + 31 * t : -39;
-    const foot = calf ? off(a, 25 * t, -20 * t) : a;
+    // The plate is perpendicular to its rail. Follow the ball of the
+    // foot as it pushes the plate, rather than translating the ankle.
+    const rot = -131 + (calf ? 32 * t : 0);
+    const toe = polar(polar(a, 35, rot), 17, rot + 90);
+    const axis = dir(-41);
+    const offset = (toe[0] - a[0]) * axis[0] + (toe[1] - a[1]) * axis[1];
+    const foot = polar(a, offset + 10, -41);
     stand(p, -93, -70, 118);
     pad(p, [-128, -68], [6, 40]);
     pad(p, [-20, 38], [64, 38]);
     rod(p, [-133, 121], [257, 121]);
     rod(p, [18, 100], [280, -126], 13);
-    pad(p, off(foot, -44, -62), off(foot, 85, 81), 18);
+    pad(p, polar(foot, calf ? 29 : 62, -131), polar(foot, 79, 49), 18);
     plate(p, off(foot, 64, 47), 31);
     fixed(p, h, s);
-    profile(p, f, { h, s, nearside: bent(h, a, rot), hand: reach(s, [17, 37]), look: -34 });
+    profile(p, f, {
+      h,
+      s,
+      nearside: bent(h, a, rot),
+      farLeg: shift(bent(h, a, rot), -12, -14),
+      hand: reach(s, [17, 37]),
+      look: -34,
+    });
     return;
   }
   const h = [0, 0],
@@ -392,59 +445,71 @@ function legsMachine(p, f, t, id) {
   p.oval(...a, 7, 7, dark);
   p.oval(...k, 8, 8, gear);
 }
+// Look down from the head end. Depth projects up the page towards the
+// feet. Lifting the arm and sweeping it towards the head are distinct axes.
 function prone(p, f, t, id) {
-  const superman = id === 'superman',
-    er = id.endsWith('90'),
-    table = id.startsWith('hsd'),
-    angel = id.includes('angel');
-  const s = [123, superman ? -46 * t : 0],
-    h = [0, 0];
-  const a = polar(h, 218, 181 + (superman ? 11 * t : 0));
-  if (table) seat(p, -258, 39, 464, 145);
-  const u = angel
-    ? -85 + 171 * t
-    : superman
-      ? -6 - 13 * t
-      : id.includes('-y-')
-        ? -41 - 13 * t
-        : table
-          ? 90 - 90 * t
-          : 10 - 23 * t;
-  let hand = extend(s, u, u, table ? 'db' : null);
-  if (er) {
-    const elbow = off(s, 61, 6);
-    pad(p, off(elbow, -19, 20), off(elbow, 16, 20));
-    hand = [elbow, polar(elbow, 69, 92 - 90 * t), 'db'];
-  }
-  if (!table && !superman) {
-    // View down the length of the body so the lateral sweep is visible.
-    const y = id.includes('-y-') ? -37 : 0;
-    for (const sign of [-1, 1]) {
-      const w = off(
-        [0, 0],
-        sign * (angel ? 191 * Math.cos((u * Math.PI) / 180) : 172),
-        angel ? 140 * Math.sin((u * Math.PI) / 180) : y - 57 * t,
-      );
-      const q = p.at([0, 0], [0, 1], [sign, 0]);
-      limb(q, f, [22, -78], [[25, -151], [27, -221], -82]);
-      upper(p, f, [47 * sign, 0], [off(mix([47 * sign, 0], w, 0.5), sign * 8, 2), w]);
-    }
-    const q = p.at([0, 0], [0, -0.72], [1, 0]).at([-256, 0]);
-    frontTorso(q, 0, f);
-    p.oval(0, 15, 26, 27, dark);
-    if (f) p.oval(0, -6, 12, 12, gear);
+  if (id === 'superman') {
+    const h = [0, 0],
+      s = [123, -46 * t],
+      a = polar(h, 218, 181 + 11 * t);
     fixed(p, h);
-    return;
+    return profile(p, f, {
+      h,
+      s,
+      hand: extend(s, -6 - 13 * t),
+      nearside: [mix(h, a, 0.5), a, 112],
+      look: 85 - 20 * t,
+    });
   }
-  fixed(p, h);
-  profile(p, f, {
-    h,
-    s,
-    hand,
-    farHand: table ? reach(s, [165, 27]) : null,
-    nearside: [mix(h, a, 0.5), a, 112],
-    look: 85 - 20 * t,
-  });
+  const table = id.startsWith('hsd'),
+    er = id.endsWith('90');
+  const yRaise = id.includes('-y-'),
+    sweep = id.includes('angel');
+  if (table) {
+    p.path('M-47 -159L47 -159L77 57L-77 57Z', gear);
+    seat(p, -77, 57, 154, 109);
+  }
+  const depth = table ? 0.41 : 0.65;
+  for (const side of [-1, 1]) {
+    const q = p.at([0, 0], [0, 1], [side, 0]);
+    limb(q, f, [22, -115 * depth], [[25, -220 * depth], [27, -329 * depth], -78]);
+    const s = [side * 47, 0];
+    if (!table) {
+      const theta = sweep ? -80 + 162 * t : yRaise ? 43 : 0;
+      const [x, y] = dir(theta);
+      const raise = sweep ? 10 : (yRaise ? 28 : 41) * t;
+      const w = off(s, side * x * (139 - raise * 0.29), y * 134 - raise);
+      upper(p, f, s, [mix(s, w, 0.51), w]);
+    } else if (side < 0) {
+      upper(p, f, s, [
+        [-67, 46],
+        [2, 48],
+      ]);
+    } else if (er) {
+      const e = [117, 1];
+      // Upper arm supported in abduction. The dumbbell travels towards
+      // the head, with the elbow resting on the same bolster throughout.
+      pad(p, [52, 45], [142, 45], 13);
+      rod(p, [76, 48], [76, 69]);
+      p.oval(110, 28, 18, 15, gear);
+      fixed(p, e);
+      const [x, y] = dir(88 * t);
+      upper(p, f, s, [e, off(e, 36 * y, 67 * x + 33 * y), 'db']);
+    } else {
+      const angle = 82 * (1 - smooth(t / 0.9));
+      const e = polar(s, 71, angle),
+        w = polar(e, 69, angle);
+      upper(p, f, s, [e, w]);
+      const axis = dir(90 - 86 * smooth((t - 0.5) / 0.5));
+      grip(p.at(w, perp(axis), axis), [0, 0], 'hammer');
+    }
+    fixed(p, s);
+  }
+  const torso = p.at([0, 0], [0, -depth], [1, 0]).at([-256, 0]);
+  frontTorso(torso, 0, f);
+  p.oval(0, 23, 25, 27, dark);
+  p.line('M-15 39Q0 47 15 39');
+  if (f) p.oval(0, 1, 12, 12, gear);
 }
 export function core(book) {
   register(
