@@ -296,7 +296,6 @@
     <string name="today_loading">Preparando el plan de hoy…</string>
     <string name="today_error_title">No se pudo generar</string>
     <string name="today_greeting">Listo para entrenar, %1$s</string>
-    <string name="today_greeting_no_name">Listo para entrenar</string>
     <string name="today_action_resume">Reanudar</string>
     <string name="today_regenerate_content_description">Generar otro entrenamiento</string>
     <string name="today_stat_duration">~%1$s min</string>

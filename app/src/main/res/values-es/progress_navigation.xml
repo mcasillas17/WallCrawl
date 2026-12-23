@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="progress_more_options">Más opciones de progreso</string>
     <string name="progress_training_activity">Actividad de entrenamiento</string>
     <string name="progress_tab_lifts">Ejercicios</string>
     <string name="progress_tab_activity">Actividad</string>
@@ -15,5 +14,5 @@
     <string name="progress_search_no_muscle_matches">Ningún músculo coincide</string>
     <string name="progress_choose_exercise_title">Elegir ejercicio</string>
     <string name="progress_choose_muscle_title">Elegir músculo</string>
-    <string name="progress_sections_heading">Secciones de progreso</string>
+    <string name="progress_history">Historial</string>
 </resources>

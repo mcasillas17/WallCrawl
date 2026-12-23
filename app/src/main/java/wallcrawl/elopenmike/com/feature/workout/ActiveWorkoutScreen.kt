@@ -42,14 +42,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -96,6 +94,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.outlined.Timer
@@ -142,6 +142,7 @@ import wallcrawl.elopenmike.com.core.ui.components.WallCrawlSecondaryButton
 import wallcrawl.elopenmike.com.core.ui.components.WorkoutTimerPreferencesContent
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.DateFormat
@@ -213,6 +214,7 @@ fun ActiveWorkoutScreen(
                 val fallbackRoutineName = stringResource(R.string.routine_default_name)
                 WorkoutSummaryScreen(
                     summary = state.summary,
+                    session = state.session,
                     advancedPartialProgram = state.advancedPartialProgram,
                     onDone = { onWorkoutFinished(state.summary.sessionId) },
                     onOpenDetails = onOpenHistory?.let { open -> { open(state.summary.sessionId) } },
@@ -395,7 +397,7 @@ private fun ActiveWorkoutContent(
     )
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val isWideWorkout = maxWidth >= COMPACT_MAX_WIDTH
-        Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onLeave, enabled = !state.isSaving) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.guided_leave_workout))
@@ -425,10 +427,12 @@ private fun ActiveWorkoutContent(
             }
         }
 
-        WorkoutProgressTrack(
-            exercises = state.session.exercises,
-            currentExerciseIndex = state.currentExerciseIndex
-        )
+        Box(Modifier.padding(horizontal = 20.dp)) {
+            WorkoutProgressTrack(
+                exercises = state.session.exercises,
+                currentExerciseIndex = state.currentExerciseIndex
+            )
+        }
 
         exerciseState.SaveableStateProvider(exercise.id) {
             val sets = exercise.sets
@@ -522,84 +526,66 @@ private fun ActiveWorkoutContent(
                     returnFocus = false
                 }
             }
-            WorkoutPage(
-                modifier = Modifier.fillMaxSize().pointerInput(exercise.id, state.isSaving) {
-                    if (state.isSaving) return@pointerInput
-                    var distance = 0f
-                    detectHorizontalDragGestures(
-                        onDragStart = { distance = 0f },
-                        onHorizontalDrag = { _, delta -> distance += delta },
-                        onDragEnd = {
-                            val threshold = 48.dp.toPx()
-                            if (distance < -threshold) viewModel.nextExercise()
-                            if (distance > threshold) viewModel.previousExercise()
-                        }
+            val compactDemo = !isWideWorkout && (state.restTimer.isVisible || quickFeedbackSet != null)
+            LaunchedEffect(quickFeedbackSet?.id, state.restTimer.isVisible) {
+                if (quickFeedbackSet != null || state.restTimer.isVisible) scroll.scrollTo(0)
+            }
+            val demo: @Composable () -> Unit = {
+                val expandLabel = stringResource(R.string.guided_expand_demo, name)
+                Box(Modifier.fillMaxSize().focusRequester(thumbnailFocus)
+                    .clickable(role = Role.Button) { expanded = true }
+                    .clearAndSetSemantics { contentDescription = expandLabel }) {
+                    ExerciseIllustration(
+                        state.currentCatalogExercise, visualProvider, Modifier.matchParentSize(),
+                        showFrameCounter = false, framed = false, thumbnail = compactDemo
                     )
-                },
-                scrollState = scroll,
-                reservedControlsHeight = 344.dp,
-                useTwoPane = isWideWorkout,
-                heading = {
-                Column(Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = MIN_TOUCH_TARGET)
+                    if (!compactDemo) Icon(Icons.Default.OpenInFull, null, Modifier.align(Alignment.BottomEnd).padding(8.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape).padding(12.dp).size(20.dp),
+                        tint = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+            val heading: @Composable () -> Unit = {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        IconButton(onClick = viewModel::previousExercise, enabled = !state.isFirstExercise && !state.isSaving) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.guided_previous_exercise))
+                        }
+                        Row(
+                            Modifier.weight(1f).heightIn(min = MIN_TOUCH_TARGET)
                                 .testTag("exercise-position-pill")
-                                .clickable(
-                                    enabled = !state.isSaving,
-                                    role = Role.Button,
-                                    onClickLabel = openOverviewLabel
-                                ) { showAllExercises = true }
+                                .clickable(enabled = !state.isSaving, role = Role.Button, onClickLabel = openOverviewLabel) {
+                                    showAllExercises = true
+                                }
                                 .semantics(mergeDescendants = true) {
                                     liveRegion = LiveRegionMode.Polite
                                     contentDescription = "$position, $name"
                                 },
-                            contentAlignment = Alignment.CenterStart
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
                         ) {
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                                shape = RoundedCornerShape(999.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = position,
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontFeatureSettings = "tnum"
-                                        ),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Default.ExpandMore,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            }
+                            Text(position, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Icon(Icons.Default.ExpandMore, null, Modifier.size(18.dp))
                         }
-                        state.supersetLabel?.let { label ->
-                            Text(
-                                stringResource(R.string.superset_group_header, label.groupLetter),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.Bold
-                            )
+                        IconButton(onClick = viewModel::nextExercise, enabled = !state.isLastExercise && !state.isSaving) {
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.workout_action_next))
                         }
                     }
+                    state.supersetLabel?.let { label ->
+                        Text(stringResource(R.string.superset_group_header, label.groupLetter),
+                            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
                     WorkoutPhaseLabel(exercise.prescription.purpose)
-                    Text(name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.headlineLarge)
+                        if (compactDemo) Box(Modifier.width(84.dp).height(52.dp)) { demo() }
+                        IconButton(
+                            onClick = { showWorkoutTools = true },
+                            enabled = !state.isSaving,
+                            modifier = Modifier.testTag("workout-more-actions")
+                        ) {
+                            Icon(Icons.Default.MoreHoriz, stringResource(R.string.guided_more_actions_title))
+                        }
+                    }
                     if (wallcrawl.elopenmike.com.core.model.CustomExercise.isCustomId(exercise.exerciseId)) {
                         Text(
                             stringResource(R.string.custom_exercise_unreviewed_badge),
@@ -611,22 +597,13 @@ private fun ActiveWorkoutContent(
                         val min = LocaleFormatting.formatCount(it.minRir, locale)
                         val range = if (it.minRir == it.maxRir) min else stringResource(R.string.prescription_rep_range,
                             min, LocaleFormatting.formatCount(it.maxRir, locale))
-                        stringResource(R.string.editor_summary_effort, range)
+                        stringResource(R.string.logger_effort, range)
                     }
                     Text(listOfNotNull(prescriptionTarget(exercise.prescription), effort).joinToString("   ·   "),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-            }, demonstration = {
-                val expandLabel = stringResource(R.string.guided_expand_demo, name)
-                Box(Modifier.fillMaxSize().focusRequester(thumbnailFocus)
-                    .clickable(role = Role.Button) { expanded = true }
-                    .clearAndSetSemantics { contentDescription = expandLabel }) {
-                    ExerciseIllustration(state.currentCatalogExercise, visualProvider, Modifier.matchParentSize(), showFrameCounter = false)
-                    Icon(Icons.Default.OpenInFull, null, Modifier.align(Alignment.BottomEnd).padding(10.dp)
-                        .background(Color.Black.copy(alpha = .65f), RoundedCornerShape(8.dp)).padding(6.dp).size(16.dp),
-                        tint = Color.White)
-                }
-            }) {
+            }
+            val context: @Composable () -> Unit = {
                 exercise.substitution?.let { substitution ->
                     val plannedName = vocabulary.exerciseName(substitution.plannedExerciseId)
                     Text(
@@ -673,6 +650,14 @@ private fun ActiveWorkoutContent(
                     )
                 }
                 if (quickFeedbackSet != null && quickFeedbackDisplayNumber != null) {
+                    recordedResult(quickFeedbackSet, state.weightUnit.symbol)?.let { result ->
+                        Text(
+                            stringResource(R.string.logger_saved, LocaleFormatting.formatCount(quickFeedbackDisplayNumber, locale), result),
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.padding(vertical = 4.dp),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = WallCrawlTheme.extendedColors.success
+                        )
+                    }
                     PostSetFeedbackCard(
                         set = quickFeedbackSet,
                         displayNumber = quickFeedbackDisplayNumber,
@@ -683,46 +668,70 @@ private fun ActiveWorkoutContent(
                         onDismiss = viewModel::dismissQuickFeedback
                     )
                 }
-                FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp).selectableGroup()
-                    .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp))
-                    .padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    var warmupOrdinal = 0
-                    sets.forEach { set ->
-                        val isExtraWarmup = set.type == SetType.WARMUP && !exercise.prescription.purpose.isWorkoutPhase
-                        val chipLabel: String
-                        val setAccessibilityLabel: String
-                        if (isExtraWarmup) {
-                            warmupOrdinal += 1
-                            val warmupCount = LocaleFormatting.formatCount(warmupOrdinal, locale)
-                            chipLabel = stringResource(R.string.live_warmup_chip, warmupCount)
-                            setAccessibilityLabel = stringResource(R.string.live_warmup_set_a11y, warmupCount)
-                        } else {
-                            val displayNumber = if (warmupSets.isEmpty()) set.setNumber
-                                else workSets.indexOfFirst { it.id == set.id } + 1
-                            val number = LocaleFormatting.formatCount(displayNumber, locale)
-                            chipLabel = stringResource(R.string.set_number, number)
-                            setAccessibilityLabel = chipLabel
+            }
+            val setSelector: @Composable () -> Unit = {
+                if (sets.size > 1) {
+                    FlowRow(
+                        Modifier.fillMaxWidth().selectableGroup(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        if (warmupSets.isEmpty() && selected != null) {
+                            Text(
+                                stringResource(R.string.logger_set_position,
+                                    LocaleFormatting.formatCount(selected.setNumber, locale),
+                                    LocaleFormatting.formatCount(sets.size, locale)),
+                                modifier = Modifier.weight(1f).align(Alignment.CenterVertically).padding(end = 8.dp),
+                                style = MaterialTheme.typography.titleMedium
+                            )
                         }
-                        val result = recordedResult(set, state.weightUnit.symbol)
-                        val status = listOfNotNull(when {
-                            set.isCompleted -> stringResource(R.string.set_completed)
-                            set.stopReason != null -> stopReasonLabel(set.stopReason)
-                            else -> stringResource(R.string.guided_unlogged)
-                        }, result).joinToString(", ")
-                        val isSelected = set.id == selected?.id
-                        Box(Modifier.weight(1f).sizeIn(minWidth = 64.dp, minHeight = 48.dp)
-                            .background(if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
-                                RoundedCornerShape(8.dp))
-                            .selectable(isSelected, enabled = !state.isSaving, role = Role.RadioButton, onClick = {
-                                selectedId = set.id
-                                awaitingResolution = null
-                            }).semantics { contentDescription = setAccessibilityLabel; stateDescription = status },
-                            contentAlignment = Alignment.Center) {
-                            Text(when { set.isCompleted -> "✓ $chipLabel"; set.isResolved -> "− $chipLabel"; else -> chipLabel },
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+                        var warmupOrdinal = 0
+                        sets.forEach { set ->
+                            val isExtraWarmup = set.type == SetType.WARMUP && !exercise.prescription.purpose.isWorkoutPhase
+                            val chipLabel: String
+                            val setAccessibilityLabel: String
+                            if (isExtraWarmup) {
+                                warmupOrdinal += 1
+                                val warmupCount = LocaleFormatting.formatCount(warmupOrdinal, locale)
+                                chipLabel = stringResource(R.string.live_warmup_chip, warmupCount)
+                                setAccessibilityLabel = stringResource(R.string.live_warmup_set_a11y, warmupCount)
+                            } else {
+                                val displayNumber = if (warmupSets.isEmpty()) set.setNumber
+                                    else workSets.indexOfFirst { it.id == set.id } + 1
+                                val number = LocaleFormatting.formatCount(displayNumber, locale)
+                                chipLabel = number
+                                setAccessibilityLabel = stringResource(R.string.set_number, number)
+                            }
+                            val result = recordedResult(set, state.weightUnit.symbol)
+                            val status = listOfNotNull(when {
+                                set.isCompleted -> stringResource(R.string.set_completed)
+                                set.stopReason != null -> stopReasonLabel(set.stopReason)
+                                else -> stringResource(R.string.guided_unlogged)
+                            }, result).joinToString(", ")
+                            val isSelected = set.id == selected?.id
+                            Box(Modifier.sizeIn(minWidth = 50.dp, minHeight = 48.dp)
+                                .background(if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                    RoundedCornerShape(12.dp))
+                                .selectable(isSelected, enabled = !state.isSaving, role = Role.RadioButton, onClick = {
+                                    selectedId = set.id
+                                    awaitingResolution = null
+                                }).semantics {
+                                    contentDescription = setAccessibilityLabel
+                                    stateDescription = status
+                                },
+                                contentAlignment = Alignment.Center) {
+                                Text(when { set.isCompleted -> "✓ $chipLabel"; set.isResolved -> "− $chipLabel"; else -> chipLabel },
+                                    modifier = Modifier.padding(horizontal = 6.dp),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = when {
+                                        isSelected -> MaterialTheme.colorScheme.onPrimary
+                                        set.isCompleted -> WallCrawlTheme.extendedColors.success
+                                        else -> MaterialTheme.colorScheme.onSurface
+                                    })
+                            }
                         }
                     }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
                 if (quickFeedbackSet == null && state.progressionReadiness != ProgressionFeedbackReadiness.NotApplicable) {
                     ProgressionReadinessHint(state.progressionReadiness)
@@ -741,180 +750,178 @@ private fun ActiveWorkoutContent(
                         }
                     }
                 }
-                selected?.let { set ->
-                    if (set.type == SetType.WARMUP && !exercise.prescription.purpose.isWorkoutPhase) {
-                        Text(stringResource(R.string.history_warmup), style = MaterialTheme.typography.labelLarge)
-                    }
-                    draftState.SaveableStateProvider(set.id) {
-                        val workOrdinal = workSets.indexOfFirst { it.id == set.id }
-                        val matchedSet = if (set.type == SetType.NORMAL && warmupSets.isNotEmpty() && workOrdinal >= 0) {
-                            state.previousSets.filter {
-                                it.type == SetType.NORMAL && it.exerciseType == set.exerciseType &&
-                                    it.isCompleted && it.stopReason == null && it.stoppedAtTimestamp == null
-                            }.getOrNull(workOrdinal)
-                        } else {
-                            state.previousSets.firstOrNull {
-                                it.setNumber == set.setNumber && it.type == set.type && it.exerciseType == set.exerciseType &&
-                                    it.isCompleted && it.stopReason == null && it.stoppedAtTimestamp == null
-                            }
-                        }
-                        val prior = matchedSet ?: state.previousSets.lastOrNull {
-                            set.type == SetType.NORMAL && it.type == SetType.NORMAL && it.exerciseType == set.exerciseType &&
-                                it.isCompleted && it.stopReason == null && it.stoppedAtTimestamp == null
-                        }
-                        val comparable = if (prior != null && state.previousWeightUnit != state.weightUnit) {
-                            prior.copy(completedWeight = prior.completedWeight?.let {
-                                convertWeightForEditing(it, state.previousWeightUnit, state.weightUnit)
-                            }, completedAssistanceWeight = prior.completedAssistanceWeight?.let {
-                                convertWeightForEditing(it, state.previousWeightUnit, state.weightUnit)
-                            })
-                        } else prior
-                        comparable?.let { recordedResult(it, state.weightUnit.symbol) }?.let { result ->
-                            Text(stringResource(if (matchedSet == null) R.string.guided_last_working_set else R.string.guided_last_time, result), style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        val precedingWorkSet = if (exercise.prescription.purpose == PrescriptionPurpose.ORDINARY &&
-                            !exercise.isLegacyMobility && set.type == SetType.NORMAL) {
-                            sets.lastOrNull { it.setNumber < set.setNumber && it.type != SetType.WARMUP }
-                                ?.takeIf { it.type == SetType.NORMAL && it.isCompleted && it.stopReason == null &&
-                                    it.exerciseType == set.exerciseType && (it.completedReps ?: 0) > 0 }
-                        } else null
-                        val selectedDisplayNumber = if (set.type == SetType.WARMUP && !exercise.prescription.purpose.isWorkoutPhase) {
-                            (warmupSets.indexOfFirst { it.id == set.id } + 1).coerceAtLeast(1)
-                        } else if (warmupSets.isNotEmpty() && workOrdinal >= 0) {
-                            workOrdinal + 1
-                        } else set.setNumber
-                        val unloggedSetMessage = stringResource(
-                            R.string.guided_set_marked_unlogged,
-                            LocaleFormatting.formatCount(selectedDisplayNumber, locale)
-                        )
-                        GymFloorSetRow(
-                            set = set, weightUnit = state.weightUnit.symbol, previousSet = comparable,
-                            precedingWorkSet = precedingWorkSet,
-                            firstWeightGuidance = if (set.type == SetType.NORMAL) state.firstWeightGuidance else
-                                FirstWeightGuidance(),
-                            prescription = exercise.prescription.takeIf { set.type == SetType.NORMAL },
-                            holdTimer = state.holdTimer,
-                            defaultUnilateralHold = UnilateralDurationExercises.isDefaultUnilateral(exercise.exerciseId),
-                            onStartHoldTimer = { targetSeconds, mode, usePrep, switchSides ->
-                                viewModel.startHoldTimer(
-                                    setId = set.id,
-                                    targetSeconds = targetSeconds,
-                                    mode = mode,
-                                    usePrep = usePrep,
-                                    switchSides = switchSides
-                                )
-                            },
-                            onSkipHoldPrep = viewModel::skipHoldPrep,
-                            onPauseHoldTimer = viewModel::pauseHoldTimer,
-                            onResumeHoldTimer = viewModel::resumeHoldTimer,
-                            onFinishHoldTimer = viewModel::finishHoldTimer,
-                            onResetHoldTimer = viewModel::resetHoldTimer,
-                            showPlateHelper = BarbellPlateCalculator.supportsPlateHelper(state.currentCatalogExercise),
-                            plateHelperUnit = state.weightUnit,
-                            plateHelperDefaultBarWeight = BarbellPlateCalculator.defaultBarWeight(
-                                state.weightUnit, state.currentCatalogExercise
-                            ),
-                            onLoadDraftChanged = if (set.type == SetType.NORMAL) { load ->
-                                currentLoadDraft = load
-                            } else null,
-                            displaySetNumber = selectedDisplayNumber,
-                            onCompletionChanged = { values, completed ->
-                                val priorOutcome = if (!completed && set.isResolved) set.asRestorableOutcome() else null
-                                if (!set.isResolved && completed) awaitingResolution = set.id
-                                viewModel.setCompletion(set.id, values, completed, exerciseDisplayName = name)
-                                if (priorOutcome != null) {
-                                    snackbarScope.launch {
-                                        snackbarHostState.currentSnackbarData?.dismiss()
-                                        val result = snackbarHostState.showSnackbar(
-                                            message = unloggedSetMessage,
-                                            actionLabel = undoLabel,
-                                            duration = SnackbarDuration.Short
-                                        )
-                                        if (result == SnackbarResult.ActionPerformed) {
-                                            viewModel.restoreSetOutcome(set.id, priorOutcome)
-                                        }
-                                    }
-                                }
-                            },
-                            onSkipSet = { reason, partial ->
-                                if (!set.isResolved) awaitingResolution = set.id
-                                viewModel.skipSet(set.id, reason, partial)
-                            },
-                            onRecordEffort = { rpe, rir -> viewModel.recordEffort(set.id, rpe, rir) },
-                            onRecordFeltManageable = { viewModel.recordFeltManageable(set.id, it) },
-                            saving = state.isSaving
-                        )
-                    }
-                }
-
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    if (state.canSwapCurrentExercise) {
-                        TextButton(
-                            onClick = viewModel::openSwapSheet,
-                            enabled = !state.isSaving,
-                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
-                        ) {
-                            Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text(stringResource(R.string.swap_action), color = MaterialTheme.colorScheme.onSurface)
-                        }
-                    }
-                    if (state.canAddSetsToCurrentExercise) {
-                        TextButton(
-                            onClick = viewModel::addWorkingSet,
-                            enabled = !state.isSaving,
-                            modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
-                        ) {
-                            Text(stringResource(R.string.live_add_set), color = MaterialTheme.colorScheme.onSurface)
-                        }
-                    }
-                    if (canAddWarmups || state.canAddSetsToCurrentExercise) {
-                        TextButton(
-                            onClick = {
-                                if (canAddWarmups) showWarmupDialog = true
-                                else viewModel.addWarmupSet()
-                            },
-                            enabled = !state.isSaving,
-                            modifier = Modifier
-                                .heightIn(min = MIN_TOUCH_TARGET)
-                                .testTag("unified-warmup-action")
-                        ) {
-                            Text(stringResource(R.string.guided_warmup_action), color = MaterialTheme.colorScheme.onSurface)
-                        }
-                    }
+            }
+            val exerciseActions: @Composable () -> Unit = {
+                if (state.canSwapCurrentExercise) {
                     TextButton(
-                        onClick = { showWorkoutTools = true },
+                        onClick = viewModel::openSwapSheet,
                         enabled = !state.isSaving,
-                        modifier = Modifier
-                            .heightIn(min = MIN_TOUCH_TARGET)
-                            .testTag("workout-more-actions")
+                        modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
                     ) {
-                        Icon(Icons.Default.MoreHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Default.SwapHoriz, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text(stringResource(R.string.guided_more_actions), color = MaterialTheme.colorScheme.onSurface)
+                        Text(stringResource(R.string.swap_action), color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
-
-                if (nextOpen == null) {
-                    val nextLabel = stringResource(if (state.isLastExercise) R.string.workout_action_finish_workout
-                        else R.string.workout_action_next)
-                    WallCrawlPrimaryButton(nextLabel, if (state.isLastExercise) viewModel::requestFinish else viewModel::nextExercise,
-                        enabled = !state.isSaving)
-                }
-                FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    if (!state.isFirstExercise) TextButton(onClick = viewModel::previousExercise, enabled = !state.isSaving) {
-                        Text(stringResource(R.string.guided_previous_exercise), color = MaterialTheme.colorScheme.onSurface)
-                    }
-                    if (!state.isLastExercise && nextOpen != null) TextButton(onClick = viewModel::nextExercise, enabled = !state.isSaving) {
-                        Text(stringResource(R.string.workout_action_next), color = MaterialTheme.colorScheme.onSurface)
+                if (state.canAddSetsToCurrentExercise) {
+                    TextButton(
+                        onClick = viewModel::addWorkingSet,
+                        enabled = !state.isSaving,
+                        modifier = Modifier.heightIn(min = MIN_TOUCH_TARGET)
+                    ) {
+                        Text(stringResource(R.string.live_add_set), color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
             }
+            val page: @Composable (@Composable () -> Unit, @Composable () -> Unit) -> Unit = { fields, actions ->
+                WorkoutPage(
+                    modifier = Modifier.fillMaxSize().pointerInput(exercise.id, state.isSaving) {
+                        if (state.isSaving) return@pointerInput
+                        var distance = 0f
+                        detectHorizontalDragGestures(
+                            onDragStart = { distance = 0f },
+                            onHorizontalDrag = { _, delta -> distance += delta },
+                            onDragEnd = {
+                                val threshold = 48.dp.toPx()
+                                if (distance < -threshold) viewModel.nextExercise()
+                                if (distance > threshold) viewModel.previousExercise()
+                            }
+                        )
+                    },
+                    scrollState = scroll,
+                    useTwoPane = isWideWorkout,
+                    compactDemo = compactDemo,
+                    heading = heading,
+                    demonstration = demo,
+                    context = context,
+                    controls = {
+                        setSelector()
+                        fields()
+                    },
+                    actions = {
+                        actions()
+                        if (nextOpen == null) {
+                            val nextLabel = stringResource(if (state.isLastExercise) R.string.workout_action_finish_workout
+                                else R.string.workout_action_next)
+                            WallCrawlPrimaryButton(nextLabel,
+                                if (state.isLastExercise) viewModel::requestFinish else viewModel::nextExercise,
+                                enabled = !state.isSaving)
+                        }
+                    }
+                )
+            }
+            selected?.let { set ->
+                draftState.SaveableStateProvider(set.id) {
+                    val workOrdinal = workSets.indexOfFirst { it.id == set.id }
+                    val matchedSet = if (set.type == SetType.NORMAL && warmupSets.isNotEmpty() && workOrdinal >= 0) {
+                        state.previousSets.filter {
+                            it.type == SetType.NORMAL && it.exerciseType == set.exerciseType &&
+                                it.isCompleted && it.stopReason == null && it.stoppedAtTimestamp == null
+                        }.getOrNull(workOrdinal)
+                    } else {
+                        state.previousSets.firstOrNull {
+                            it.setNumber == set.setNumber && it.type == set.type && it.exerciseType == set.exerciseType &&
+                                it.isCompleted && it.stopReason == null && it.stoppedAtTimestamp == null
+                        }
+                    }
+                    val prior = matchedSet ?: state.previousSets.lastOrNull {
+                        set.type == SetType.NORMAL && it.type == SetType.NORMAL && it.exerciseType == set.exerciseType &&
+                            it.isCompleted && it.stopReason == null && it.stoppedAtTimestamp == null
+                    }
+                    val comparable = if (prior != null && state.previousWeightUnit != state.weightUnit) {
+                        prior.copy(completedWeight = prior.completedWeight?.let {
+                            convertWeightForEditing(it, state.previousWeightUnit, state.weightUnit)
+                        }, completedAssistanceWeight = prior.completedAssistanceWeight?.let {
+                            convertWeightForEditing(it, state.previousWeightUnit, state.weightUnit)
+                        })
+                    } else prior
+                    val precedingWorkSet = if (exercise.prescription.purpose == PrescriptionPurpose.ORDINARY &&
+                        !exercise.isLegacyMobility && set.type == SetType.NORMAL) {
+                        sets.lastOrNull { it.setNumber < set.setNumber && it.type != SetType.WARMUP }
+                            ?.takeIf { it.type == SetType.NORMAL && it.isCompleted && it.stopReason == null &&
+                                it.exerciseType == set.exerciseType && (it.completedReps ?: 0) > 0 }
+                    } else null
+                    val selectedDisplayNumber = if (set.type == SetType.WARMUP && !exercise.prescription.purpose.isWorkoutPhase) {
+                        (warmupSets.indexOfFirst { it.id == set.id } + 1).coerceAtLeast(1)
+                    } else if (warmupSets.isNotEmpty() && workOrdinal >= 0) {
+                        workOrdinal + 1
+                    } else set.setNumber
+                    val unloggedSetMessage = stringResource(
+                        R.string.guided_set_marked_unlogged,
+                        LocaleFormatting.formatCount(selectedDisplayNumber, locale)
+                    )
+                    GymFloorSetRow(
+                        set = set, weightUnit = state.weightUnit.symbol, previousSet = comparable,
+                        precedingWorkSet = precedingWorkSet,
+                        firstWeightGuidance = if (set.type == SetType.NORMAL) state.firstWeightGuidance else
+                            FirstWeightGuidance(),
+                        prescription = exercise.prescription.takeIf { set.type == SetType.NORMAL },
+                        holdTimer = state.holdTimer,
+                        defaultUnilateralHold = UnilateralDurationExercises.isDefaultUnilateral(exercise.exerciseId),
+                        onStartHoldTimer = { targetSeconds, mode, usePrep, switchSides ->
+                            viewModel.startHoldTimer(
+                                setId = set.id,
+                                targetSeconds = targetSeconds,
+                                mode = mode,
+                                usePrep = usePrep,
+                                switchSides = switchSides
+                            )
+                        },
+                        onSkipHoldPrep = viewModel::skipHoldPrep,
+                        onPauseHoldTimer = viewModel::pauseHoldTimer,
+                        onResumeHoldTimer = viewModel::resumeHoldTimer,
+                        onFinishHoldTimer = viewModel::finishHoldTimer,
+                        onResetHoldTimer = viewModel::resetHoldTimer,
+                        showPlateHelper = BarbellPlateCalculator.supportsPlateHelper(state.currentCatalogExercise),
+                        plateHelperUnit = state.weightUnit,
+                        plateHelperDefaultBarWeight = BarbellPlateCalculator.defaultBarWeight(
+                            state.weightUnit, state.currentCatalogExercise
+                        ),
+                        onLoadDraftChanged = if (set.type == SetType.NORMAL) { load ->
+                            currentLoadDraft = load
+                        } else null,
+                        displaySetNumber = selectedDisplayNumber,
+                        onCompletionChanged = { values, completed ->
+                            val priorOutcome = if (!completed && set.isResolved) set.asRestorableOutcome() else null
+                            if (!set.isResolved && completed) awaitingResolution = set.id
+                            viewModel.setCompletion(set.id, values, completed, exerciseDisplayName = name)
+                            if (priorOutcome != null) {
+                                snackbarScope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    val result = snackbarHostState.showSnackbar(
+                                        message = unloggedSetMessage,
+                                        actionLabel = undoLabel,
+                                        duration = SnackbarDuration.Short
+                                    )
+                                    if (result == SnackbarResult.ActionPerformed) {
+                                        viewModel.restoreSetOutcome(set.id, priorOutcome)
+                                    }
+                                }
+                            }
+                        },
+                        onSkipSet = { reason, partial ->
+                            if (!set.isResolved) awaitingResolution = set.id
+                            viewModel.skipSet(set.id, reason, partial)
+                        },
+                        onRecordEffort = { rpe, rir -> viewModel.recordEffort(set.id, rpe, rir) },
+                        onRecordFeltManageable = { viewModel.recordFeltManageable(set.id, it) },
+                        saving = state.isSaving,
+                        extraActions = exerciseActions,
+                        layout = { inputs, actions ->
+                            page({
+                                if (set.type == SetType.WARMUP && !exercise.prescription.purpose.isWorkoutPhase) {
+                                    Text(stringResource(R.string.history_warmup), style = MaterialTheme.typography.labelLarge)
+                                }
+                                comparable?.let { recordedResult(it, state.weightUnit.symbol) }?.let { result ->
+                                    Text(stringResource(if (matchedSet == null) R.string.guided_last_working_set else R.string.guided_last_time, result), style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                inputs()
+                            }, actions)
+                        }
+                    )
+                }
+            } ?: page({}, exerciseActions)
             if (showAllExercises) {
                 AllExercisesOverviewSheet(
                     exercises = state.session.exercises,
@@ -931,6 +938,23 @@ private fun ActiveWorkoutContent(
                 WorkoutToolsSheet(
                     state = state,
                     exercise = exercise,
+                    warmupAction = {
+                        if (canAddWarmups || state.canAddSetsToCurrentExercise) {
+                            TextButton(
+                                onClick = {
+                                    showWorkoutTools = false
+                                    if (canAddWarmups) showWarmupDialog = true
+                                    else viewModel.addWarmupSet()
+                                },
+                                enabled = !state.isSaving,
+                                modifier = Modifier
+                                    .heightIn(min = MIN_TOUCH_TARGET)
+                                    .testTag("unified-warmup-action")
+                            ) {
+                                Text(stringResource(R.string.guided_warmup_action), color = MaterialTheme.colorScheme.onSurface)
+                            }
+                        }
+                    },
                     onOpenAddExercise = {
                         showWorkoutTools = false
                         viewModel.openAddExerciseSheet()
@@ -958,6 +982,11 @@ private fun ActiveWorkoutContent(
                 Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                     Surface(Modifier.fillMaxSize()) {
                         WorkoutPage(
+                            scrollState = rememberScrollState(),
+                            useTwoPane = isWideWorkout,
+                            compactDemo = false,
+                            context = {},
+                            actions = {},
                             modifier = Modifier
                                 .fillMaxSize()
                                 .safeDrawingPadding()
@@ -1005,99 +1034,79 @@ internal const val WORKOUT_TWO_PANE_TEST_TAG = "workout-two-pane-layout"
 internal const val WORKOUT_SINGLE_PANE_TEST_TAG = "workout-single-pane-layout"
 
 /**
- * Adaptive workout page layout:
- * - Compact (`< 600.dp`): single-column scroll where the viewport supplies its height as a
- *   minimum so extra vertical space expands the exercise demonstration above the controls.
- * - Medium / Expanded (`>= 600.dp`): two-pane gym-bench layout placing exercise header +
- *   generous demonstration on the left (~45%) and an independently scrollable set logger on
- *   the right (~55%).
+ * Only the action strip is fixed. Inputs, guidance and feedback share one scroll so no
+ * combination of font scale, prescription and timer state can cover the commit button.
  */
 @Composable
 private fun WorkoutPage(
     modifier: Modifier,
-    scrollState: ScrollState = rememberScrollState(),
-    reservedControlsHeight: Dp? = null,
-    useTwoPane: Boolean? = null,
+    scrollState: ScrollState,
+    useTwoPane: Boolean,
+    compactDemo: Boolean,
     heading: @Composable () -> Unit,
     demonstration: @Composable () -> Unit,
+    context: @Composable () -> Unit,
+    actions: @Composable () -> Unit,
     controls: @Composable () -> Unit
 ) {
-    BoxWithConstraints(modifier = modifier) {
-        val twoPane = useTwoPane ?: (maxWidth >= COMPACT_MAX_WIDTH)
-        if (twoPane) {
-            val leftScrollState = rememberScrollState()
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag(WORKOUT_TWO_PANE_TEST_TAG),
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
+    Row(modifier.testTag(if (useTwoPane) WORKOUT_TWO_PANE_TEST_TAG else WORKOUT_SINGLE_PANE_TEST_TAG)) {
+        if (useTwoPane) {
+            Column(
+                Modifier.weight(.45f).fillMaxHeight().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
             ) {
+                heading()
+                Box(Modifier.weight(1f).heightIn(min = 120.dp).fillMaxWidth()) { demonstration() }
+            }
+        }
+        BoxWithConstraints(Modifier.weight(.55f).fillMaxHeight()) {
+            val panelColor = MaterialTheme.colorScheme.surfaceContainer
+            val maxActionsHeight = maxHeight * .55f
+            Column(Modifier.fillMaxSize()) {
                 Layout(
-                    modifier = Modifier
-                        .weight(0.45f)
-                        .fillMaxHeight()
-                        .verticalScroll(leftScrollState)
-                        .padding(bottom = 8.dp),
+                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(scrollState),
                     content = {
-                        Box { heading() }
-                        Box(propagateMinConstraints = true) { demonstration() }
+                        Box(Modifier.padding(horizontal = 20.dp)) { if (!useTwoPane) heading() }
+                        Box(Modifier.padding(horizontal = 16.dp), propagateMinConstraints = true) {
+                            if (!useTwoPane && !compactDemo) demonstration()
+                        }
+                        Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            context()
+                        }
+                        Column(
+                            Modifier.fillMaxWidth().background(panelColor, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) { controls() }
                     }
-                ) { (headerSlot, demoSlot), constraints ->
+                ) { (headingSlot, demoSlot, contextSlot, editorSlot), constraints ->
                     val natural = constraints.copy(minHeight = 0)
-                    val header = headerSlot.measure(natural)
-                    val gap = 8.dp.roundToPx()
-                    val demoHeight = (constraints.minHeight - header.height - gap)
-                        .coerceAtLeast(120.dp.roundToPx())
+                    val title = headingSlot.measure(natural)
+                    val details = contextSlot.measure(natural)
+                    val editor = editorSlot.measure(natural)
+                    val gap = 6.dp.roundToPx()
+                    val remaining = constraints.minHeight - title.height - details.height - editor.height - gap * 2
+                    val demoHeight = if (useTwoPane || compactDemo) 0 else remaining.coerceAtLeast(120.dp.roundToPx())
                     val demo = demoSlot.measure(Constraints.fixed(constraints.maxWidth, demoHeight))
-                    val demoY = header.height + gap
-                    layout(constraints.maxWidth, maxOf(constraints.minHeight, demoY + demo.height)) {
-                        header.placeRelative(0, 0)
-                        demo.placeRelative(0, demoY)
+                    val detailsTop = title.height + demoHeight + gap
+                    val editorTop = maxOf(detailsTop + details.height + gap, constraints.minHeight - editor.height)
+                    layout(constraints.maxWidth, editorTop + editor.height) {
+                        title.placeRelative(0, 0)
+                        demo.placeRelative(0, title.height)
+                        details.placeRelative(0, detailsTop)
+                        editor.placeRelative(0, editorTop)
                     }
                 }
                 Column(
-                    modifier = Modifier
-                        .weight(0.55f)
-                        .fillMaxHeight()
-                        .verticalScroll(scrollState)
-                        .padding(top = 4.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    controls()
-                }
-            }
-        } else {
-            Layout(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .testTag(WORKOUT_SINGLE_PANE_TEST_TAG)
-                    .verticalScroll(scrollState)
-                    .padding(bottom = 8.dp),
-                content = {
-                    Box { heading() }
-                    Box(propagateMinConstraints = true) { demonstration() }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { controls() }
-                }
-            ) { (headerSlot, demoSlot, controlsSlot), constraints ->
-                val natural = constraints.copy(minHeight = 0)
-                val header = headerSlot.measure(natural)
-                val editor = controlsSlot.measure(natural)
-                val gap = 4.dp.roundToPx()
-                val controlsHeight = reservedControlsHeight?.roundToPx() ?: editor.height
-                val demoHeight = (constraints.minHeight - header.height - controlsHeight - 2 * gap)
-                    .coerceAtLeast(120.dp.roundToPx())
-                val demo = demoSlot.measure(Constraints.fixed(constraints.maxWidth, demoHeight))
-                val demoY = header.height + gap
-                val editorY = demoY + demo.height + gap
-                layout(constraints.maxWidth, maxOf(constraints.minHeight, editorY + editor.height)) {
-                    header.placeRelative(0, 0)
-                    demo.placeRelative(0, demoY)
-                    editor.placeRelative(0, editorY)
-                }
+                    Modifier.fillMaxWidth().background(panelColor)
+                        .heightIn(max = maxActionsHeight).verticalScroll(rememberScrollState())
+                        .padding(horizontal = 20.dp, vertical = 4.dp)
+                ) { actions() }
             }
         }
     }
 }
+
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1131,7 +1140,7 @@ private fun RestTimerBar(
                     )
                     Text(
                         countdown,
-                        style = MaterialTheme.typography.titleMedium.copy(
+                        style = MaterialTheme.typography.headlineLarge.copy(
                             fontWeight = FontWeight.Bold,
                             fontFeatureSettings = "tnum"
                         ),
@@ -1201,9 +1210,7 @@ private fun PostSetFeedbackCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("post-set-feedback-card"),
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        color = MaterialTheme.colorScheme.background
     ) {
         Column(
             modifier = Modifier
@@ -1246,7 +1253,7 @@ private fun PostSetFeedbackControls(
         ) {
             Text(
                 text = stringResource(R.string.post_set_feedback_heading, setNumber),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f)
             )
@@ -1309,10 +1316,10 @@ private fun PostSetFeedbackControls(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Text(
-                text = stringResource(R.string.effort_rir),
-                style = MaterialTheme.typography.labelMedium,
+                text = stringResource(R.string.logger_reserve_question),
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.align(Alignment.CenterVertically)
+                modifier = Modifier.fillMaxWidth()
             )
             (0..5).forEach { value ->
                 val valueText = LocaleFormatting.formatCount(value, locale)
@@ -1323,7 +1330,7 @@ private fun PostSetFeedbackControls(
                     onClick = { onRecordRir(if (set.rir == value) null else value) },
                     label = { Text(valueText, color = LocalContentColor.current) },
                     modifier = Modifier
-                        .heightIn(min = MIN_TOUCH_TARGET)
+                        .sizeIn(minWidth = MIN_TOUCH_TARGET, minHeight = MIN_TOUCH_TARGET)
                         .semantics { contentDescription = description }
                 )
             }
@@ -1723,7 +1730,7 @@ private fun PreviousPerformanceCard(
 }
 
 @Composable
-private fun recordedResult(set: WorkoutSet, weightUnit: String): String? {
+internal fun recordedResult(set: WorkoutSet, weightUnit: String): String? {
     val locale = LocalConfiguration.current.locales[0]
     val detailSeparator = stringResource(R.string.detail_separator)
     return when (set.exerciseType) {
@@ -2267,6 +2274,7 @@ private fun AllExercisesOverviewSheet(
 private fun WorkoutToolsSheet(
     state: ActiveWorkoutUiState.Active,
     exercise: WorkoutExercise,
+    warmupAction: @Composable () -> Unit,
     onOpenAddExercise: () -> Unit,
     onSaveExerciseNotes: (String) -> Unit,
     onSaveSessionNotes: (String) -> Unit,
@@ -2306,6 +2314,7 @@ private fun WorkoutToolsSheet(
                     )
                 }
             }
+            warmupAction()
             if (state.canAppendExerciseToSession) {
                 WallCrawlOutlinedButton(
                     text = stringResource(R.string.live_add_exercise),

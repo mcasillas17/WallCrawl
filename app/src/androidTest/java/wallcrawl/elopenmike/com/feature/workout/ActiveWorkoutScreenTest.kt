@@ -177,7 +177,7 @@ class ActiveWorkoutScreenTest {
         composeRule.onNodeWithText("Aim for 8–10 reps with 2–4 left in reserve.").assertExists()
     }
 
-    @Test fun selectingAndLoggingSetsKeepsTheDemonstrationInPlace() {
+    @Test fun loggingKeepsTheActionInPlaceAndLeavesTheDemoAccessibleDuringRest() {
         showFirstPress(ScreenTestRepository(firstPress("arnold-press")), UserProfile())
         composeRule.onNodeWithContentDescription("Increase Load for set 1").performClick()
         val guidance = composeRule.onNodeWithText("Aim for 8–10 reps with 2–4 left in reserve.")
@@ -185,18 +185,22 @@ class ActiveWorkoutScreenTest {
         val demo = composeRule.onNodeWithContentDescription("Expand ", substring = true)
         val set2 = composeRule.onNodeWithContentDescription("Set 2")
         val demoBounds = demo.getUnclippedBoundsInRoot()
-        val setBounds = set2.getUnclippedBoundsInRoot()
+        val log = composeRule.onNodeWithText("Log set")
+        val logBounds = log.getUnclippedBoundsInRoot()
 
         set2.performClick()
         guidance.assertExists()
-        assertThat(demo.getUnclippedBoundsInRoot()).isEqualTo(demoBounds)
-        assertThat(set2.getUnclippedBoundsInRoot()).isEqualTo(setBounds)
+        demo.assertIsDisplayed()
+        assertThat(log.getUnclippedBoundsInRoot()).isEqualTo(logBounds)
 
         composeRule.onNodeWithContentDescription("Set 1").performClick()
         composeRule.onNodeWithText("Log set").performClick()
         composeRule.onNodeWithText("Weight from set 1").assertExists()
         composeRule.onNodeWithContentDescription("Rest remaining", substring = true).assertExists()
-        assertThat(demo.getUnclippedBoundsInRoot()).isEqualTo(demoBounds)
+        demo.assertIsDisplayed()
+        assertThat(demo.getUnclippedBoundsInRoot().height.value).isLessThan(demoBounds.height.value)
+        log.assertIsDisplayed()
+        assertThat(log.getUnclippedBoundsInRoot()).isEqualTo(logBounds)
     }
 
     @Test fun firstWorkingWeightCarriesIntoTheNextSetOnlyAfterLogging() {
@@ -215,6 +219,9 @@ class ActiveWorkoutScreenTest {
             dumbbellRack = DumbbellRack(WeightUnit.LBS, listOf(7.5, 12.5, 17.5, 22.5)))
         showFirstPress(repo, profile)
         val recorded = composeRule.onNodeWithText("You logged Incline Dumbbell Press · 22.5 lb × 8")
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(androidx.compose.ui.test.hasText("You logged", substring = true)).fetchSemanticsNodes().isNotEmpty()
+        }
         recorded.performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Log set").assertIsNotEnabled()
         composeRule.onNodeWithContentDescription("Choose 22.5 lb").assertDoesNotExist()
@@ -396,14 +403,14 @@ class ActiveWorkoutScreenTest {
         val deadline = RestTimerState.Running("set-1", 120_000L)
         composeRule.onNodeWithContentDescription("Decrease Load for set 2").performScrollTo().performClick()
         art.performScrollTo().performTouchInput { swipeLeft() }
-        composeRule.onNodeWithText("Previous exercise").assertExists()
+        composeRule.onNodeWithContentDescription("Previous exercise").assertIsEnabled()
         assertThat((vm.uiState.value as ActiveWorkoutUiState.Active).currentExerciseIndex).isEqualTo(1)
         art.performTouchInput { swipeLeft() }
         composeRule.onNodeWithText("Close").assertDoesNotExist()
         art.performClick()
         composeRule.onNodeWithText("Close").assertIsDisplayed().performClick()
         art.performTouchInput { swipeRight() }
-        composeRule.onNodeWithText("Next exercise").assertExists()
+        composeRule.onNodeWithContentDescription("Next exercise").assertIsEnabled()
         composeRule.onNodeWithText("37.5").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Log set").assertIsEnabled()
         assertThat((vm.uiState.value as ActiveWorkoutUiState.Active).restTimer.state).isEqualTo(deadline)
@@ -543,6 +550,7 @@ class ActiveWorkoutScreenTest {
         }
         composeRule.onNodeWithText(text(R.string.swap_action)).performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.swap_choose_action)).assertIsDisplayed().performClick()
+        composeRule.onNodeWithTag("workout-more-actions").performScrollTo().performClick()
         composeRule.onNodeWithTag("unified-warmup-action").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithContentDescription(text(R.string.live_warmup_set_a11y).format("1")).assertExists()
@@ -593,6 +601,7 @@ class ActiveWorkoutScreenTest {
         // Only one unified warm-up entry point is visible at a time.
         composeRule.onNodeWithText(text(R.string.warmup_ramp_add)).assertDoesNotExist()
         composeRule.onNodeWithText(text(R.string.live_add_warmup)).assertDoesNotExist()
+        composeRule.onNodeWithTag("workout-more-actions").performScrollTo().performClick()
         composeRule.onNodeWithText(text(R.string.guided_warmup_action)).performScrollTo().performClick()
         composeRule.onNodeWithText("Add warm-up ramp").assertIsDisplayed()
         composeRule.onNodeWithText("Apply").performClick()

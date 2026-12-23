@@ -25,13 +25,17 @@ direction; the app's existing deterministic planner remains the foundation.
 
 During setup, choose **LB** or **KG** on **Experience and units**. Each tile centers the abbreviation above the full unit name. Tap anywhere on the tile to select it. TalkBack announces the selected unit.
 
-After setup, **Train** shows your weekly workout count above today's workout poster. The poster pairs the workout split and focus with a still of the first planned exercise when its artwork is available. Check the estimated time, exercise count and sets, then tap **Start workout**. Use **Change** to switch workout sources. If you already have a session in progress, tap **Resume workout** to continue it. Closing and reopening the app shows the same workout and source you left, including one picked with **Generate another workout**; it changes only when your history or settings do, or when you ask for another.
+**Train** shows your weekly workout count and today's plan. The poster features the first training exercise, even when the session starts with a warm-up. The exercise count includes the warm-up and cooldown. The working-set count excludes those phases.
 
-**Progress** opens the recorded history of one exercise. Pick an exercise and a date range to see its working sets. **Library** holds exercises, saved workouts and the educational condition guide. The profile icon on each tab opens settings.
+- Tap a movement or **View exercises** for the full preview. Use **Adjust today** to change this session or **Change** to switch between today's workout and an enrolled program.
+- **Start workout** stays above navigation as you scroll. If you already have an active session, **Resume workout** picks it back up.
+- WallCrawl keeps your workout and source when you reopen the app, including a variation picked with **Workout options → Generate another workout**. Changes to history or settings can produce a new recommendation.
+
+**Progress** opens your lift history. **Library** holds exercises, saved workouts and the educational condition guide. Open settings with the profile icon or the **Profile** item on the tablet navigation rail.
 
 <p align="center">
-  <img src="art/screenshots/today-screen.png" width="24%" alt="Train in dark mode with a Push workout poster, a still of its opening dumbbell press, and Start workout" />
-  <img src="art/screenshots/active-workout.png" width="24%" alt="Exercise demonstration and compact set logger" />
+  <img src="art/screenshots/today-screen.png" width="24%" alt="Train in dark mode with a Push workout poster, a push-up illustration, and Start workout" />
+  <img src="art/screenshots/active-workout.png" width="24%" alt="Push-up demonstration, two set selectors and the Log set button" />
   <img src="art/screenshots/exercises-screen.png" width="24%" alt="Library search, filters and exercise illustrations" />
   <img src="art/screenshots/profile-screen.png" width="24%" alt="Profile and settings" />
 </p>
@@ -39,9 +43,9 @@ After setup, **Train** shows your weekly workout count above today's workout pos
 - **My Workouts & Templates**: Manage and launch saved custom routines with total sets, exercise counts, and quick-start actions.
 - **Custom Workout Builder**: Interactive routine editor with full 331-exercise bottom sheet picker, move controls for ordering, type-aware editing of every prescription target, unit-safe loads, and unsaved drafts recovered after configuration change or background process death.
 - **Exercise Library**: Searchable catalog of 331 exercises across all muscle groups and equipment types.
-- **Active workout.** Swipe between exercises and tap the artwork for a full-screen demonstration. Select a numbered set to review or edit it. Tap − or + once, or hold to adjust continuously. **Log set** saves the result and starts rest. [View the fine adjustment during rest](art/screenshots/active-workout-fine.png).
-- **Workout Summary**: The existing Finish flow shows recorded duration, external-load volume, completed sets, and records against genuinely earlier performance. View workout details opens the read-only record; Done returns to Progress.
-- **Progress and history.** Choose a lift and tap a point to see the reps and, for weighted lifts, the weight you recorded. The menu opens workout history, weekly activity, performance trends and muscle details.
+- **Active workout.** Swipe or use the arrows to move between exercises. Tap the exercise counter to jump to a movement. Tap the illustration to open the full demonstration, including while resting.
+- **Workout summary.** **Finish** shows what you logged, how long you trained and any recorded volume or personal records. If you finish early, **Workout saved** shows the logged fraction of the session. **View workout** opens the record and **Done** returns to Progress.
+- **Progress and history.** Use **Lifts**, **Activity**, **Trends** and **Muscles** to switch views. **History** opens your workout list.
 - **Profile and settings**: Full local customization of app language (System default / English / Español) and theme preference (Auto System / Dark Mode / Light Mode) with compact switchers, multi-select fitness goals, preferred weight units (LBS/KG), session duration targets, available gym equipment, return-after-break calibration, muscle priorities, and seven movement preferences.
 - **Your Data**: Export everything stored on the device to one versioned, checksummed file you choose the destination for; restore it onto a fresh start; or delete every local record behind an explicit destructive confirmation. Restore is also offered on the first onboarding step — a quiet button under Continue opens the whole flow in a sheet — so a reinstall does not have to build a throwaway profile first.
 - **Language**: English and neutral Latin American Spanish across the whole app, following the device by default, switchable from a chip in the onboarding wizard's header before any details are entered and from Profile and settings → App preferences, and stored as a device setting rather than as part of the profile or the export archive.
@@ -90,11 +94,15 @@ sessions retain honestly absent membership.
 
 ### See how an exercise has changed
 
-Open **Progress** and choose an **Exercise** from your completed workouts. The picker initially selects the most recently trained exercise with an eligible working set. **Month** opens the current calendar month through today. **Week** begins on Monday, **Year** begins on January 1, **All time** includes the exercise's full recorded history, and **Custom** includes both dates you choose. Dates follow the time zone on your device.
+Open **Progress → Lifts** and tap the exercise name to search your completed workouts. The initial selection is the most recently trained exercise with an eligible working set.
+
+Tap the date range control to change the period. **This month** covers the current calendar month through today. **This week** starts on Monday and **This year** starts on January 1. **All time** includes the exercise's full recorded history. To choose an inclusive range, select **Custom**, set **From** and **Through**, then tap **Apply**. Dates follow your device's time zone.
 
 For weighted lifts, the two plots show the heaviest eligible set in each session and the reps you did on that set. When weights tie, the higher rep count wins. For bodyweight lifts, the plot shows the most reps in a working set. Tap either plot or use the arrows to select a session. Weight uses your current lb/kg preference. Historical dumbbell entries display their recorded load because older logs do not specify whether the number was per hand.
 
-The count includes each finished workout once if you logged a qualifying working set for this exercise. Warm-ups, skipped sets and supportive exercises are excluded. A single session appears as one point. If the range is empty, select another range. If you are new, tap **Go to Train** to start your first workout.
+The count includes each finished workout once if you logged a qualifying working set for this exercise. Warm-ups, skipped sets and supportive exercises are excluded. One qualifying result gives you a baseline. With two or more results of the same chartable type, you can inspect the chart. When all results fall on one day at different times, its horizontal axis shows the time of day.
+
+The readout compares the selected result with the previous one in the range. For weighted sets, you see the previous weight and reps together. Tap a recent result to open that workout, or **View all workouts** for the complete history. If this range is empty, try **All time**. If you are new, tap **Go to Train** to start your first workout.
 
 <p align="center">
   <img src="art/screenshots/progress-screen.png" width="24%" alt="English dark theme, bench press weight and rep charts from six completed workouts" />
@@ -103,11 +111,11 @@ The count includes each finished workout once if you logged a qualifying working
   <img src="art/screenshots/progress-screen-es-light.png" width="24%" alt="Spanish light theme, recorded bench press sets over the full history" />
 </p>
 
-The screenshots show six workouts saved to a disposable Room database on an Android emulator.
+These Android API 35 emulator captures show six example workouts saved to a disposable Room database.
 
 ### Weekly activity and reviewed dose
 
-From the Progress menu, open **Training activity** for weekly totals or **Muscle details** for involvement and reviewed dose.
+Open **Progress → Activity** for weekly totals or **Progress → Muscles** for involvement and reviewed dose.
 
 Weekly activity and the Train workout counter use **Monday-to-Monday calendar weeks in the
 device's time zone**, including daylight-saving changes. A streak needs at least one
@@ -133,7 +141,7 @@ convention measures physiological stimulus or diagnoses readiness. See the
 
 ### See progress over time
 
-Open **Performance trends** from the Progress menu. **Over time** charts the last 4, 12, 26 or 52 calendar weeks
+Open **Progress → Trends**. **Over time** charts the last 4, 12, 26 or 52 calendar weeks
 (Monday to Sunday in your time zone) for all exercises, one exercise or one muscle. Its
 filters change only that card. Measures are workouts, completed sets, reps, load volume
 (load × reps, converted to your unit before adding) and reviewed dose. Each one counts only
@@ -163,7 +171,7 @@ for every formula and limit.
 
 ### Reopen a recorded workout
 
-From the Progress menu, open **Workout history**. Choose a completed workout to see its saved targets, sets and feedback. Use **Older workouts** and **Newer workouts** to page through your history. Back returns to the list or summary you came from.
+Open **Progress → History**. On narrow screens with large text, tap the clock-and-arrow icon in the header. Choose a completed workout to see its saved targets, sets and feedback. Use **Older workouts** and **Newer workouts** to page through your history. Back returns to the list or summary you came from.
 History has no logging, editing, deletion, re-planning or repeat-workout action.
 
 Detail reads the persisted session: original title and notes, recorded units and
@@ -219,7 +227,7 @@ restoring an archive never changes it.
   <img src="art/screenshots/onboarding-welcome-language-es.png" width="24%" alt="Spanish onboarding step 1 of 8 with the language chip in the header reading ES, the codename field, and a quiet Restaurar perfil desde archivo button under Continuar" />
   <img src="art/screenshots/profile-language-es.png" width="24%" alt="Spanish Training Profile App preferences card holding the interface theme and language as two compact segmented controls, with ES selected" />
   <img src="art/screenshots/onboarding-restore-sheet-es.png" width="24%" alt="The Spanish restore sheet opened from the onboarding wizard, stating that the file holds the profile, routines, and every logged workout" />
-  <img src="art/screenshots/today-screen-es.png" width="24%" alt="Train in Spanish with an Empuje workout poster, a push-up illustration and an adjustment above Empezar entrenamiento" />
+  <img src="art/screenshots/train-upper-body-es.png" width="24%" alt="Tren superior on a 320 dp screen with 135% text, a separate subtitle and the push-up illustration" />
 </p>
 <p align="center">
   <img src="art/screenshots/exercises-screen-es.png" width="24%" alt="Spanish exercise library showing 302 exercises with Spanish names, muscle chips, and equipment chips" />
@@ -456,10 +464,17 @@ for the complete automatic and manual data flows.
 
 ## Gym-floor logging and rest timer
 
-Tap **Set 1**, **Set 2**, or another numbered set to switch editors. The exercise
-demonstration keeps the same size as you switch sets, choose a starting weight, log
-a set, or enter rest. Extra controls and guidance scroll with the page. Rotating
-the phone or resizing the window lets the demonstration fit the new space.
+Select a numbered set to review or edit it. **Log set** stays at the bottom while
+you scroll through guidance and measurements. During rest or quick feedback on a
+phone, tap the thumbnail beside the exercise name to reopen the full demo.
+On wide screens the demo stays beside the editor. Open **Workout tools** with the
+three dots beside the name for additional actions, including **Warm-up** when available.
+
+<p align="center">
+  <img src="art/screenshots/active-workout.png" width="30%" alt="Push-up demonstration and open set editor" />
+  <img src="art/screenshots/active-workout-rest.png" width="30%" alt="First set saved, rest countdown, optional feedback and second set ready to log" />
+  <img src="art/screenshots/workout-summary.png" width="30%" alt="Workout saved after logging one of eight sets, with the recorded push-up result" />
+</p>
 
 - **One-tap completion.** Log set records the values shown. Save changes confirms
   a correction to a logged set.
@@ -469,10 +484,10 @@ the phone or resizing the window lets the demonstration fit the new space.
   adjustments. A fresh tap on − at zero clears an optional measurement.
 - **Copy previous.** The copy button appears beside a measurement when a
   comparable previous set recorded it.
-- **Optional effort.** RPE (0-10) and RIR (0-10) sit behind an "Add feedback
-  (optional)" toggle, and a simple *felt manageable?* yes/no appears once a set
-  is completed. All three are nullable: leaving them blank is a first-class
-  answer, and nothing about completing a set requires them.
+- **Optional feedback.** After logging, you can say whether the set felt manageable and
+  how many more reps you could have done. Reopen a logged set and use **Add feedback
+  (optional)** to edit perceived effort (RPE) or reps in reserve (RIR) on a 0–10 scale.
+  You can leave all three answers blank.
 - **Typed skip or stop.** A set can be skipped or stopped with one of five typed
   reasons, including a plainly worded "Something hurt, so I stopped". That
   reason records only the user's decision — it is never a symptom report, an
@@ -519,7 +534,7 @@ valid completed work and explicit feedback are required. Otherwise the plan
 explains why progression is held. Unknown load and assistance stay unknown.
 The old history-only increment remains isolated to manual/disabled defaults.
 
-Today offers **Request fewer sets**, or an optional offer when a break is
+**Train → Workout options** includes **Request fewer sets**. WallCrawl can also offer fewer sets when a break is
 explicitly reported. Before accepting, it previews the held working targets:
 one fewer work set per exercise, never below one, for the next automatic workout
 only. Any suggested progression increase is paused. Declining or dismissing
@@ -887,7 +902,9 @@ Room-backed repositories, including saved-state recreation, deletion/restore, en
 IDs, older pages and the existing completion Done flow, and the Over time drill-down.
 Its explicit `captureHistoryScreenshots=true` argument captures the history images above
 and `progress-analytics-en`, `-week-en` and `-performance-es` into the app's
-`history-screenshots` external files directory. Gradle's connected task uninstalls the app
+`history-screenshots` external files directory. To refresh the four **Lifts** screenshots,
+run `progressChartDisplaysRecordedWorkingSets` with that flag and each combination of
+`progressChartLocale=en|es` and `progressChartTheme=dark|light`. Gradle's connected task uninstalls the app
 afterwards, so capture with `installDebug installDebugAndroidTest` and `adb shell am instrument`.
 Its `seedHistoryDemo=true` argument additionally restores disposable logs into a **fresh,
 dedicated test installation only** for installed-app lifecycle checks.

@@ -617,8 +617,7 @@ private fun PerformanceSection(
                 Body(stringResource(R.string.analytics_comparison,
                     observationValue(series.shape, comparison.earliest, unit), dates.format(Date(comparison.earliest.completedAtTimestamp)),
                     observationValue(series.shape, comparison.latest, unit), dates.format(Date(comparison.latest.completedAtTimestamp)),
-                    signedDifference(series.shape,
-                        displayed(comparison.latest.value) - displayed(comparison.earliest.value), unit)))
+                    performanceChange(series.shape, comparison.earliest, comparison.latest, unit)))
             }
             if (series.observations.size > MAX_CHART_BARS) {
                 Body(stringResource(R.string.analytics_observation_chart_omitted))
@@ -995,6 +994,14 @@ internal fun observationValue(shape: PerformanceShape, observation: PerformanceO
 // Rounds the shortest decimal form, as the platform number formatter does, not the exact binary value.
 private fun displayed(value: Double): Double =
     value.toBigDecimal().setScale(MeasurementPrecision.EDITABLE_FRACTION_DIGITS, java.math.RoundingMode.HALF_UP).toDouble()
+
+@Composable
+internal fun performanceChange(
+    shape: PerformanceShape,
+    previous: PerformanceObservation,
+    current: PerformanceObservation,
+    unit: WeightUnit
+): String = signedDifference(shape, displayed(current.value) - displayed(previous.value), unit)
 
 /** The recorded difference in the shape's own unit, with an explicit sign and no percentage. */
 @Composable

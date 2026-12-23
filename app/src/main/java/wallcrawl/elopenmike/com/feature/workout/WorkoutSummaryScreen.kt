@@ -5,16 +5,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -52,16 +53,21 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.model.WorkoutSummary
+import wallcrawl.elopenmike.com.core.model.WorkoutSession
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
+import wallcrawl.elopenmike.com.core.ui.localization.LocalExerciseVocabulary
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
 import wallcrawl.elopenmike.com.feature.personalize.PersonalizeCard
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WorkoutSummaryScreen(
     summary: WorkoutSummary,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    session: WorkoutSession? = null,
     onOpenDetails: (() -> Unit)? = null,
     advancedPartialProgram: Boolean = false,
     showPersonalize: Boolean = false,
@@ -72,7 +78,10 @@ fun WorkoutSummaryScreen(
 ) {
     var hidden by rememberSaveable { mutableStateOf(false) }
     val locale = LocalConfiguration.current.locales[0]
-    val useSingleColumn = LocalDensity.current.fontScale >= 1.5f
+    // The logger counts every row. The training summary excludes warm-up and cooldown phases.
+    val total = session?.totalSetsCount ?: summary.totalSetsCompleted
+    val logged = session?.completedSetsCount ?: summary.totalSetsCompleted
+    val partial = logged < total
     val hasVolume = summary.totalVolume > 0
     val volume = if (hasVolume) {
         stringResource(
@@ -87,7 +96,7 @@ fun WorkoutSummaryScreen(
         R.string.summary_duration_value,
         LocaleFormatting.formatCount(summary.durationMinutes, locale)
     )
-    val setsValue = LocaleFormatting.formatCount(summary.totalSetsCompleted, locale)
+    val setsValue = LocaleFormatting.formatCount(logged, locale)
     val prValue = LocaleFormatting.formatCount(summary.prCount, locale)
     val hasPrs = summary.prCount > 0
 
@@ -109,23 +118,23 @@ fun WorkoutSummaryScreen(
         ) {
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(56.dp)
+                color = WallCrawlTheme.extendedColors.successContainer,
+                modifier = Modifier.size(48.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Check,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
+                        tint = WallCrawlTheme.extendedColors.onSuccessContainer,
                         modifier = Modifier.size(30.dp)
                     )
                 }
             }
             Text(
-                text = stringResource(R.string.summary_success_content_description),
+                text = stringResource(if (partial) R.string.summary_saved else R.string.summary_success_content_description),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primary,
+                color = WallCrawlTheme.extendedColors.success,
                 textAlign = TextAlign.Center
             )
             Text(
@@ -137,95 +146,65 @@ fun WorkoutSummaryScreen(
             )
         }
 
-        if (useSingleColumn) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SummaryMetricCard(
-                    icon = Icons.Outlined.Schedule,
-                    label = stringResource(R.string.summary_metric_duration),
-                    value = durationValue,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                SummaryMetricCard(
-                    icon = Icons.Default.CheckCircleOutline,
-                    label = stringResource(R.string.summary_metric_sets),
-                    value = setsValue,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                SummaryMetricCard(
-                    icon = Icons.Default.FitnessCenter,
-                    label = stringResource(R.string.summary_metric_volume),
-                    value = volume,
-                    compactValueStyle = !hasVolume,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                SummaryMetricCard(
-                    icon = Icons.Default.EmojiEvents,
-                    label = stringResource(R.string.summary_metric_prs),
-                    value = prValue,
-                    highlighted = hasPrs,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("summary-pr-card")
-                )
-            }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            maxItemsInEachRow = if (LocalDensity.current.fontScale >= 1.5f) 1 else 2,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SummaryMetricCard(
+                icon = Icons.Default.CheckCircleOutline,
+                label = stringResource(R.string.summary_metric_sets),
+                value = if (partial) stringResource(R.string.summary_set_fraction, setsValue,
+                    LocaleFormatting.formatCount(total, locale)) else setsValue,
+                modifier = Modifier.weight(1f).fillMaxRowHeight()
+            )
+            SummaryMetricCard(
+                icon = Icons.Outlined.Schedule,
+                label = stringResource(R.string.summary_metric_duration),
+                value = durationValue,
+                modifier = Modifier.weight(1f).fillMaxRowHeight()
+            )
+            if (hasVolume) SummaryMetricCard(
+                icon = Icons.Default.FitnessCenter,
+                label = stringResource(R.string.summary_metric_volume),
+                value = volume,
+                modifier = Modifier.weight(1f).fillMaxRowHeight()
+            )
+            if (hasPrs) SummaryMetricCard(
+                icon = Icons.Default.EmojiEvents,
+                label = stringResource(R.string.summary_metric_prs),
+                value = prValue,
+                highlighted = true,
+                modifier = Modifier.weight(1f).fillMaxRowHeight().testTag("summary-pr-card")
+            )
+        }
+
+        if (session != null) {
+            for (exercise in session.exercises) {
+                val completed = exercise.sets.filter { it.isCompleted }
+                if (completed.isEmpty()) continue
+                val result = completed.singleOrNull()?.let { recordedResult(it, summary.unit.symbol) }
+                    ?: pluralStringResource(R.plurals.count_sets_logged, completed.size,
+                        LocaleFormatting.formatCount(completed.size, locale))
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    itemVerticalAlignment = Alignment.CenterVertically
                 ) {
-                    SummaryMetricCard(
-                        icon = Icons.Outlined.Schedule,
-                        label = stringResource(R.string.summary_metric_duration),
-                        value = durationValue,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
-                    SummaryMetricCard(
-                        icon = Icons.Default.CheckCircleOutline,
-                        label = stringResource(R.string.summary_metric_sets),
-                        value = setsValue,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    SummaryMetricCard(
-                        icon = Icons.Default.FitnessCenter,
-                        label = stringResource(R.string.summary_metric_volume),
-                        value = volume,
-                        compactValueStyle = !hasVolume,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                    )
-                    SummaryMetricCard(
-                        icon = Icons.Default.EmojiEvents,
-                        label = stringResource(R.string.summary_metric_prs),
-                        value = prValue,
-                        highlighted = hasPrs,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight()
-                            .testTag("summary-pr-card")
-                    )
+                    Text(LocalExerciseVocabulary.current.exerciseName(exercise.exerciseId),
+                        Modifier.padding(end = 12.dp), style = MaterialTheme.typography.titleMedium)
+                    Text(result, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"))
                 }
             }
+        }
+        if (logged != summary.totalSetsCompleted) {
+            Text(pluralStringResource(R.plurals.summary_training_count, summary.totalSetsCompleted,
+                LocaleFormatting.formatCount(summary.totalSetsCompleted, locale)),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (!hasVolume) {
+            Text(volume, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
 
         if (advancedPartialProgram) {
@@ -254,14 +233,6 @@ fun WorkoutSummaryScreen(
                 }
             }
         }
-
-        if (showPersonalize && !hidden) PersonalizeCard(
-            title = stringResource(R.string.personalize_summary_title),
-            body = stringResource(R.string.personalize_summary_body),
-            onPersonalize = onPersonalize,
-            onDismiss = { hidden = true },
-            dismissLabel = stringResource(R.string.personalize_not_now)
-        )
 
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -315,6 +286,13 @@ fun WorkoutSummaryScreen(
                 }
             }
         }
+        if (showPersonalize && !hidden) PersonalizeCard(
+            title = stringResource(R.string.personalize_summary_title),
+            body = stringResource(R.string.personalize_summary_body),
+            onPersonalize = onPersonalize,
+            onDismiss = { hidden = true },
+            dismissLabel = stringResource(R.string.personalize_not_now)
+        )
     }
 }
 
@@ -324,8 +302,7 @@ private fun SummaryMetricCard(
     label: String,
     value: String,
     modifier: Modifier = Modifier,
-    highlighted: Boolean = false,
-    compactValueStyle: Boolean = false
+    highlighted: Boolean = false
 ) {
     val containerColor: Color = if (highlighted) {
         MaterialTheme.colorScheme.primaryContainer
@@ -384,14 +361,10 @@ private fun SummaryMetricCard(
             Spacer(Modifier.height(2.dp))
             Text(
                 text = value,
-                style = if (compactValueStyle) {
-                    MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
-                } else {
-                    MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontFeatureSettings = "tnum"
-                    )
-                },
+                style = MaterialTheme.typography.headlineSmall.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontFeatureSettings = "tnum"
+                ),
                 color = contentColor
             )
         }

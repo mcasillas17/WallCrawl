@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="history_chart_exercise">Exercise</string>
-    <string name="history_chart_week">Week</string>
-    <string name="history_chart_month">Month</string>
-    <string name="history_chart_year">Year</string>
+    <string name="history_chart_week">This week</string>
+    <string name="history_chart_month">This month</string>
+    <string name="history_chart_year">This year</string>
     <string name="history_chart_all">All time</string>
     <string name="history_chart_custom">Custom</string>
     <string name="history_chart_from">From</string>
@@ -25,4 +24,7 @@
         <item quantity="one">%1$s session completed</item>
         <item quantity="other">%1$s sessions completed</item>
     </plurals>
+    <string name="history_chart_baseline">One session in this range. The chart appears when you have two or more.</string>
+    <string name="history_chart_prior">Previous · %1$s</string>
+    <string name="history_chart_vs_previous">vs. previous session</string>
 </resources>

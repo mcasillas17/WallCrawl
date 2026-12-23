@@ -188,6 +188,17 @@ outcome. `SafetyCopyTest` reads both shipped resource files **and the translatio
 names and coaching summaries**, and fails on that vocabulary in either language, and on any
 stop reason that reads as a diagnosis rather than as the user's own decision to stop.
 
+## Workout titles and large text
+
+`WorkoutPoster` measures the longest localized words in the split title and
+subtitle before assigning space to the illustration. The subtitle flows below
+the title. When there is too little room beside the text, the artwork moves
+below it. `WorkoutPosterTest` checks **Tren superior** and **Potencia e hipertrofia**
+with the bundled push-up artwork at 100%, 150% and 200% font scale. The poster
+has 280 dp available inside a 320 dp phone layout.
+
+[See the Spanish screen at 135% text size](../art/screenshots/train-upper-body-es.png).
+
 ## Progress over time
 
 The Over time card's labels, measure definitions, no-match messages, chart descriptions and

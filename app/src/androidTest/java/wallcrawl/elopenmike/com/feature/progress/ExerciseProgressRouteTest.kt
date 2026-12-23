@@ -2,7 +2,6 @@ package wallcrawl.elopenmike.com.feature.progress
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -91,6 +90,7 @@ class ExerciseProgressRouteTest {
                     onOpenHistory = { opened += "history" },
                     onOpenTrends = { opened += "trends" },
                     onOpenMuscles = { opened += "muscles" },
+                    onOpenSession = {},
                     onOpenActivity = { opened += "activity" }
                 )
             }
@@ -100,13 +100,9 @@ class ExerciseProgressRouteTest {
         compose.onNodeWithText(resources.getString(R.string.progress_tab_activity)).assertIsDisplayed().performClick()
         compose.onNodeWithText(resources.getString(R.string.progress_tab_trends)).assertIsDisplayed().performClick()
         compose.onNodeWithText(resources.getString(R.string.progress_tab_muscles)).assertIsDisplayed().performClick()
-        compose.onNodeWithText(resources.getString(R.string.history_title)).assertIsDisplayed().performClick()
+        compose.onNodeWithText(resources.getString(R.string.progress_history)).assertIsDisplayed().performClick()
 
-        // Expanding the section directory reveals the full section links too.
-        compose.onNodeWithContentDescription(resources.getString(R.string.progress_more_options)).performClick()
-        compose.onNodeWithText(resources.getString(R.string.guided_progress_trends)).assertIsDisplayed().performClick()
-
-        assertThat(opened).containsExactly("activity", "trends", "muscles", "history", "trends").inOrder()
+        assertThat(opened).containsExactly("activity", "trends", "muscles", "history").inOrder()
     }
 
     @Test fun loadingHistoryShowsSkeletonPlaceholder() {
@@ -134,6 +130,7 @@ class ExerciseProgressRouteTest {
                     onOpenHistory = {},
                     onOpenTrends = {},
                     onOpenMuscles = {},
+                    onOpenSession = {},
                     onOpenActivity = {}
                 )
             }

@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +50,7 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
@@ -67,8 +68,8 @@ import kotlin.math.roundToInt
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.model.PerformanceSeries
 import wallcrawl.elopenmike.com.core.model.PerformanceShape
-import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
+import wallcrawl.elopenmike.com.core.ui.theme.WallCrawlTheme
 
 internal data class ChartYAxisRange(
     val min: Double,
@@ -139,12 +140,18 @@ internal fun ExerciseHistoryChart(
     val point = points[index]
     val onSelect: (Int) -> Unit = { selectedSession = points[it].sessionId }
     val weighted = series.shape == PerformanceShape.WEIGHTED_REPS
+    // When the only observations are from one day, a month-wide axis can put them
+    // within a fraction of a pixel. Keep the filter and show the actual times on the axis.
+    val first = Instant.ofEpochMilli(points.first().completedAtTimestamp).atZone(state.zoneId)
+    val last = Instant.ofEpochMilli(points.last().completedAtTimestamp).atZone(state.zoneId)
+    val intraday = first.toLocalDate() == last.toLocalDate() && first.isBefore(last)
     val fractions = remember(points, state.start, state.end, state.zoneId) {
-        val start = state.start.atStartOfDay(state.zoneId).toInstant().toEpochMilli()
-        val endExclusive = state.end.plusDays(1).atStartOfDay(state.zoneId).toInstant().toEpochMilli()
+        val start = if (intraday) points.first().completedAtTimestamp else
+            state.start.atStartOfDay(state.zoneId).toInstant().toEpochMilli()
+        val end = if (intraday) points.last().completedAtTimestamp else
+            state.end.plusDays(1).atStartOfDay(state.zoneId).toInstant().toEpochMilli()
         FloatArray(points.size) { i ->
-            if (points.size == 1 && state.start == state.end) 0.5f else
-                ((points[i].completedAtTimestamp - start).toDouble() / (endExclusive - start)).toFloat().coerceIn(0f, 1f)
+            ((points[i].completedAtTimestamp - start).toDouble() / (end - start)).toFloat().coerceIn(0f, 1f)
         }
     }
     val timestamp = Instant.ofEpochMilli(point.completedAtTimestamp).atZone(state.zoneId)
@@ -157,12 +164,56 @@ internal fun ExerciseHistoryChart(
         .withLocale(locale).format(timestamp) else dateFormat.format(timestamp)
     val primary = MaterialTheme.colorScheme.primary
     val tabularLabelSmall = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum")
-    WallCrawlCard(
+    Column(
         Modifier.fillMaxWidth().testTag("exercise-history-chart"),
-        borderColor = MaterialTheme.colorScheme.outlineVariant,
-        contentPadding = 12.dp
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        if (series.shape.charted) {
+        if (!series.shape.charted) {
+            Text(stringResource(if (series.shape == PerformanceShape.ASSISTED_REPS) R.string.analytics_shape_assisted
+                else R.string.analytics_shape_distance_time), style = MaterialTheme.typography.labelMedium)
+        }
+        val value = observationValue(series.shape, point, state.preferredUnit)
+        val previous = points.getOrNull(index - 1)
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                value,
+                style = (when {
+                    value.length <= 8 -> MaterialTheme.typography.displayMedium
+                    value.length <= 18 -> MaterialTheme.typography.headlineMedium
+                    else -> MaterialTheme.typography.titleLarge
+                }).copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.Bold)
+            )
+            if (previous != null && series.shape.charted) {
+                // A heavier set with fewer reps is not necessarily an improvement.
+                if (weighted) {
+                    Text(stringResource(R.string.history_chart_prior,
+                        observationValue(series.shape, previous, state.preferredUnit)),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                } else {
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text(
+                            performanceChange(series.shape, previous, point, state.preferredUnit),
+                            style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                            color = if (point.value > previous.value) WallCrawlTheme.extendedColors.success else MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(stringResource(R.string.history_chart_vs_previous), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+        }
+        if (points.size == 1) {
+            Text(selectedDate, style = MaterialTheme.typography.titleSmall)
+            if (series.shape.charted) {
+                Text(stringResource(R.string.history_chart_baseline), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        } else if (series.shape.charted) {
             val metrics = remember(points, series.shape) {
                 buildList {
                     add(points.map { it.value })
@@ -208,6 +259,7 @@ internal fun ExerciseHistoryChart(
                 }
                 val (maxLabel, midLabel, minLabel) = scaleLabels[axis]
                 Plot(
+                    showHeader = weighted,
                     label = label,
                     readout = readout,
                     date = selectedDate,
@@ -225,25 +277,21 @@ internal fun ExerciseHistoryChart(
                 )
             }
             Row(Modifier.fillMaxWidth().padding(start = axisWidth), horizontalArrangement = Arrangement.SpaceBetween) {
-                if (state.start == state.end) {
+                if (intraday) {
+                    val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+                    AxisText(time.format(first), Modifier.weight(1f))
+                    AxisText(time.format(last), Modifier.weight(1f), TextAlign.End)
+                } else if (state.start == state.end) {
                     AxisText(dateFormat.format(state.start), Modifier.fillMaxWidth(), TextAlign.Center)
                 } else {
                     AxisText(dateFormat.format(state.start), Modifier.weight(1f))
                     AxisText(dateFormat.format(state.end), Modifier.weight(1f), TextAlign.End)
                 }
             }
-        } else {
-            Text(stringResource(if (series.shape == PerformanceShape.ASSISTED_REPS) R.string.analytics_shape_assisted
-                else R.string.analytics_shape_distance_time), style = MaterialTheme.typography.labelMedium)
-            Text(
-                observationValue(series.shape, point, state.preferredUnit),
-                style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum")
-            )
         }
-        if (points.size > 1 || state.start != state.end || !series.shape.charted) {
-            HorizontalDivider(Modifier.padding(top = 2.dp))
+        if (points.size > 1) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (points.size > 1) IconButton(onClick = { onSelect(index - 1) }, enabled = index > 0) {
+                IconButton(onClick = { onSelect(index - 1) }, enabled = index > 0) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(R.string.history_chart_previous))
                 }
                 Text(
@@ -252,7 +300,7 @@ internal fun ExerciseHistoryChart(
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     textAlign = TextAlign.Center
                 )
-                if (points.size > 1) IconButton(onClick = { onSelect(index + 1) }, enabled = index < points.lastIndex) {
+                IconButton(onClick = { onSelect(index + 1) }, enabled = index < points.lastIndex) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.history_chart_next))
                 }
             }
@@ -267,14 +315,13 @@ private fun AxisText(label: String, modifier: Modifier = Modifier, align: TextAl
         modifier = modifier,
         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        textAlign = align,
-        maxLines = 1,
-        softWrap = false
+        textAlign = align
     )
 }
 
 @Composable
 private fun Plot(
+    showHeader: Boolean,
     label: String,
     readout: String,
     date: String,
@@ -290,7 +337,7 @@ private fun Plot(
     axisWidth: Dp,
     height: Dp
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    if (showHeader) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
         Text(
             text = readout,
@@ -303,7 +350,7 @@ private fun Plot(
     val selectedIndex = rememberUpdatedState(selected)
     val grid = MaterialTheme.colorScheme.outlineVariant
     val baseline = MaterialTheme.colorScheme.outline
-    val surface = MaterialTheme.colorScheme.surfaceVariant
+    val surface = MaterialTheme.colorScheme.background
     val inset = with(LocalDensity.current) { 8.dp.toPx() }
     fun position(i: Int, size: Size): Offset {
         val normalized = ((values[i] - range.min) / range.span).toFloat().coerceIn(0f, 1f)

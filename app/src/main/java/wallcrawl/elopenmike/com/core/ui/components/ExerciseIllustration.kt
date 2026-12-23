@@ -71,11 +71,12 @@ fun ExerciseIllustration(
     modifier: Modifier = Modifier,
     height: Int = 180,
     thumbnail: Boolean = false,
-    showFrameCounter: Boolean = true
+    showFrameCounter: Boolean = true,
+    framed: Boolean = true
 ) {
     val variant = LocalIllustrationVariant.current
     key(exercise?.id, visualProvider, variant, thumbnail) {
-        ExerciseIllustrationContent(exercise, visualProvider, variant, modifier, height, thumbnail, showFrameCounter)
+        ExerciseIllustrationContent(exercise, visualProvider, variant, modifier, height, thumbnail, showFrameCounter, framed)
     }
 }
 
@@ -87,7 +88,8 @@ private fun ExerciseIllustrationContent(
     modifier: Modifier,
     height: Int,
     thumbnail: Boolean,
-    showFrameCounter: Boolean
+    showFrameCounter: Boolean,
+    framed: Boolean
 ) {
     var useOriginals by remember { mutableStateOf(false) }
     var imageFailed by remember { mutableStateOf(false) }
@@ -116,11 +118,11 @@ private fun ExerciseIllustrationContent(
         modifier = modifier
             .fillMaxWidth()
             .height(height.dp)
-            .background(
-                brush = surfaceBrush,
-                shape = RoundedCornerShape(16.dp)
-            )
-            .border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp)),
+            .then(
+                if (framed) Modifier.background(surfaceBrush, RoundedCornerShape(16.dp))
+                    .border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp))
+                else Modifier
+            ),
         contentAlignment = Alignment.Center
     ) {
         val vocabulary = LocalExerciseVocabulary.current
