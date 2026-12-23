@@ -137,7 +137,11 @@ class ShortOnboardingNavigationTest {
             }
             compose.onAllNodes(button).fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNode(button).performClick()
+        // A plain scroll container composes even the actions below the viewport.
+        if (compose.onAllNodes(button and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNode(button).performScrollTo()
+        }
+        compose.onNode(button).assertIsDisplayed().performClick()
     }
 
     private fun answerEveryMovementQuestion() {

@@ -480,7 +480,8 @@ class WorkoutHistoryNavigationTest {
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(count)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasText("80 lb") and hasAnyAncestor(chart)).assertExists()
         capture("progress-chart-${locale.language}-${theme.name.lowercase(Locale.ROOT)}")
-        compose.onNodeWithContentDescription(localized.getString(R.string.history_chart_previous)).performClick()
+        compose.onNodeWithContentDescription(localized.getString(R.string.history_chart_previous))
+            .performScrollTo().assertIsDisplayed().performClick()
         compose.onNode(hasText("75 lb") and hasAnyAncestor(chart)).assertExists()
         restoration.emulateSavedInstanceStateRestore()
         compose.waitUntil(10_000) {
