@@ -9,7 +9,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -93,7 +92,7 @@ class ProgramNavigationTest {
 
     @Test fun returningUserCanInspectTheRoutineAndAdjustmentInSpanish() = returningUserFirstViewport(Locale.forLanguageTag("es-MX"))
 
-    @Test fun trainPosterShowsTheFirstExerciseThatStarts(): Unit = runBlocking {
+    @Test fun trainPosterShowsTheFirstWorkingLiftAndStartsWithTheFullPlan(): Unit = runBlocking {
         val profiles = container.userProfileRepository
         profiles.saveProfile(profiles.getProfileOnce().copy(name = "Alex", daysPerWeek = 4,
             goals = setOf(FitnessGoal.ATHLETIC_PERFORMANCE), returningAfterBreakWeeks = 4,
@@ -113,8 +112,9 @@ class ProgramNavigationTest {
         val first = compose.onAllNodesWithTag("preview-exercise-name", useUnmergedTree = true).fetchSemanticsNodes().first()
             .config[SemanticsProperties.Text].first().text
         closePreview()
-        val picture = hasContentDescription(localized.getString(R.string.illustration_content_description, first))
-        compose.waitUntil(10_000) { compose.onAllNodes(picture).fetchSemanticsNodes().isNotEmpty() }
+        val main = compose.onAllNodesWithTag("train-working-exercise", useUnmergedTree = true)
+            .fetchSemanticsNodes().first().config[SemanticsProperties.Text].first().text
+        compose.onNodeWithContentDescription(localized.getString(R.string.illustration_content_description, main)).assertExists()
         click(R.string.today_action_start)
         awaitActiveWorkout()
         compose.onNodeWithContentDescription(localized.getString(R.string.guided_expand_demo, first)).assertExists()
@@ -136,7 +136,7 @@ class ProgramNavigationTest {
         val start = compose.onNodeWithText(text(R.string.today_action_start))
         capture("today-returning-first-viewport-${locale.language}")
         start.assertIsDisplayed().assertIsEnabled()
-        val viewport = compose.onNodeWithTag("today-list").getUnclippedBoundsInRoot()
+        val viewport = compose.onNodeWithTag("today-viewport").getUnclippedBoundsInRoot()
         val button = start.getUnclippedBoundsInRoot()
         assertThat(button.top.value).isAtLeast(viewport.top.value)
         assertThat(button.bottom.value).isAtMost(viewport.bottom.value)
@@ -482,7 +482,6 @@ class ProgramNavigationTest {
             compose.onNode(hasTestTag("planning-PROGRAM") and isEnabled()).isDisplayed()
         }
         compose.onNodeWithTag("planning-PROGRAM").performClick()
-        compose.onNodeWithTag("today-list").performScrollToNode(hasText(text(R.string.program_start_session)))
         val start = hasText(text(R.string.program_start_session)) and hasClickAction() and isEnabled()
         compose.waitUntil(15_000) { compose.onAllNodes(start).fetchSemanticsNodes().isNotEmpty() }
     }

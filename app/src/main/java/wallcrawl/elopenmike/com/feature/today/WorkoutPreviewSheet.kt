@@ -138,11 +138,11 @@ internal fun WorkoutPreviewSheet(
                 Column(Modifier.weight(1f)) {
                     Text(generatedWorkoutTitle(workout.title), style = MaterialTheme.typography.headlineSmall,
                         fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                    val sets = trainingRows.sumOf { it.exercise.targetSets }
+                    val sets = workout.workingSets
                     Text(listOf(
                         stringResource(R.string.today_stat_duration, count(workout.estimatedDurationMinutes)),
-                        pluralStringResource(R.plurals.count_exercises, trainingRows.size, count(trainingRows.size)),
-                        pluralStringResource(R.plurals.count_sets, sets, count(sets))
+                        pluralStringResource(R.plurals.count_exercises, rows.size, count(rows.size)),
+                        pluralStringResource(R.plurals.train_working_sets, sets, count(sets))
                     ).joinToString(stringResource(R.string.detail_separator)), style = MaterialTheme.typography.bodyMedium)
                     val focus = vocabulary.muscles(workout.focusMuscles).joinToString(stringResource(R.string.detail_separator))
                     if (focus.isNotEmpty()) Text(focus, style = MaterialTheme.typography.bodySmall,

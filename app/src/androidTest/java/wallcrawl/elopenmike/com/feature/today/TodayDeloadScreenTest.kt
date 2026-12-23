@@ -29,12 +29,12 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -125,8 +125,9 @@ class TodayDeloadScreenTest {
 
     /** Capture the text itself, not a merged button whose border could hide washed-out glyphs. */
     private fun assertRenderedTextContrast(text: String) {
-        val label = compose.onNodeWithText(text, useUnmergedTree = true)
-        if (compose.onAllNodes(hasText(text) and hasAnyAncestor(hasScrollAction()), useUnmergedTree = true)
+        val inSheet = hasText(text) and hasAnyAncestor(hasTestTag("today-adjustment-sheet") or hasTestTag("today-options-sheet"))
+        val label = compose.onNode(inSheet, useUnmergedTree = true)
+        if (compose.onAllNodes(inSheet and hasAnyAncestor(hasScrollAction()), useUnmergedTree = true)
                 .fetchSemanticsNodes().isNotEmpty()) label.performScrollTo()
         label.assertIsDisplayed()
         val pixels = label.captureToImage().toPixelMap()
@@ -195,7 +196,7 @@ class TodayDeloadScreenTest {
         ))
         compose.onNodeWithText("Request fewer sets").assertDoesNotExist()
         compose.onNodeWithText("Start workout").assertDoesNotExist()
-        compose.onNodeWithText("Resume workout").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Resume workout").assertIsDisplayed()
     }
 
     @Test fun generationAndProgramReadFailuresKeepTheRecordedWorkoutResumable() {

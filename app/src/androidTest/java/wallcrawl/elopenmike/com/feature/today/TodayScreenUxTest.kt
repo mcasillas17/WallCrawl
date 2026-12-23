@@ -101,7 +101,7 @@ class TodayScreenUxTest {
         compose.onNodeWithText(instruction.en).assertIsDisplayed()
         val start = compose.onNodeWithText(context.getString(R.string.today_action_start))
         start.assertIsDisplayed()
-        val listBounds = compose.onNodeWithTag("today-list").getUnclippedBoundsInRoot()
+        val listBounds = compose.onNodeWithTag("today-viewport").getUnclippedBoundsInRoot()
         val startBounds = start.getUnclippedBoundsInRoot()
         assertThat(startBounds.bottom.value).isAtMost(listBounds.bottom.value)
 
@@ -113,6 +113,8 @@ class TodayScreenUxTest {
             .contains(context.getString(R.string.guided_train_weekly_progress_bar, "2", "4"))
 
         // View exercises opens WorkoutPreviewSheet with full per-exercise condition notes and expand semantics.
+        compose.onNodeWithTag("today-list").performScrollToNode(hasText(context.getString(R.string.today_view_exercises)))
+        assertThat(start.getUnclippedBoundsInRoot()).isEqualTo(startBounds)
         compose.onNodeWithText(context.getString(R.string.today_view_exercises)).performClick()
         compose.onNodeWithTag("workout-preview-sheet").assertIsDisplayed()
         val expectedFact = context.getString(R.string.condition_execution_fact, "fictional", "v1", "exec-1", 1)
@@ -182,6 +184,39 @@ class TodayScreenUxTest {
             hasText(context.getString(R.string.today_adjust_title)) and
                 hasAnyAncestor(hasTestTag("today-options-sheet"))
         ).assertDoesNotExist()
+    }
+
+    @Test
+    fun trainAndPreviewCountEveryMovementButOnlyWorkingSets() {
+        fun phase(id: String, purpose: PrescriptionPurpose) = PlannedExercise(
+            id, ExercisePrescription(ExerciseType.DURATION, 1, targetDurationSeconds = 30, purpose = purpose)
+        )
+        val workout = GeneratedWorkout(
+            title = WorkoutTitleSpec(WorkoutSplit.PUSH, WorkoutEmphasis.HYPERTROPHY),
+            focusMuscles = listOf("Chest"),
+            estimatedDurationMinutes = 20,
+            exercises = listOf(
+                phase("arm-circles", PrescriptionPurpose.WARMUP),
+                PlannedExercise("push-up", ExercisePrescription(ExerciseType.BODYWEIGHT_REPS, 2, RepRange(6, 10))),
+                phase("cross-body-shoulder-stretch", PrescriptionPurpose.COOLDOWN)
+            ),
+            rationale = WorkoutRationaleSpec.GoalFocus(emptyList(), listOf("Chest"))
+        )
+        compose.setContent {
+            WallCrawlTheme {
+                TodayContent(
+                    state = TodayUiState.Success(userProfile = UserProfile(onboardingCompleted = true), suggestedWorkout = workout),
+                    onStartWorkout = {}, onResumeWorkout = {}, onRegenerate = {}, onOpenTemplates = {}
+                )
+            }
+        }
+        val exercises = context.resources.getQuantityString(R.plurals.count_exercises, 3, "3")
+        val sets = context.resources.getQuantityString(R.plurals.train_working_sets, 2, "2")
+        compose.onNodeWithText(exercises).assertIsDisplayed()
+        compose.onNodeWithText(sets).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.today_view_exercises)).performClick()
+        compose.onNode(hasAnyAncestor(hasTestTag("workout-preview-sheet")) and
+            hasText(exercises, substring = true) and hasText(sets, substring = true)).assertIsDisplayed()
     }
 
     @Test

@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.activity.ComponentActivity
@@ -154,13 +155,9 @@ class ShortOnboardingNavigationTest {
         compose.onNodeWithTag("today-list").assertExists().performScrollToNode(hasText(text(id)))
     }
 
-    /**
-     * Absence means something only once Today has loaded and the card's slot (the top of the list)
-     * has been composed: wait for the workout, then look at the top.
-     */
     private fun assertNoTodayCard() {
-        scrollTodayTo(R.string.today_action_start)
-        compose.onNodeWithTag("today-list").performScrollToIndex(0)
+        // Inspect the end of the loaded list, where personalization follows training options.
+        compose.onNodeWithTag("today-list").performScrollToKey("options")
         compose.waitForIdle()
         assertThat(cardVisible()).isFalse()
     }
@@ -227,6 +224,8 @@ class ShortOnboardingNavigationTest {
         passWelcome()
         basicSetupToToday()
         finishFirstWorkoutToSummary()
+        compose.onNodeWithText(text(R.string.summary_saved)).assertExists()
+        compose.onNodeWithText(text(R.string.summary_success_content_description)).assertDoesNotExist()
         click(R.string.personalize_not_now)
         compose.waitUntil(15_000) { !hasNode(text(R.string.personalize_summary_title)) }
         doneThenToday()
@@ -266,6 +265,8 @@ class ShortOnboardingNavigationTest {
         passWelcome()
         basicSetupToToday()
         finishFirstWorkoutToSummary()
+        compose.onNodeWithText(text(R.string.summary_saved)).assertExists()
+        compose.onNodeWithText(text(R.string.summary_success_content_description)).assertDoesNotExist()
         click(R.string.personalize_not_now)
         doneThenToday()
         scrollTodayTo(R.string.personalize_today_title)

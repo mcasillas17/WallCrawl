@@ -1,7 +1,6 @@
 package wallcrawl.elopenmike.com.feature.workout
 
 import androidx.annotation.StringRes
-import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.ai.FirstWeightGuidance
 import wallcrawl.elopenmike.com.core.model.DumbbellRack
 import wallcrawl.elopenmike.com.core.model.Exercise
@@ -198,6 +197,7 @@ sealed interface ActiveWorkoutUiState {
 
     data class Completed(
         val summary: WorkoutSummary,
+        val session: WorkoutSession,
         val advancedPartialProgram: Boolean = false,
         val showPersonalize: Boolean = false,
         val saveRoutineState: SaveRoutineState = SaveRoutineState.Idle

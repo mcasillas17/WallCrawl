@@ -14,16 +14,20 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -36,6 +40,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -54,10 +59,10 @@ import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlSecondaryButton
 import wallcrawl.elopenmike.com.core.ui.components.localized
+import wallcrawl.elopenmike.com.core.ui.components.ExerciseStill
+import wallcrawl.elopenmike.com.core.ui.components.WorkoutPhaseLabel
 import wallcrawl.elopenmike.com.core.ui.format.LocaleFormatting
 import wallcrawl.elopenmike.com.core.ui.localization.*
-import wallcrawl.elopenmike.com.core.ui.theme.CrimsonRedLight
-import wallcrawl.elopenmike.com.core.ui.theme.TextWhite
 import wallcrawl.elopenmike.com.feature.program.ProgramPlanningChoice
 import wallcrawl.elopenmike.com.feature.program.ProgramUiState
 import wallcrawl.elopenmike.com.feature.program.positionText
@@ -162,9 +167,9 @@ internal fun TodayContent(
     onResumeWorkout: () -> Unit,
     onRegenerate: () -> Unit,
     onOpenTemplates: () -> Unit,
+    modifier: Modifier = Modifier,
     onDeloadAction: (DeloadAction) -> Unit = {},
     conditionContent: @Composable () -> Unit = {},
-    modifier: Modifier = Modifier,
     programState: ProgramUiState = ProgramUiState(),
     selected: WorkoutPlanningIntent = WorkoutPlanningIntent.ORDINARY,
     onSelect: (WorkoutPlanningIntent) -> Unit = {},
@@ -194,7 +199,7 @@ internal fun TodayContent(
     val fillableSplits = ready?.fillableSplits ?: error?.fillableSplits.orEmpty()
     val equipmentProfileError = ready?.equipmentProfileError ?: error?.equipmentProfileError
     val overridesSummary = sessionOverridesSummary(sessionOverrides)
-    val busy = ready?.isRegenerating == true || ready?.isSwitchingEquipmentProfile == true ||
+    val busy = ready?.isStarting == true || ready?.isRegenerating == true || ready?.isSwitchingEquipmentProfile == true ||
         error?.isBusy == true || deload?.isSaving == true ||
         (ready != null && (ready.planningIntent != selected || ready.appliedOverrides != ready.sessionOverrides))
     val program = programState.program as? ProgramReadState.Supported
@@ -216,155 +221,171 @@ internal fun TodayContent(
     val chooseSource = { dialog = TrainDialog.SOURCE }
     val listState = rememberLazyListState()
     val settled = ready != null || error != null
-    LazyColumn(modifier.fillMaxSize().testTag(if (settled) "today-list" else "today-preparing"),
-        state = listState,
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (ready?.showPersonalizeCard == true) item(key = "personalize") {
-            PersonalizeCard(
-                title = stringResource(R.string.personalize_today_title),
-                body = stringResource(R.string.personalize_today_body),
-                onPersonalize = onPersonalize,
-                onDismiss = onDismissPersonalize,
-                dismissLabel = null
+    Column(modifier.fillMaxSize().testTag("today-viewport")) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f).testTag(if (settled) "today-list" else "today-preparing"),
+            state = listState,
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Keep the leading key stable while the workout loads. Otherwise the list anchors
+            // to the next item and the weekly progress starts above the viewport.
+            item(key = "week") {
+                if (ready == null) return@item
+                val name = UserProfile.displayName(ready.userProfile.name)
+                if (name.isNotEmpty()) Text(stringResource(R.string.today_greeting, name),
+                    style = MaterialTheme.typography.titleMedium)
+                val goal = ready.userProfile.daysPerWeek
+                val completedCount = LocaleFormatting.formatCount(ready.completedThisWeek, locale)
+                val goalCount = LocaleFormatting.formatCount(goal, locale)
+                FlowRow(Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(pluralStringResource(R.plurals.today_weekly_progress, goal, completedCount, goalCount),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (goal in 1..7) {
+                        val progressDescription = stringResource(
+                            R.string.guided_train_weekly_progress_bar,
+                            completedCount,
+                            goalCount
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier
+                                .testTag("today-weekly-progress-bar")
+                                .semantics {
+                                    contentDescription = progressDescription
+                                    progressBarRangeInfo = ProgressBarRangeInfo(
+                                        current = ready.completedThisWeek.coerceIn(0, goal).toFloat(),
+                                        range = 0f..goal.toFloat(),
+                                        steps = (goal - 1).coerceAtLeast(0)
+                                    )
+                                }
+                        ) {
+                            repeat(goal) { index ->
+                                Spacer(Modifier.size(width = 15.dp, height = 4.dp).background(
+                                    if (index < ready.completedThisWeek) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                    RoundedCornerShape(2.dp)))
+                            }
+                        }
+                    }
+                }
+            }
+            if (active != null) item(key = "resume") {
+                WallCrawlCard(Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.guided_train_active), style = MaterialTheme.typography.labelLarge)
+                    Text(active.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(pluralStringResource(R.plurals.today_active_session_sets, active.totalSetsCount,
+                        LocaleFormatting.formatCount(active.completedSetsCount, locale),
+                        LocaleFormatting.formatCount(active.totalSetsCount, locale)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            item(key = "conditions") { conditionContent() }
+            if (active == null && equipmentProfiles.isNotEmpty()) item(key = "equipment-profiles") {
+                LazyRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("today-equipment-profile-bar"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(equipmentProfiles, key = { it.id }) { eqProfile ->
+                        FilterChip(
+                            selected = eqProfile.id == activeEquipmentProfileId,
+                            enabled = !busy,
+                            onClick = { if (eqProfile.id != activeEquipmentProfileId) onSelectEquipmentProfile(eqProfile.id) },
+                            label = { Text(eqProfile.name) },
+                            modifier = Modifier.heightIn(min = 48.dp)
+                        )
+                    }
+                }
+                equipmentProfileError?.let { switchError ->
+                    StatusText(stringResource(switchError.messageRes))
+                }
+            }
+            if (active == null) {
+                when {
+                    ready != null -> item(key = "workout") {
+                        if (ready.showStarterSafetyLine) Text(stringResource(R.string.personalize_starter_safety),
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 8.dp))
+                        WorkoutHero(
+                            state = ready,
+                            visualProvider = visualProvider,
+                            selected = selected,
+                            busy = busy,
+                            onChange = chooseSource,
+                            onDialog = { dialog = it },
+                            onResetOverrides = onResetOverrides
+                        )
+                    }
+                    error != null -> item(key = "error") {
+                        WallCrawlCard(Modifier.fillMaxWidth()) {
+                            SourceRow(selected, chooseSource, !busy)
+                            Text(stringResource(R.string.guided_train_error), style = MaterialTheme.typography.titleLarge)
+                            error.conditionRefusal?.let { ConditionRefusal(it.reasons) }
+                            StatusText(stringResource(error.error.messageRes))
+                            Spacer(Modifier.height(12.dp))
+                            if (error.error == TodayError.REVIEWED_CONSTRAINTS_REMOVED_ALL) {
+                                WallCrawlPrimaryButton(stringResource(R.string.program_edit_profile), onOpenProfile)
+                            } else {
+                                WallCrawlPrimaryButton(stringResource(R.string.action_try_again), onRegenerate, enabled = !busy)
+                                TextButton(onClick = onOpenProfile) { Text(stringResource(R.string.program_edit_profile)) }
+                            }
+                            if (!error.sessionOverrides.isDefault) {
+                                TextButton(onClick = onResetOverrides, enabled = !busy) {
+                                    Text(stringResource(R.string.today_adjust_reset))
+                                }
+                            }
+                            if (busy) StatusText(stringResource(R.string.guided_train_busy))
+                        }
+                    }
+                    else -> item(key = "loading") {
+                        WorkoutHeroSkeleton()
+                    }
+                }
+                if (deload?.offer != null || (error != null && deload?.acceptedChoice != null)) item(key = "adjustment") {
+                    TrainLink(stringResource(if (deload.acceptedChoice != null) R.string.today_deload_accepted
+                        else R.string.guided_train_adjustment_review), onClick = { dialog = TrainDialog.ADJUSTMENT })
+                }
+                deload?.error?.let { item { StatusText(stringResource(it.messageRes)) } }
+            }
+            item(key = "routines") {
+                TrainLink(stringResource(R.string.today_my_workouts_title), onClick = onOpenTemplates)
+            }
+            item(key = "program") {
+                TrainLink(manageLabel, programSummary, onManageProgram)
+                if (programProblem != null) {
+                    Text(stringResource(programProblem), color = MaterialTheme.colorScheme.error)
+                    if (programState.error != null) TextButton(onClick = onRetryProgram) { Text(stringResource(R.string.action_try_again)) }
+                }
+            }
+            if (active == null && error != null) item(key = "adjust") {
+                TrainLink(stringResource(R.string.today_adjust_title), overridesSummary, onClick = { dialog = TrainDialog.ADJUST })
+            }
+            if (active == null && (ready != null || deload != null)) item(key = "options") {
+                TrainLink(stringResource(R.string.guided_train_options), onClick = { dialog = TrainDialog.OPTIONS })
+            }
+            if (ready?.showPersonalizeCard == true) item(key = "personalize") {
+                PersonalizeCard(
+                    title = stringResource(R.string.personalize_today_title),
+                    body = stringResource(R.string.personalize_today_body),
+                    onPersonalize = onPersonalize,
+                    onDismiss = onDismissPersonalize,
+                    dismissLabel = null
+                )
+            }
+        }
+        if (active != null || ready != null) {
+            val label = when {
+                active != null -> R.string.guided_train_resume
+                selected == WorkoutPlanningIntent.PROGRAM -> R.string.program_start_session
+                else -> R.string.today_action_start
+            }
+            WallCrawlPrimaryButton(
+                text = stringResource(label),
+                onClick = if (active != null) onResumeWorkout else onStartWorkout,
+                enabled = active != null || !busy,
+                showForwardArrow = true,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp).heightIn(min = 56.dp)
             )
-        }
-        if (ready != null) item(key = "week") {
-            val name = UserProfile.displayName(ready.userProfile.name)
-            Text(if (name.isEmpty()) stringResource(R.string.today_greeting_no_name) else stringResource(R.string.today_greeting, name),
-                style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            val goal = ready.userProfile.daysPerWeek
-            val completedCount = LocaleFormatting.formatCount(ready.completedThisWeek, locale)
-            val goalCount = LocaleFormatting.formatCount(goal, locale)
-            FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp),
-                itemVerticalAlignment = Alignment.CenterVertically) {
-                Text(pluralStringResource(R.plurals.today_weekly_progress, goal, completedCount, goalCount),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (goal in 1..7) {
-                    val progressDescription = stringResource(
-                        R.string.guided_train_weekly_progress_bar,
-                        completedCount,
-                        goalCount
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        modifier = Modifier
-                            .testTag("today-weekly-progress-bar")
-                            .semantics {
-                                contentDescription = progressDescription
-                                progressBarRangeInfo = ProgressBarRangeInfo(
-                                    current = ready.completedThisWeek.coerceIn(0, goal).toFloat(),
-                                    range = 0f..goal.toFloat(),
-                                    steps = (goal - 1).coerceAtLeast(0)
-                                )
-                            }
-                    ) {
-                        repeat(goal) { index ->
-                            Spacer(Modifier.size(width = 15.dp, height = 4.dp).background(
-                                if (index < ready.completedThisWeek) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                RoundedCornerShape(2.dp)))
-                        }
-                    }
-                }
-            }
-        }
-        if (active != null) item(key = "resume") {
-            WallCrawlCard(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.guided_train_active), style = MaterialTheme.typography.labelLarge)
-                Text(active.name, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(pluralStringResource(R.plurals.today_active_session_sets, active.totalSetsCount,
-                    LocaleFormatting.formatCount(active.completedSetsCount, locale),
-                    LocaleFormatting.formatCount(active.totalSetsCount, locale)), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(12.dp))
-                WallCrawlPrimaryButton(stringResource(R.string.guided_train_resume), onResumeWorkout)
-            }
-        }
-        item(key = "conditions") { conditionContent() }
-        if (active == null && equipmentProfiles.isNotEmpty()) item(key = "equipment-profiles") {
-            LazyRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("today-equipment-profile-bar"),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(equipmentProfiles, key = { it.id }) { eqProfile ->
-                    FilterChip(
-                        selected = eqProfile.id == activeEquipmentProfileId,
-                        enabled = !busy,
-                        onClick = { if (eqProfile.id != activeEquipmentProfileId) onSelectEquipmentProfile(eqProfile.id) },
-                        label = { Text(eqProfile.name) },
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    )
-                }
-            }
-            equipmentProfileError?.let { switchError ->
-                StatusText(stringResource(switchError.messageRes))
-            }
-        }
-        if (active == null) {
-            when {
-                ready != null -> item(key = "workout") {
-                    if (ready.showStarterSafetyLine) Text(stringResource(R.string.personalize_starter_safety),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 8.dp))
-                    WorkoutHero(
-                        state = ready,
-                        visualProvider = visualProvider,
-                        selected = selected,
-                        busy = busy,
-                        onStart = onStartWorkout,
-                        onChange = chooseSource,
-                        onDialog = { dialog = it },
-                        onResetOverrides = onResetOverrides
-                    )
-                }
-                error != null -> item(key = "error") {
-                    WallCrawlCard(Modifier.fillMaxWidth()) {
-                        SourceRow(selected, chooseSource, !busy)
-                        Text(stringResource(R.string.guided_train_error), style = MaterialTheme.typography.titleLarge)
-                        error.conditionRefusal?.let { ConditionRefusal(it.reasons) }
-                        StatusText(stringResource(error.error.messageRes))
-                        Spacer(Modifier.height(12.dp))
-                        if (error.error == TodayError.REVIEWED_CONSTRAINTS_REMOVED_ALL) {
-                            WallCrawlPrimaryButton(stringResource(R.string.program_edit_profile), onOpenProfile)
-                        } else {
-                            WallCrawlPrimaryButton(stringResource(R.string.action_try_again), onRegenerate, enabled = !busy)
-                            TextButton(onClick = onOpenProfile) { Text(stringResource(R.string.program_edit_profile)) }
-                        }
-                        if (!error.sessionOverrides.isDefault) {
-                            TextButton(onClick = onResetOverrides, enabled = !busy) {
-                                Text(stringResource(R.string.today_adjust_reset))
-                            }
-                        }
-                        if (busy) StatusText(stringResource(R.string.guided_train_busy))
-                    }
-                }
-                else -> item(key = "loading") {
-                    WorkoutHeroSkeleton()
-                }
-            }
-            if (deload?.offer != null || (error != null && deload?.acceptedChoice != null)) item(key = "adjustment") {
-                TrainLink(stringResource(if (deload.acceptedChoice != null) R.string.today_deload_accepted
-                    else R.string.guided_train_adjustment_review), onClick = { dialog = TrainDialog.ADJUSTMENT })
-            }
-            deload?.error?.let { item { StatusText(stringResource(it.messageRes)) } }
-        }
-        item(key = "routines") {
-            TrainLink(stringResource(R.string.today_my_workouts_title), onClick = onOpenTemplates)
-        }
-        item(key = "program") {
-            TrainLink(manageLabel, programSummary, onManageProgram)
-            if (programProblem != null) {
-                Text(stringResource(programProblem), color = MaterialTheme.colorScheme.error)
-                if (programState.error != null) TextButton(onClick = onRetryProgram) { Text(stringResource(R.string.action_try_again)) }
-            }
-        }
-        if (active == null && (ready != null || error != null)) item(key = "adjust") {
-            TrainLink(stringResource(R.string.today_adjust_title), overridesSummary, onClick = { dialog = TrainDialog.ADJUST })
-        }
-        if (active == null && (ready != null || deload != null)) item(key = "options") {
-            TrainLink(stringResource(R.string.guided_train_options), onClick = { dialog = TrainDialog.OPTIONS })
         }
     }
     if (active != null) return
@@ -477,7 +498,6 @@ private fun WorkoutHero(
     visualProvider: ExerciseVisualProvider?,
     selected: WorkoutPlanningIntent,
     busy: Boolean,
-    onStart: () -> Unit,
     onChange: () -> Unit,
     onDialog: (TrainDialog) -> Unit,
     onResetOverrides: () -> Unit = {}
@@ -485,66 +505,37 @@ private fun WorkoutHero(
     val workout = state.suggestedWorkout
     val locale = LocalConfiguration.current.locales[0]
     val vocabulary = LocalExerciseVocabulary.current
-    val startLabel = stringResource(if (selected == WorkoutPlanningIntent.PROGRAM) R.string.program_start_session
-        else R.string.today_action_start)
     if (state.planningIntent != selected) {
-        WallCrawlCard(Modifier.fillMaxWidth()) {
-            SourceRow(selected, onChange, !busy)
-            StatusText(stringResource(R.string.guided_train_busy))
-            WallCrawlPrimaryButton(startLabel, onStart, enabled = false)
-        }
+        SourceRow(selected, onChange, false)
+        StatusText(stringResource(R.string.guided_train_busy))
         return
     }
-    WallCrawlCard(Modifier.fillMaxWidth(), contentPadding = 0.dp) {
-        // The poster shows what starts first; the totals count training work only.
-        val training = workout.exercises.filterNot { it.prescription.purpose.isWorkoutPhase }
-        WorkoutPoster(workout.title, workout.exercises.firstOrNull()?.exerciseId, visualProvider) {
-            SourceRow(selected, onChange, !busy, onPoster = true)
-            state.programSession?.let { Text(positionText(it.position), color = TextWhite, style = MaterialTheme.typography.labelLarge) }
+    val summary: @Composable () -> Unit = {
+        SourceRow(selected, onChange, !busy)
+        state.programSession?.let {
+            Text(positionText(it.position), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.labelLarge)
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            val focus = vocabulary.muscles(workout.focusMuscles).joinToString(stringResource(R.string.detail_separator))
-            if (focus.isNotEmpty()) Text(focus, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            val minutes = LocaleFormatting.formatCount(workout.estimatedDurationMinutes, locale)
-            val count = training.size
-            val exercises = LocaleFormatting.formatCount(count, locale)
-            val sets = training.sumOf { it.targetSets }
-            val setCount = LocaleFormatting.formatCount(sets, locale)
-            FlowRow(Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        val first = workout.exercises.firstOrNull { !it.prescription.purpose.isWorkoutPhase }
+            ?: workout.exercises.firstOrNull()
+        WorkoutPoster(workout.title, first?.exerciseId, visualProvider)
+        val minutes = LocaleFormatting.formatCount(workout.estimatedDurationMinutes, locale)
+        val count = workout.exercises.size
+        val exercises = LocaleFormatting.formatCount(count, locale)
+        val sets = workout.workingSets
+        val setCount = LocaleFormatting.formatCount(sets, locale)
+        FlowRow(Modifier.fillMaxWidth().padding(vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Icon(Icons.Outlined.Schedule, null, Modifier.size(16.dp))
                 WorkoutStat(stringResource(R.string.today_stat_duration, minutes), minutes)
-                WorkoutStat(pluralStringResource(R.plurals.count_exercises, count, exercises), exercises)
-                WorkoutStat(pluralStringResource(R.plurals.count_sets, sets, setCount), setCount)
             }
-            if (workout.unavailableFocusMuscles.isNotEmpty()) {
-                val calloutShape = RoundedCornerShape(12.dp)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp)
-                        .background(MaterialTheme.colorScheme.surface, calloutShape)
-                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, calloutShape)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Info,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 1.dp).size(18.dp)
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.guided_train_focus_missing,
-                            vocabulary.muscles(workout.unavailableFocusMuscles)
-                                .joinToString(stringResource(R.string.list_separator))
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
+            WorkoutStat(pluralStringResource(R.plurals.count_exercises, count, exercises), exercises)
+            WorkoutStat(pluralStringResource(R.plurals.train_working_sets, sets, setCount), setCount)
+        }
+        Column(Modifier.fillMaxWidth()) {
             if (state.deload?.acceptedChoice != null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.today_deload_applied_summary), Modifier.weight(1f),
@@ -576,29 +567,97 @@ private fun WorkoutHero(
                 state.deload?.isSaving == true -> R.string.today_deload_saving
                 else -> R.string.guided_train_busy
             }))
-            WallCrawlPrimaryButton(startLabel, onStart, enabled = !busy, showForwardArrow = true)
-            TextButton(
-                onClick = { onDialog(TrainDialog.PREVIEW) },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
+        }
+    }
+    val plan: @Composable () -> Unit = {
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { onDialog(TrainDialog.PREVIEW) },
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(stringResource(R.string.today_view_exercises))
+                Text(stringResource(R.string.today_view_exercises), style = MaterialTheme.typography.titleLarge)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp))
             }
-            if (workout.unavailableFocusMuscles.isNotEmpty() || workout.rankingReasons.isNotEmpty()) {
-                TextButton(
-                    onClick = { onDialog(TrainDialog.REASONS) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                ) {
-                    Text(stringResource(R.string.guided_train_why))
-                }
+            TextButton(onClick = { onDialog(TrainDialog.ADJUST) }, enabled = !busy) {
+                Icon(Icons.Outlined.Tune, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.today_adjust_title))
             }
         }
+        workout.exercises.forEach { exercise ->
+            PlanRow(exercise, visualProvider) { onDialog(TrainDialog.PREVIEW) }
+        }
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth >= 704.dp && LocalDensity.current.fontScale <= 1.3f) {
+            Row(horizontalArrangement = Arrangement.spacedBy(32.dp)) {
+                Column(Modifier.weight(1f)) { summary() }
+                Column(Modifier.weight(1f)) { plan() }
+            }
+        } else {
+            Column {
+                summary()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                plan()
+            }
+        }
+    }
+    if (workout.unavailableFocusMuscles.isNotEmpty()) {
+        Row(
+            Modifier.fillMaxWidth().clickable(role = Role.Button) { onDialog(TrainDialog.REASONS) }
+                .heightIn(min = 48.dp).padding(vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.Info, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(R.string.guided_train_focus_missing,
+                        vocabulary.muscles(workout.unavailableFocusMuscles).joinToString(stringResource(R.string.list_separator))),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(stringResource(R.string.guided_train_why), style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+        }
+    } else if (workout.rankingReasons.isNotEmpty()) {
+        TextButton(onClick = { onDialog(TrainDialog.REASONS) }) {
+            Text(stringResource(R.string.guided_train_why))
+        }
+    }
+}
+
+@Composable
+private fun PlanRow(exercise: PlannedExercise, visualProvider: ExerciseVisualProvider?, onClick: () -> Unit) {
+    val label = LocalExerciseVocabulary.current.exerciseName(exercise.exerciseId)
+    val target = exercise.prescription
+    val dose = prescriptionSetsText(target)
+    val stacked = LocalDensity.current.fontScale > 1.3f || dose.length > 14 || LocalWindowInfo.current.containerDpSize.width < 350.dp
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Row(
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 54.dp).padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        if (visualProvider != null) {
+            Box(Modifier.size(44.dp).clearAndSetSemantics {}) {
+                ExerciseStill(exercise.exerciseId, visualProvider, Modifier.fillMaxSize(), onDarkSurface = false)
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text(label, modifier = if (target.purpose.isWorkoutPhase) Modifier else Modifier.testTag("train-working-exercise"),
+                style = MaterialTheme.typography.titleSmall)
+            WorkoutPhaseLabel(target.purpose)
+            if (stacked) Text(dose, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (!stacked) Text(dose, style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -808,7 +867,7 @@ private fun WorkoutStat(label: String, value: String) {
             val start = label.indexOf(value)
             if (start >= 0) addStyle(
                 SpanStyle(
-                    fontSize = 18.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                     fontFeatureSettings = "tnum"
                 ),
@@ -821,18 +880,17 @@ private fun WorkoutStat(label: String, value: String) {
 }
 
 @Composable
-private fun SourceRow(intent: WorkoutPlanningIntent, onChange: () -> Unit, enabled: Boolean, onPoster: Boolean = false) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        if (onPoster) Spacer(Modifier.padding(end = 7.dp).size(15.dp, 3.dp).background(CrimsonRedLight))
+private fun SourceRow(intent: WorkoutPlanningIntent, onChange: () -> Unit, enabled: Boolean) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onChange),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(stringResource(if (intent == WorkoutPlanningIntent.PROGRAM) R.string.program_session_choice
-            else R.string.guided_train_ordinary), Modifier.weight(1f),
-            style = MaterialTheme.typography.labelLarge, color = if (onPoster) TextWhite else Color.Unspecified)
-        val changeColors = if (onPoster) ButtonDefaults.textButtonColors(
-            contentColor = Color(0xFFFFB0BC), disabledContentColor = TextWhite.copy(alpha = 0.55f)
-        ) else ButtonDefaults.textButtonColors()
-        TextButton(onClick = onChange, enabled = enabled, colors = changeColors) {
-            Text(stringResource(R.string.guided_train_change))
-        }
+            else R.string.guided_train_ordinary), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.guided_train_change), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary)
+        Icon(Icons.Filled.ExpandMore, null, tint = MaterialTheme.colorScheme.primary)
     }
 }
 

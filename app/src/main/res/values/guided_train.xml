@@ -29,4 +29,8 @@
     <string name="guided_train_adjust_today_only">Today only</string>
     <string name="guided_train_state_expanded">Expanded</string>
     <string name="guided_train_state_collapsed">Collapsed</string>
+    <plurals name="train_working_sets">
+        <item quantity="one">%1$s working set</item>
+        <item quantity="other">%1$s working sets</item>
+    </plurals>
 </resources>

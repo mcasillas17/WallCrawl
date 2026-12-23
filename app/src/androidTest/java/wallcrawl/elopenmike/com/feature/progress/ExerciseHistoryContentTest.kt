@@ -45,7 +45,7 @@ class ExerciseHistoryContentTest {
     private val day = LocalDate.of(2026, 11, 9)
     private val midnight = day.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
 
-    private fun render(series: List<PerformanceSeries>): MutableState<ExerciseHistoryUiState.Loaded> {
+    private fun render(series: List<PerformanceSeries>, onOpenSession: (String) -> Unit = {}): MutableState<ExerciseHistoryUiState.Loaded> {
         val state = ExerciseHistoryUiState.Loaded(
             exerciseOptions = listOf("press"), catalogNames = mapOf("press" to "Test press"),
             exerciseId = "press", preferredUnit = WeightUnit.LBS, performance = series,
@@ -55,7 +55,7 @@ class ExerciseHistoryContentTest {
         val screen = mutableStateOf(state)
         compose.setContent {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                ExerciseHistoryContent(screen.value, {}, {}, { _, _ -> }, {})
+                ExerciseHistoryContent(screen.value, {}, {}, { _, _ -> }, {}, onOpenSession = onOpenSession)
             }
         }
         return screen
@@ -66,6 +66,17 @@ class ExerciseHistoryContentTest {
             .assert(SemanticsMatcher("Selected point has $reps reps") {
                 it.config[SemanticsProperties.StateDescription].endsWith("· $reps")
             })
+    }
+
+    @Test fun oneSessionShowsABaselineAndLinksToTheExactWorkout() {
+        val point = PerformanceObservation("session-1", "Morning workout", midnight, listOf("a"), 10.0)
+        var opened: String? = null
+        render(listOf(PerformanceSeries(PerformanceShape.BODYWEIGHT_REPS, listOf(point), null))) { opened = it }
+        compose.onNodeWithText(resources.getString(R.string.history_chart_baseline)).assertIsDisplayed()
+        compose.onNodeWithContentDescription(resources.getString(R.string.history_chart_previous)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(resources.getString(R.string.analytics_metric_reps)).assertDoesNotExist()
+        compose.onNodeWithText("Morning workout").performScrollTo().performClick()
+        assertThat(opened).isEqualTo("session-1")
     }
 
     @Test fun previousSessionUpdatesBothWeightAndRepsEvenOnTheSameDate() {
@@ -174,7 +185,9 @@ class ExerciseHistoryContentTest {
         }
         compose.onNodeWithText("Barbell Bench Press").performClick()
         compose.onNodeWithTag(PROGRESS_SELECTION_SEARCH_TAG).performTextInput("squat")
-        compose.onNode(hasAnyAncestor(isPopup()) and hasText("Back Squat")).performClick()
+        val result = hasAnyAncestor(isPopup()) and hasText("Back Squat")
+        compose.onNode(result).assertIsDisplayed().performClick()
+        compose.waitForIdle()
         assertThat(selectedExercise).isEqualTo("back-squat")
     }
 }

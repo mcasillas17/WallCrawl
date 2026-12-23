@@ -40,7 +40,6 @@ import wallcrawl.elopenmike.com.core.model.SubstitutionConflictReason
 import wallcrawl.elopenmike.com.core.model.SubstitutionStaleReason
 import wallcrawl.elopenmike.com.core.model.SupersetGrouping
 import wallcrawl.elopenmike.com.core.model.WorkoutExercise
-import wallcrawl.elopenmike.com.core.model.WorkoutOrigin
 import wallcrawl.elopenmike.com.core.model.WorkoutSession
 import wallcrawl.elopenmike.com.core.model.WorkoutSet
 import wallcrawl.elopenmike.com.core.model.WorkoutSummary
@@ -306,6 +305,7 @@ class ActiveWorkoutViewModel(
             sessionHistory.summary?.let {
                 ActiveWorkoutUiState.Completed(
                     summary = it,
+                    session = session,
                     advancedPartialProgram = associationState.association?.supportedSnapshot != null &&
                         session.exercises.any { exercise -> exercise.sets.any { set -> !set.isCompleted } },
                     showPersonalize = auxiliary.showPersonalize,

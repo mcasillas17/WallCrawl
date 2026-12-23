@@ -54,4 +54,15 @@
     <string name="guided_rir_help">RIR = repeticiones que te quedan antes del fallo (0 = esfuerzo máximo, 2–3 = serie de trabajo controlada).</string>
     <string name="guided_effort_help">RPE: escala de esfuerzo del 1 al 10 (7–9 = serie exigente). RIR: repeticiones en reserva antes del fallo.</string>
     <string name="guided_hold_timer_options">Opciones del temporizador</string>
+    <string name="logger_set_position">Serie %1$s de %2$s</string>
+    <string name="logger_effort">%1$s repeticiones en reserva</string>
+    <string name="logger_saved">Serie %1$s guardada · %2$s</string>
+    <string name="logger_reserve_question">¿Cuántas repeticiones más podías hacer?</string>
+    <string name="summary_saved">Entrenamiento guardado</string>
+    <string name="summary_set_fraction">%1$s de %2$s</string>
+    <plurals name="summary_training_count">
+        <item quantity="one">%1$s serie sin contar las fases de calentamiento y vuelta a la calma.</item>
+        <item quantity="many">%1$s series sin contar las fases de calentamiento y vuelta a la calma.</item>
+        <item quantity="other">%1$s series sin contar las fases de calentamiento y vuelta a la calma.</item>
+    </plurals>
 </resources>

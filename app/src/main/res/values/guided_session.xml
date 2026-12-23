@@ -54,4 +54,14 @@
     <string name="guided_rir_help">RIR = reps left in the tank before failure (0 = max effort, 2–3 = controlled working set).</string>
     <string name="guided_effort_help">RPE: 1–10 effort scale (7–9 = hard working set). RIR: reps left in the tank before failure.</string>
     <string name="guided_hold_timer_options">Timer options</string>
+    <string name="logger_set_position">Set %1$s of %2$s</string>
+    <string name="logger_effort">%1$s reps in reserve</string>
+    <string name="logger_saved">Set %1$s saved · %2$s</string>
+    <string name="logger_reserve_question">How many more reps could you do?</string>
+    <string name="summary_saved">Workout saved</string>
+    <string name="summary_set_fraction">%1$s of %2$s</string>
+    <plurals name="summary_training_count">
+        <item quantity="one">%1$s set excluding warm-up and cooldown phases.</item>
+        <item quantity="other">%1$s sets excluding warm-up and cooldown phases.</item>
+    </plurals>
 </resources>

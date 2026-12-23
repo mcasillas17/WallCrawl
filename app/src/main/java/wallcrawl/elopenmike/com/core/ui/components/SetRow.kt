@@ -255,7 +255,14 @@ fun GymFloorSetRow(
     plateHelperUnit: WeightUnit? = null,
     plateHelperDefaultBarWeight: Double? = null,
     onLoadDraftChanged: ((Double?) -> Unit)? = null,
-    displaySetNumber: Int = set.setNumber
+    displaySetNumber: Int = set.setNumber,
+    extraActions: @Composable () -> Unit = {},
+    layout: @Composable (fields: @Composable () -> Unit, actions: @Composable () -> Unit) -> Unit = { fields, actions ->
+        Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            fields()
+            actions()
+        }
+    }
 ) {
     val locale = LocalConfiguration.current.locales[0]
     val haptics = LocalHapticFeedback.current
@@ -348,7 +355,7 @@ fun GymFloorSetRow(
 
     val needsStartingWeight = set.exerciseType == ExerciseType.WEIGHT_REPS && !set.isResolved &&
         textFor(SetInputField.LOAD).isBlank()
-    Column(modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    val inputs: @Composable () -> Unit = {
         if (set.exerciseType == ExerciseType.DURATION && (!set.isResolved || holdTimer.isForSet(set.id))) {
             val targetSeconds = parsed(SetInputField.DURATION)?.toInt()?.takeIf { it > 0 }
                 ?: set.targetDurationSeconds
@@ -431,97 +438,97 @@ fun GymFloorSetRow(
                         Text(stringResource(R.string.guided_other_weight))
                     }
                 }
-                return@forEach
-            }
-            val description = stringResource(R.string.set_field_value_accessibility, fieldName, setNumber)
-            var stepIndex by rememberSaveable(set.id, field) { mutableStateOf(0) }
-            val increment = field.increments[stepIndex]
+            } else {
+                val description = stringResource(R.string.set_field_value_accessibility, fieldName, setNumber)
+                var stepIndex by rememberSaveable(set.id, field) { mutableStateOf(0) }
+                val increment = field.increments[stepIndex]
 
-            fun step(increase: Boolean) {
-                val current = parsed(field)
-                val next = field.stepped(current, increase, field.target(set), increment)
-                val optional = field == SetInputField.ASSISTANCE || set.exerciseType == ExerciseType.DISTANCE_DURATION
-                val clear = optional && !increase && (current == null || current == 0.0)
-                val value = if (clear) "" else exactMeasurement(next, decimal)
-                if (value != textFor(field)) {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    edit(field, value)
+                fun step(increase: Boolean) {
+                    val current = parsed(field)
+                    val next = field.stepped(current, increase, field.target(set), increment)
+                    val optional = field == SetInputField.ASSISTANCE || set.exerciseType == ExerciseType.DISTANCE_DURATION
+                    val clear = optional && !increase && (current == null || current == 0.0)
+                    val value = if (clear) "" else exactMeasurement(next, decimal)
+                    if (value != textFor(field)) {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        edit(field, value)
+                    }
                 }
-            }
 
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (field.increments.size > 1) {
-                    val amount = exactMeasurement(increment, decimal)
-                    val adjustDescription = stringResource(R.string.guided_change_step, fieldName, amount)
-                    Column(
-                        Modifier.weight(1f).heightIn(min = MIN_TOUCH_TARGET)
-                            .clickable(enabled = !saving, role = Role.Button) {
-                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                stepIndex = (stepIndex + 1) % field.increments.size
-                            }.semantics(mergeDescendants = true) { contentDescription = adjustDescription },
-                        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
-                    ) {
-                        Text(
-                            fieldName,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                            shape = RoundedCornerShape(999.dp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    if (field.increments.size > 1) {
+                        val amount = exactMeasurement(increment, decimal)
+                        val adjustDescription = stringResource(R.string.guided_change_step, fieldName, amount)
+                        Column(
+                            Modifier.weight(1f).heightIn(min = MIN_TOUCH_TARGET)
+                                .clickable(enabled = !saving, role = Role.Button) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    stepIndex = (stepIndex + 1) % field.increments.size
+                                }.semantics(mergeDescendants = true) { contentDescription = adjustDescription },
+                            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            Text(
+                                fieldName,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                shape = RoundedCornerShape(999.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Tune,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(12.dp)
-                                )
-                                Text(
-                                    text = "±$amount",
-                                    style = MaterialTheme.typography.labelSmall.copy(
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontFeatureSettings = "tnum"
-                                    ),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Tune,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(12.dp)
+                                    )
+                                    Text(
+                                        text = "±$amount",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontFeatureSettings = "tnum"
+                                        ),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
                             }
                         }
+                    } else {
+                        Text(fieldName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface)
                     }
-                } else {
-                    Text(fieldName, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface)
-                }
-                StepButton(false, stringResource(R.string.set_field_decrease_accessibility, label, setNumber),
-                    { step(false) }, enabled = !saving, repeatOnHold = (parsed(field) ?: 0.0) > 0.0)
-                val enterValueAction = stringResource(R.string.set_field_enter_value)
-                Box(Modifier.weight(1f).heightIn(min = MIN_TOUCH_TARGET)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                    .clickable(enabled = !saving, role = Role.Button, onClickLabel = enterValueAction) {
-                        editingFieldName = field.name
+                    StepButton(false, stringResource(R.string.set_field_decrease_accessibility, label, setNumber),
+                        { step(false) }, enabled = !saving, repeatOnHold = (parsed(field) ?: 0.0) > 0.0)
+                    val enterValueAction = stringResource(R.string.set_field_enter_value)
+                    Box(Modifier.weight(1f).heightIn(min = MIN_TOUCH_TARGET)
+                        .clickable(enabled = !saving, role = Role.Button, onClickLabel = enterValueAction) {
+                            editingFieldName = field.name
+                        }
+                        .semantics(mergeDescendants = true) { contentDescription = description },
+                        contentAlignment = Alignment.Center) {
+                        Text(textFor(field).ifBlank { stringResource(R.string.value_not_available) },
+                            style = (if (textFor(field).length <= 3) MaterialTheme.typography.headlineLarge
+                                else MaterialTheme.typography.titleLarge).copy(fontFeatureSettings = "tnum"),
+                            color = MaterialTheme.colorScheme.onSurface)
                     }
-                    .semantics(mergeDescendants = true) { contentDescription = description },
-                    contentAlignment = Alignment.Center) {
-                    Text(textFor(field).ifBlank { stringResource(R.string.value_not_available) },
-                        style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-                        color = MaterialTheme.colorScheme.onSurface)
-                }
-                StepButton(true, stringResource(R.string.set_field_increase_accessibility, label, setNumber),
-                    { step(true) }, enabled = !saving, repeatOnHold = parsed(field) != field.maximum)
-                field.previousValue(previousSet)?.let { previous ->
-                    val copy = stringResource(R.string.set_copy_previous_accessibility, label,
-                        exactMeasurement(previous, decimal), setNumber)
-                    IconButton(enabled = !saving, onClick = { edit(field, exactMeasurement(previous, decimal)) }) {
-                        Icon(Icons.Default.ContentCopy, copy, Modifier.size(18.dp))
+                    StepButton(true, stringResource(R.string.set_field_increase_accessibility, label, setNumber),
+                        { step(true) }, enabled = !saving, repeatOnHold = parsed(field) != field.maximum)
+                    field.previousValue(previousSet)?.let { previous ->
+                        val copy = stringResource(R.string.set_copy_previous_accessibility, label,
+                            exactMeasurement(previous, decimal), setNumber)
+                        IconButton(enabled = !saving, onClick = { edit(field, exactMeasurement(previous, decimal)) }) {
+                            Icon(Icons.Default.ContentCopy, copy, Modifier.size(18.dp))
+                        }
                     }
                 }
             }
@@ -529,7 +536,14 @@ fun GymFloorSetRow(
         if (error != null && !needsStartingWeight) {
             Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
+        if (set.isResolved && showFeedback) {
+            if (set.isCompleted) ManageableConfirmation(setNumber, set.feltManageable, !saving, onRecordFeltManageable)
+            EffortControls(setNumber, set.rpe, set.rir, !saving, onRecordEffort)
+        }
+    }
+    layout(inputs) {
         WallCrawlPrimaryButton(
+            modifier = Modifier.heightIn(min = 56.dp),
             text = stringResource(if (set.isCompleted) R.string.guided_save_changes else R.string.guided_log_set),
             onClick = {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -538,7 +552,7 @@ fun GymFloorSetRow(
             },
             enabled = !saving && error == null
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             TextButton(enabled = !saving, onClick = { showStopReasons = true }) {
                 Text(stringResource(R.string.set_skip_or_stop), color = MaterialTheme.colorScheme.onSurface)
             }
@@ -558,10 +572,7 @@ fun GymFloorSetRow(
                     Text(stringResource(R.string.guided_mark_unlogged), color = MaterialTheme.colorScheme.onSurface)
                 }
             }
-        }
-        if (set.isResolved && showFeedback) {
-            if (set.isCompleted) ManageableConfirmation(setNumber, set.feltManageable, !saving, onRecordFeltManageable)
-            EffortControls(setNumber, set.rpe, set.rir, !saving, onRecordEffort)
+            extraActions()
         }
     }
 
@@ -694,7 +705,7 @@ private fun StepButton(
                 }
             })
         } else Modifier
-        Box(Modifier.size(MIN_TOUCH_TARGET).background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(12.dp)).then(gesture), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(MIN_TOUCH_TARGET).background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(50)).then(gesture), contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = if (increase) Icons.Default.Add else Icons.Default.Remove,
                 contentDescription = contentDescription,
@@ -1012,7 +1023,7 @@ private fun HoldTimerCard(
                     }
                     Text(
                         text = formattedTime,
-                        style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+                        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.clearAndSetSemantics { contentDescription = timeA11y }
                     )

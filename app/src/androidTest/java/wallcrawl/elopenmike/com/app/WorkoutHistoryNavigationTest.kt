@@ -428,11 +428,12 @@ class WorkoutHistoryNavigationTest {
         compose.onAllNodes(hasText(message)).assertCountEquals(0)
     }
 
-    @Test fun progressMenuOpensFullHistoryAndBackReturnsToCharts() {
+    @Test fun progressHeaderOpensFullHistoryAndBackReturnsToCharts() {
         show()
         compose.runOnIdle { navigation.navigate(AppRoutes.PROGRESS) }
-        openProgressMenu(context)
-        compose.onNodeWithText(context.getString(R.string.history_title)).performClick()
+        val history = context.getString(R.string.progress_history)
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(history)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(history).performClick()
         val name = "Recorded workout 24"
         compose.waitUntil(10_000) {
             compose.onAllNodes(hasText(name)).fetchSemanticsNodes().isNotEmpty()
@@ -471,7 +472,9 @@ class WorkoutHistoryNavigationTest {
         compose.runOnIdle { navigation.navigate(AppRoutes.PROGRESS) }
         val chart = hasTestTag("exercise-history-chart")
         val allTime = localized.getString(R.string.history_chart_all)
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText(allTime)).fetchSemanticsNodes().isNotEmpty() }
+        val period = hasTestTag("history-period")
+        compose.waitUntil(10_000) { compose.onAllNodes(period).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(period).performClick()
         compose.onNodeWithText(allTime).performClick()
         val count = localized.resources.getQuantityString(R.plurals.history_chart_sessions, 6, "6")
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(count)).fetchSemanticsNodes().isNotEmpty() }
@@ -563,17 +566,10 @@ class WorkoutHistoryNavigationTest {
             .startingOn(current.startEpochDay - 7L * weeksAgo, zone).startEpochMillis + 12 * 3_600_000L
     }
 
-    private fun openProgressMenu(localized: android.content.Context) {
-        val label = localized.getString(R.string.progress_more_options)
-        compose.waitUntil(10_000) {
-            compose.onAllNodes(hasContentDescription(label)).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithContentDescription(label).performClick()
-    }
-
     private fun openTrends(localized: android.content.Context) {
-        openProgressMenu(localized)
-        compose.onNodeWithText(localized.getString(R.string.guided_progress_trends)).performClick()
+        val label = localized.getString(R.string.progress_tab_trends)
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(label)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(label).performClick()
         compose.waitUntil { navigation.currentDestination?.route == AppRoutes.TRENDS }
     }
 

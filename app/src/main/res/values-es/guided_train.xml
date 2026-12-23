@@ -29,4 +29,9 @@
     <string name="guided_train_adjust_today_only">Solo para hoy</string>
     <string name="guided_train_state_expanded">Expandido</string>
     <string name="guided_train_state_collapsed">Contraído</string>
+    <plurals name="train_working_sets">
+        <item quantity="one">%1$s serie de trabajo</item>
+        <item quantity="many">%1$s series de trabajo</item>
+        <item quantity="other">%1$s series de trabajo</item>
+    </plurals>
 </resources>

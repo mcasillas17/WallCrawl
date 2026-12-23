@@ -439,6 +439,8 @@ private fun WallCrawlAppContent(
                 )
                 ExerciseProgressRoute(
                     viewModel = progressViewModel,
+                    visualProvider = container.exerciseVisualProvider,
+                    onOpenSession = { navController.navigate(AppRoutes.historyDetail(it)) },
                     onOpenProfile = { navController.navigate(AppRoutes.PROFILE) { launchSingleTop = true } },
                     onOpenTrain = { openRoot(Screen.Today) },
                     onOpenHistory = { navController.navigate(AppRoutes.HISTORY) },

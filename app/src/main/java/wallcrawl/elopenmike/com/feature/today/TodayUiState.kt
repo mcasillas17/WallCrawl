@@ -111,3 +111,7 @@ sealed interface TodayUiState {
         val equipmentProfileError: TodayError? = null
     ) : TodayUiState
 }
+
+/** Every movement appears in the logger. Phase sets are separate from the working dose. */
+internal val GeneratedWorkout.workingSets: Int
+    get() = exercises.sumOf { if (it.prescription.purpose.isWorkoutPhase) 0 else it.targetSets }

@@ -24,7 +24,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import wallcrawl.elopenmike.com.R
 import wallcrawl.elopenmike.com.core.ui.components.WallCrawlCard
-import wallcrawl.elopenmike.com.core.ui.components.WallCrawlPrimaryButton
+import wallcrawl.elopenmike.com.core.ui.components.WallCrawlOutlinedButton
 
 const val DISMISS_MILLIS = 7L * 24 * 60 * 60 * 1000
 
@@ -52,7 +52,7 @@ fun PersonalizeCard(
         }
         Text(body, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            WallCrawlPrimaryButton(
+            WallCrawlOutlinedButton(
                 text = stringResource(R.string.personalize_action),
                 onClick = onPersonalize
             )
