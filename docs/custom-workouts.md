@@ -226,6 +226,12 @@ Package 10.
 
 ## Active workout logging
 
+Use the arrows or swipe to move between exercises. Tap the exercise counter
+to jump to a movement. Tap the three dots beside the exercise name to open
+**Workout tools**. The set editor keeps its own draft for each set. Tap the set number to
+return to a draft or edit a saved result, then choose **Save changes** to
+confirm a correction.
+
 The logger presents fields appropriate to each exercise type:
 
 - load and repetitions;

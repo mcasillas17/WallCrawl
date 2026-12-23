@@ -1188,6 +1188,15 @@ The Progress tab reads the exercise chart separately from weekly accounting. `Of
 
 `ProgressViewModel.exerciseHistoryState` combines that snapshot with a saved date selection off the UI thread. Changing the calendar range reuses the current exercise read. Local day boundaries handle daylight-saving changes, and a midnight wakeup refreshes an open chart. The chart lets users inspect each session directly. Assisted reps and distance plus time retain their paired values. History detail and the workout planner continue using their own existing entry points.
 
+On **Progress → Lifts**, `ExerciseHistoryContent` keeps the exercise picker and range
+control above the results. `ExerciseHistoryChart` keeps the selected session ID with
+the exercise, period, custom dates and measurement shape. One result shows a
+baseline. For chartable series with multiple results, the plots share a selection
+and preserve tap, arrow and accessibility controls. An intraday series with distinct
+timestamps uses the first and last observations as the axis endpoints. The selected
+calendar range still controls eligibility. Recent results link to at most three
+distinct session IDs across all shapes. The History action opens the full list.
+
 The secondary training activity and muscle screens expose two accounting measures:
 
 - **Logged activity:** completed workouts and sets, including warm-ups and timed work;
@@ -1305,11 +1314,17 @@ See the [design](superpowers/specs/2026-10-31-progress-analytics-design.md).
 
 ### Immutable history detail
 
-Completion remains `ActiveWorkoutScreen`'s completed state. The unused summary
-route is removed. Workout history and the completion summary open
-`history/{sessionId}`; `history` browses completed sessions in fixed pages of 20
-with older/newer controls. The route carries an encoded persisted ID, not a
-serialized workout. The direct lookup uses the recorded session ID. Back returns to the caller, and completion Done retains its Progress flow.
+On completion, `ActiveWorkoutUiState.Completed` pairs the stored session with its
+calculated `WorkoutSummary`. The completion fraction uses the session's completed
+and total set counts, including warm-up and cooldown phases. If those phases
+change the logged count, the screen also reports the training count separately.
+The **Workout saved** heading appears when fewer than all sets were completed.
+The program advancement message depends on the recorded program association.
+
+Recent results, workout history and the completion summary open
+`history/{sessionId}` using the encoded persisted ID. The `history` route pages
+through 20 completed sessions at a time. Back returns to the caller. **Done** on
+the completion summary opens Progress.
 
 The detail read in `OfflineWorkoutHistoryRepository` observes session, exercise,
 set and recommendation-table invalidations. Under the existing local-data gate, one Room
@@ -1470,14 +1485,18 @@ UserProfile.themePreference (SYSTEM | DARK | LIGHT)
 - **Wordmark & Typography**: Brand elements like `WallCrawlWordmark` dynamically
   render primary brand lettering in theme-aware typography tokens (`onSurface`),
   preserving high contrast on all screen densities.
-- **Train.** `WorkoutPoster` takes the title and first exercise ID from the displayed
-  recommendation. Its still uses the same local artwork provider as the active workout.
-  Applicable condition instructions and adjustment summaries appear before Start.
-- **Active workout layout.** `WorkoutPage` sizes the inline demonstration from the
-  window and exercise heading, reserving 344 dp for set controls. A longer editor
-  increases the scrollable page height. Switching sets or starting rest leaves the
-  illustration bounds steady. The expanded dialog measures its own coaching text and
-  uses the rest of the window for the demonstration.
+- **Train.** The poster uses the first exercise outside the warm-up and cooldown
+  phases, falling back to the first available row. The plan and preview preserve
+  the original order. Both use the entire exercise count and the same
+  `GeneratedWorkout.workingSets` calculation. The plan and poster share a row
+  when at least 704 dp is available and font scale is at most 1.3. The start or
+  resume button sits outside the scrolling list.
+- **Active workout.** `GymFloorSetRow` owns the draft, validation and set actions.
+  Its layout slot lets `WorkoutPage` anchor actions below the scrollable controls.
+  The demonstration uses remaining space on phones and moves to a tappable
+  thumbnail while rest or quick feedback is visible. Wide layouts keep the
+  demonstration in a separate pane. The action area can scroll when large text
+  or extra controls would otherwise crowd out the editor.
 
 ## Verification boundaries
 
